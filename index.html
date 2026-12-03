@@ -1,20 +1,24 @@
 <!DOCTYPE html>
 <html lang="es"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Ringsheim</title>
-<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Ringsheim">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="theme-color" content="#ffffff">
-<link rel="apple-touch-icon" href="apple-touch-icon.png">
-<link rel="icon" type="image/png" href="favicon.png">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="icon" type="image/png" href="img/favicon.png">
 <link rel="manifest" href="manifest.json">
-<style>html,body{margin:0;height:100%;background:#fff;font-family:-apple-system,system-ui,sans-serif}
-iframe{position:fixed;top:env(safe-area-inset-top);left:0;width:100%;height:calc(100% - env(safe-area-inset-top));border:0}
-#alt{position:fixed;inset:0;display:none;align-items:center;justify-content:center;flex-direction:column;gap:14px;text-align:center;padding:20px}
-#alt a{background:#c8102e;color:#fff;text-decoration:none;font-weight:700;padding:14px 22px;border-radius:12px}</style>
-</head><body>
-<iframe id="app" src="https://script.google.com/macros/s/AKfycbz-CbRgc_HRSgr37tlowM5YJ6MoUltCVhD8D3sR0T81Z0m0A3cuODGXo_iMkXuCvlOP/exec" allow="clipboard-write; web-share"></iframe>
-<div id="alt"><img src="apple-touch-icon.png" width="90"><div>Si la app no aparece, ábrela aquí:</div><a href="https://script.google.com/macros/s/AKfycbz-CbRgc_HRSgr37tlowM5YJ6MoUltCVhD8D3sR0T81Z0m0A3cuODGXo_iMkXuCvlOP/exec">ABRIR FRENOS RINGSHEIM</a></div>
+<link rel="preload" href="fonts/BarlowCondensed-800.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="fonts/Barlow-600.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="app.css?v=1">
+</head>
+<body>
+<div class="top"><img src="img/logo.png" alt="Frenos Ringsheim"><div class="tt"><b id="tTit">FRENOS RINGSHEIM</b><small id="tSub"></small><small id="sync"></small></div></div>
+<div id="view"></div>
+<nav class="nav"><button id="n-cotizar" onclick="ir('cotizar')">COTIZAR</button><button id="n-lista" onclick="ir('lista')">COTIZACIONES</button><button id="n-ventas" onclick="ir('ventas')">VENTAS</button><button id="n-inventario" onclick="ir('inventario')">INVENTARIO</button><button id="n-ajustes" onclick="ir('ajustes')">AJUSTES</button></nav>
+<div id="qbox"></div>
+<div id="toast"></div>
+<script src="app.js?v=1"></script>
 </body></html>

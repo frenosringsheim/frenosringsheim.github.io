@@ -1,0 +1,535 @@
+'use strict';
+// =====================================================================
+// Frenos Ringsheim · Cotizador
+// Todo se guarda primero en el equipo (abre al instante) y se sincroniza
+// con el servidor protegido por PIN, para ver lo mismo en PC y iPhone.
+// =====================================================================
+
+// ---------- Utilidades ----------
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const fmt=n=>{const v=Math.round(Number(n)||0);return (v<0?'-$':'$')+Math.abs(v).toLocaleString('es-CL')};
+const num=s=>{s=String(s??'').replace(/[^\d,.-]/g,'');if(/,\d{1,2}$/.test(s))s=s.replace(/\./g,'').replace(',','.');else s=s.replace(/[.,]/g,'');return Number(s)||0};
+const hoyISO=()=>{const d=new Date();return new Date(d.getTime()-d.getTimezoneOffset()*6e4).toISOString().slice(0,10)};
+const masDias=(iso,n)=>{const d=new Date(iso+'T12:00:00');d.setDate(d.getDate()+Number(n||0));return d.toISOString().slice(0,10)};
+const dmy=iso=>iso?String(iso).slice(0,10).split('-').reverse().join('-'):'';
+const MESES=['enero','febrero','marzo','abril','mayo','junio','julio','agosto','septiembre','octubre','noviembre','diciembre'];
+const mesTxt=m=>MESES[Number(m.slice(5,7))-1]+' '+m.slice(0,4);
+const mesMas=(m,n)=>{const d=new Date(Number(m.slice(0,4)),Number(m.slice(5,7))-1+n,1);return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')};
+const norm=s=>String(s??'').normalize('NFD').replace(/[̀-ͯ]/g,'').toUpperCase();
+const vehTxt=v=>[v&&v.marca,v&&v.modelo,v&&v.anio].filter(Boolean).join(' ');
+const copia=o=>JSON.parse(JSON.stringify(o));
+let tt;function toast(m,ms=3200){const t=$('toast');t.textContent=m;t.classList.add('on');clearTimeout(tt);tt=setTimeout(()=>t.classList.remove('on'),ms)}
+function titulo(t,s){$('tTit').textContent=t;$('tSub').textContent=s||''}
+const LS={get(k,d){try{const v=localStorage.getItem(k);return v==null?d:JSON.parse(v)}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v));return true}catch(e){toast('No se pudo guardar en este equipo',5000);return false}}};
+
+// ---------- Datos ----------
+// DB.r = { 'cot/1001': {...}, 'gas/abc': {...}, 'aj': {...} }
+const AJ_BASE={iva:19,redondeo:100,validez:10,instagram:'@soluciones_ringsheim',primeraCot:1001,primeraOrden:2001};
+const DB={r:LS.get('rs-datos',{})};
+let PEND=LS.get('rs-pend',{});
+const AJ=()=>{const a=Object.assign({},AJ_BASE,DB.r.aj||{});a.iva=Number(a.iva)||19;a.validez=Number(a.validez)||10;return a};
+const COTS=()=>Object.keys(DB.r).filter(k=>k.startsWith('cot/')).map(k=>DB.r[k]).filter(c=>!c.borrado).sort((a,b)=>b.num-a.num);
+const GASTOS=()=>Object.keys(DB.r).filter(k=>k.startsWith('gas/')).map(k=>DB.r[k]).filter(g=>!g.borrado);
+function guardar(k,v){v.upd=Math.max(Date.now(),Number(v.upd||0)+1);DB.r[k]=v;PEND[k]=v;LS.set('rs-datos',DB.r);LS.set('rs-pend',PEND);subir()}
+function sigCot(){return Math.max(AJ().primeraCot,Number(AJ().siguiente)||0,...COTS().map(c=>c.num+1))}
+function sigOrden(){return Math.max(AJ().primeraOrden,Number(AJ().siguienteOrden)||0,...COTS().filter(c=>c.venta&&c.venta.orden).map(c=>c.venta.orden+1))}
+
+// ---------- Sincronización con tu planilla de Google (protegida con PIN) ----------
+// La planilla "Frenos Ringsheim – Datos" sigue siendo la bodega de datos. Esta app solo la lee y escribe.
+const EXEC='https://script.google.com/macros/s/AKfycbz-CbRgc_HRSgr37tlowM5YJ6MoUltCVhD8D3sR0T81Z0m0A3cuODGXo_iMkXuCvlOP/exec';
+let PIN=LS.get('rs-pin','');let SUBIENDO=false,BAJANDO=false;
+function estadoSync(t,err){const e=$('sync');e.textContent=t;e.classList.toggle('err',!!err)}
+async function api(fn,...args){
+ const ctl=new AbortController();const to=setTimeout(()=>ctl.abort(),45000);
+ let j;
+ try{const r=await fetch(EXEC,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({pin:PIN,fn,args}),credentials:'omit',redirect:'follow',cache:'no-store',signal:ctl.signal});
+  j=JSON.parse(await r.text())}
+ catch(e){throw new Error('RED')}finally{clearTimeout(to)}
+ if(!j.ok){if(/PIN/.test(j.error||'')){PIN='';LS.set('rs-pin','');pedirPin(j.error);throw new Error('PIN')}throw new Error(j.error||'Error')}
+ return j.data;
+}
+function gastosMes(m){return GASTOS().filter(g=>String(g.fecha).slice(0,7)===m).map(g=>({id:g.id,f:g.fecha,cat:g.cat,monto:g.monto,nota:g.nota||''}))}
+async function subirUno(k,v){
+ if(k.startsWith('cot/')){const q=copia(v);delete q.srvAct;await api('guardarCotizacion',q);
+  const extra={};if(Number(AJ().siguiente||0)<=q.num)extra.siguiente=q.num+1;if(q.venta&&q.venta.orden&&Number(AJ().siguienteOrden||0)<=q.venta.orden)extra.siguienteOrden=q.venta.orden+1;
+  if(Object.keys(extra).length){const a=await api('guardarAjustes',extra);DB.r.aj=limpiaAj(a)}return}
+ if(k.startsWith('gas/')){const m=String(v.fecha).slice(0,7);const a=await api('guardarAjustes',{['gastos-'+m]:JSON.stringify(gastosMes(m))});DB.r.aj=limpiaAj(a);return}
+ if(k==='aj'){const a=await api('guardarAjustes',{validez:v.validez,iva:v.iva,instagram:v.instagram});DB.r.aj=limpiaAj(a);return}
+}
+function limpiaAj(a){const o={};for(const k in a)if(!k.startsWith('gastos-'))o[k]=a[k];o._gastos={};for(const k in a)if(k.startsWith('gastos-'))o._gastos[k.slice(7)]=a[k];return o}
+async function subir(){
+ if(!PIN||SUBIENDO)return;let ks=Object.keys(PEND);if(!ks.length){estadoSync('Guardado en tu planilla');return}
+ SUBIENDO=true;estadoSync('Guardando en tu planilla…');
+ try{for(const k of ks){const v=PEND[k];await subirUno(k,v);if(PEND[k]&&PEND[k].upd===v.upd)delete PEND[k];LS.set('rs-pend',PEND)}
+  LS.set('rs-datos',DB.r);SUBIENDO=false;
+  if(Object.keys(PEND).length)return subir();estadoSync('Guardado en tu planilla');
+ }catch(e){SUBIENDO=false;if(e.message!=='PIN')estadoSync(e.message==='RED'?'Sin conexión · guardado en este equipo':'No se pudo guardar: '+e.message,true)}
+}
+async function bajar(){
+ if(!PIN||BAJANDO)return;BAJANDO=true;
+ try{const r=await api('inicio');let cambio=false;
+  DB.r.aj=limpiaAj(r.ajustes||{});
+  // gastos guardados por mes en Ajustes
+  const vistos=new Set();
+  for(const [m,txt] of Object.entries(DB.r.aj._gastos||{})){let arr=[];try{arr=JSON.parse(txt||'[]')}catch(e){}
+   for(const g of arr){const k='gas/'+g.id;vistos.add(k);if(PEND[k])continue;const l=DB.r[k];const n={id:g.id,fecha:g.f||g.fecha,cat:g.cat,monto:num(g.monto),nota:g.nota||'',upd:l?l.upd:0};
+    if(!l||l.borrado||l.monto!==n.monto||l.cat!==n.cat||l.fecha!==n.fecha||l.nota!==n.nota){DB.r[k]=n;cambio=true}}}
+  for(const k of Object.keys(DB.r))if(k.startsWith('gas/')&&!vistos.has(k)&&!PEND[k]&&!DB.r[k].borrado){DB.r[k].borrado=true;cambio=true}
+  // cotizaciones: solo se descargan las que cambiaron
+  const lista=r.cotizaciones||[];const falta=lista.filter(s=>{const k='cot/'+s.num;const l=DB.r[k];return !PEND[k]&&(!l||l.srvAct!==s.actualizada)});
+  estadoSync(falta.length?'Actualizando '+falta.length+'…':'');
+  for(let i=0;i<falta.length;i+=4){await Promise.all(falta.slice(i,i+4).map(async s=>{const q=await api('abrirCotizacion',s.num);q.num=Number(q.num||s.num);q.srvAct=s.actualizada;q.estado=s.estado||q.estado;DB.r['cot/'+q.num]=q;cambio=true}))}
+  const nums=new Set(lista.map(s=>'cot/'+s.num));
+  for(const k of Object.keys(DB.r))if(k.startsWith('cot/')&&!nums.has(k)&&!PEND[k]&&DB.r[k].srvAct){delete DB.r[k];cambio=true}
+  LS.set('rs-datos',DB.r);BAJANDO=false;
+  if(cambio&&['lista','ventas','inventario','ajustes'].includes(VISTA))PINTA[VISTA]();
+  if(cambio&&VISTA==='cotizar')titulo('NUEVA COTIZACIÓN','N° '+sigCot()+' · '+dmy(hoyISO()));
+  await subir();if(!Object.keys(PEND).length)estadoSync('Guardado en tu planilla');
+ }catch(e){BAJANDO=false;if(e.message!=='PIN')estadoSync(e.message==='RED'?'Sin conexión · usando lo guardado en este equipo':'Error: '+e.message,true)}
+}
+function pedirPin(msg){
+ if($('pinbox')){if(msg&&$('pinmsg'))$('pinmsg').textContent=msg;if($('pinbtn'))$('pinbtn').disabled=false;return}const d=document.createElement('div');d.id='pinbox';
+ d.innerHTML=`<div class="bx"><img src="img/logo.png" style="width:220px;max-width:85%"><p style="font:800 18px 'Barlow Condensed';letter-spacing:.06em;margin:16px 0 4px">INGRESA TU PIN</p><p id="pinmsg" style="color:#c8102e;font-size:13px;min-height:18px;margin:0 0 8px">${esc(msg||'')}</p>
+ <input id="pinin" type="password" inputmode="numeric" autocomplete="current-password" maxlength="24" onkeydown="if(event.key==='Enter')entrarPin()">
+ <button class="btn red" id="pinbtn" onclick="entrarPin()">ENTRAR</button><p style="font-size:12px;color:#6d7177;margin:10px 0 0">Es el mismo PIN de antes. Se recuerda en este equipo.</p></div>`;
+ document.body.appendChild(d);setTimeout(()=>$('pinin').focus(),100);
+}
+async function entrarPin(){
+ const v=$('pinin').value.trim();if(!v)return;$('pinbtn').disabled=true;$('pinmsg').textContent='Revisando…';PIN=v;
+ try{await api('infoSku',[]);}catch(e){if(e.message==='PIN')return;$('pinmsg').textContent=e.message==='RED'?'Sin conexión. Revisa internet e intenta de nuevo.':e.message;$('pinbtn').disabled=false;return}
+ LS.set('rs-pin',v);$('pinbox').remove();PINTA[VISTA]();bajar();
+}
+
+// ---------- Precios ----------
+const TIPOS=[
+ {k:'pastillas',re:/PASTILL/,t:'Pastillas de freno',f:1,par:0,o:1},
+ {k:'discos',re:/DISCO/,t:'Discos de freno',f:0,par:1,o:2},
+ {k:'tambores',re:/TAMBOR/,t:'Tambores de freno',f:0,par:1,o:3},
+ {k:'patines',re:/PATIN|BALATA|ZAPATA/,t:'Patines de freno',f:0,par:0,o:4},
+ {k:'liquido',re:/LIQUIDO|DOT ?[345]/,t:'Líquido de frenos',f:0,par:0,o:6,sinPos:1},
+];
+const IVA=()=>Number(AJ().iva)||19;
+// Neto + IVA, redondeado siempre hacia arriba a la centena (tolera 1,2 pesos de redondeo del proveedor).
+function precioVenta(neto){const r=Number(AJ().redondeo)||100;const g=neto*(1+IVA()/100);return Math.max(r,Math.ceil((g-1.2)/r)*r)}
+function dtoQ(q,g){const v=g&&g.descuento!==''&&g.descuento!=null?Number(g.descuento):Number(q.descuento||0);return Math.min(Math.max(v||0,0),90)}
+function conDto(precio,d){if(!d)return Number(precio)||0;const r=Number(AJ().redondeo)||100;return Math.ceil((Number(precio)*(1-d/100)-0.01)/r)*r}
+function totales(q){
+ const gs=(q.grupos||[]).filter(g=>g.opciones.some(o=>o.precio));
+ const unico=gs.every(g=>g.opciones.filter(o=>o.precio).length===1);
+ const prod=gs.reduce((t,g)=>{const d=dtoQ(q,g);return t+Math.min(...g.opciones.filter(o=>o.precio).map(o=>conDto(o.precio,d)))},0);
+ const desp=Number(q.despacho&&q.despacho.valor)||0;
+ return {unico,prod,desp,total:prod+desp,hay:gs.length>0};
+}
+
+// ---------- Lectura del carrito del proveedor ----------
+function leerCarrito(txt){
+ const L=txt.split(/\r?\n/).map(s=>s.trim()).filter(Boolean);
+ const v={patente:'',marca:'',modelo:'',anio:''};
+ const items=[];let cur=null;
+ for(let i=0;i<L.length;i++){
+  const l=L[i];let m;
+  if(!items.length&&!cur){
+   if(m=l.match(/^Patente\s*:?\s+(.+)$/i)){v.patente=m[1].trim().toUpperCase();continue}
+   if(m=l.match(/^A(ñ|n)o\s*:?\s+(\d{4})/i)){v.anio=m[2];continue}
+   if(m=l.match(/^Marca\s*:?\s+(.+)$/i)){v.marca=m[1].trim().toUpperCase();continue}
+   if(m=l.match(/^Modelo\s*:?\s+(.+)$/i)){v.modelo=m[1].trim().toUpperCase();continue}
+  }
+  if(m=l.match(/^SKU\s*:\s*([^|]+)/i)){cur={nombre:i>0?L[i-1]:'',sku:m[1].trim(),marca:'',codigo:'',cant:1,neto:0};items.push(cur);continue}
+  if(!cur)continue;
+  if(m=l.match(/^Marca\s*:\s*(.+)$/i)){cur.marca=m[1].trim();continue}
+  if(m=l.match(/^C(ó|o)digo(\s+cat(á|a)logo)?\s*:\s*(.+)$/i)){cur.codigo=m[4].trim();continue}
+  if(/^\d{1,3}$/.test(l)&&!cur.neto){cur.cant=Number(l);continue}
+  if(/^\$\s*[\d.,]+$/.test(l)&&!cur.neto){cur.neto=num(l);continue}
+ }
+ const grupos={};
+ for(const it of items){
+  const n=norm(it.nombre);
+  const tp=TIPOS.find(t=>t.re.test(n))||{k:'otros',t:'',f:0,par:0,o:9};
+  let pos='',po=0;
+  if(!tp.sinPos){if(/\bDEL\b|DELANT/.test(n)){pos=tp.f?'delanteras':'delanteros';po=0}else if(/\bTRAS\b|TRASER|\bPOST\b|POSTER/.test(n)){pos=tp.f?'traseras':'traseros';po=1}}
+  const key=tp.k+'|'+pos;
+  const tit=tp.k==='otros'?it.nombre:(tp.t+(pos?' '+pos:'')+(tp.par?' · par':''));
+  const neto=it.neto*(tp.par?2:1);
+  if(!grupos[key])grupos[key]={titulo:tit,tipo:tp.k,orden:tp.o+po*0.5,opciones:[]};
+  grupos[key].opciones.push({nombre:(it.marca||it.nombre).toUpperCase(),sku:it.sku,codigo:it.codigo,descripcion:it.nombre,neto,precio:precioVenta(neto)});
+ }
+ const gs=Object.values(grupos).sort((a,b)=>a.orden-b.orden);
+ gs.forEach(g=>{g.opciones.sort((a,b)=>a.precio-b.precio);delete g.orden});
+ return {vehiculo:v,grupos:gs,items:items.length};
+}
+
+// ---------- Navegación ----------
+let Q=null,VISTA='cotizar',ARCH={};
+const PINTA={};
+const TAB={cotizar:'cotizar',editar:'cotizar',vista:'cotizar',lista:'lista',venta:'lista',comprobante:'lista',ventas:'ventas',inventario:'inventario',ajustes:'ajustes'};
+function ir(v){VISTA=v;document.querySelectorAll('.nav button').forEach(b=>b.classList.toggle('on',b.id==='n-'+TAB[v]));PINTA[v]();window.scrollTo(0,0)}
+
+// ---------- Cotizar ----------
+PINTA.cotizar=()=>{
+ titulo('NUEVA COTIZACIÓN','N° '+sigCot()+' · '+dmy(hoyISO()));
+ $('view').innerHTML=`<div class="bd">
+  <div class="vg"><div class="f"><small>Patente (opcional)</small><input id="pPat" autocapitalize="characters" onchange="buscaPat()"></div><div class="f"><small>Cliente (opcional)</small><input id="pCli"></div></div>
+  <div class="f" style="margin-top:6px"><small>Teléfono WhatsApp (opcional)</small><input id="pTel" inputmode="tel" placeholder="9 1234 5678"></div>
+  <p class="lab">Pega aquí el carrito del proveedor</p>
+  <textarea id="pTxt" class="ta" placeholder="Copia todo el carrito de la página del proveedor y pégalo aquí"></textarea>
+  <button class="btn red" onclick="armar()">ARMAR COTIZACIÓN</button>
+  <button class="btn sl" onclick="aMano()">Hacerla a mano (sin carrito)</button>
+  <p class="hint">Suma el IVA, redondea hacia arriba a la centena y pasa discos y tambores a precio por par.</p></div>`;
+};
+function buscaPat(){const p=norm($('pPat').value.trim());if(!p)return;const c=COTS().find(c=>norm(c.vehiculo.patente)===p);
+ if(c){if(!$('pCli').value)$('pCli').value=c.cliente||'';if(!$('pTel').value)$('pTel').value=c.telefono||'';toast('Cliente encontrado: '+(vehTxt(c.vehiculo)||c.cliente))}}
+function nueva(v,grupos,carrito){return {num:null,estado:'Abierta',vehiculo:v,grupos,cliente:$('pCli').value.trim(),telefono:$('pTel').value.trim(),descuento:0,despacho:{direccion:'',valor:0},carrito:carrito||''}}
+function armar(){
+ const txt=$('pTxt').value;
+ if(!txt.trim())return toast('Primero pega el carrito');
+ const r=leerCarrito(txt);
+ if(!r.items)return toast('No encontré productos. Revisa que el texto tenga las líneas "SKU:"',4500);
+ const p=$('pPat').value.trim().toUpperCase();if(p)r.vehiculo.patente=p;
+ Q=nueva(r.vehiculo,r.grupos,txt);
+ // completa cliente y teléfono si la patente ya existe
+ const ant=COTS().find(c=>r.vehiculo.patente&&norm(c.vehiculo.patente)===norm(r.vehiculo.patente));
+ if(ant){Q.cliente=Q.cliente||ant.cliente||'';Q.telefono=Q.telefono||ant.telefono||''}
+ ir('editar');
+}
+function aMano(){const p=$('pPat').value.trim().toUpperCase();Q=nueva({patente:p,marca:'',modelo:'',anio:''},[{titulo:'Pastillas de freno delanteras',tipo:'otros',opciones:[{nombre:'',precio:0}]}]);ir('editar')}
+
+// ---------- Editar ----------
+PINTA.editar=()=>{
+ const v=Q.vehiculo;Q.despacho=Q.despacho||{direccion:'',valor:0};
+ titulo(Q.num?'EDITAR N° '+Q.num:'REVISAR COTIZACIÓN','Toca cualquier texto o precio para cambiarlo');
+ $('view').innerHTML=`<div class="bd">
+  <div class="vg">${campo('Patente','patente',v.patente)}${campo('Marca','marca',v.marca)}${campo('Modelo','modelo',v.modelo)}${campo('Año','anio',v.anio)}</div>
+  <div class="vg" style="margin-top:6px"><div class="f"><small>Cliente (no sale en la imagen)</small><input value="${esc(Q.cliente)}" oninput="Q.cliente=this.value"></div><div class="f"><small>Teléfono WhatsApp</small><input value="${esc(Q.telefono)}" inputmode="tel" oninput="Q.telefono=this.value"></div></div>
+  <div class="dsc"><b>Descuento a toda la cotización<small>Déjalo en 0 si no hay descuento.</small></b><input inputmode="decimal" value="${esc(Q.descuento||0)}" onchange="Q.descuento=num(this.value);PINTA.editar()"><span style="font-weight:700">%</span></div>
+  ${Q.grupos.map((g,gi)=>`<div class="card"><div class="ch"><input value="${esc(g.titulo)}" oninput="Q.grupos[${gi}].titulo=this.value"><span>DCTO</span><input class="gd" title="Descuento solo para este producto" placeholder="${Number(Q.descuento||0)}%" value="${g.descuento===''||g.descuento==null?'':esc(g.descuento)}" onchange="Q.grupos[${gi}].descuento=this.value.trim()===''?'':num(this.value);PINTA.editar()"><button class="x" title="Quitar producto" onclick="quitaG(${gi})">✕</button></div>
+   ${g.opciones.map((o,oi)=>{const d=dtoQ(Q,g);return `<div class="er"><input class="n" placeholder="Marca / calidad" value="${esc(o.nombre)}" oninput="Q.grupos[${gi}].opciones[${oi}].nombre=this.value"><input class="p" inputmode="numeric" placeholder="$0" value="${o.precio?fmt(o.precio):''}" onfocus="this.value=Q.grupos[${gi}].opciones[${oi}].precio||''" onblur="setP(${gi},${oi},this)"><button class="x" title="Quitar" onclick="quitaO(${gi},${oi})">✕</button></div>
+    <div class="net">${d&&o.precio?`<span class="fin">Con ${d}% dcto: ${fmt(conDto(o.precio,d))}</span> · `:''}${o.neto?'Neto '+fmt(o.neto)+' + IVA':'Precio con IVA'}${o.sku?' · SKU '+esc(o.sku):''}${o.codigo?' · '+esc(o.codigo):''}${costoAviso(o)}</div>`}).join('')}
+   <button class="add" onclick="addO(${gi})">+ Agregar otra calidad</button></div>`).join('')}
+  <button class="add" style="padding:12px 2px" onclick="addG()">+ Agregar otro producto</button>
+  <div class="card" style="padding:0 0 10px"><div class="ch"><span style="font:800 15px 'Barlow Condensed';color:var(--rojo);letter-spacing:.04em;flex:1">DESPACHO (OPCIONAL)</span></div>
+   <div class="vg" style="grid-template-columns:1fr 120px;padding:8px 10px 0"><div class="f"><small>Dirección y comuna</small><input placeholder="Ej: Av. Principal 123, Maipú" value="${esc(Q.despacho.direccion)}" oninput="Q.despacho.direccion=this.value"></div><div class="f"><small>Valor</small><input inputmode="numeric" placeholder="$0" value="${Q.despacho.valor?fmt(Q.despacho.valor):''}" onchange="Q.despacho.valor=num(this.value);this.value=Q.despacho.valor?fmt(Q.despacho.valor):'';pintaTot()"></div></div></div>
+  <div class="tbox" id="tbox"></div>
+  <button class="btn red" onclick="listo()">LISTO · VER COTIZACIÓN</button>
+  <p class="hint">SKU, códigos, netos y costos son solo para ti. El cliente ve marcas y precios con IVA.</p>
+ </div>`;
+ pintaTot();
+};
+function costoAviso(o){if(!o.sku)return '';const c=INV().find(r=>r.sku===o.sku);if(!c||!c.costo)return '';const gan=Math.round(o.precio/(1+IVA()/100))-c.costo;return ` · <b style="color:var(--verde)">Último costo ${fmt(c.costo)} (${dmy(c.fechaCosto)}) · ganancia aprox. ${fmt(gan)}</b>`}
+function pintaTot(){const el=$('tbox');if(!el)return;const T=totales(Q);el.style.display=T.hay?'':'none';el.innerHTML=T.hay?`<div><span>Productos${T.unico?'':' (más económica de cada uno)'}</span><b>${fmt(T.prod)}</b></div>${T.desp?`<div><span>Despacho</span><b>${fmt(T.desp)}</b></div>`:''}<div class="g"><span>${T.unico?'TOTAL':'TOTAL DESDE'}</span><span>${fmt(T.total)}</span></div>`:''}
+function campo(t,k,v){return `<div class="f"><small>${t}</small><input value="${esc(v)}" oninput="Q.vehiculo.${k}=this.value.toUpperCase()" style="text-transform:uppercase"></div>`}
+function setP(gi,oi,el){const n=num(el.value);Q.grupos[gi].opciones[oi].precio=n;el.value=n?fmt(n):'';pintaTot()}
+function quitaO(gi,oi){Q.grupos[gi].opciones.splice(oi,1);if(!Q.grupos[gi].opciones.length)Q.grupos.splice(gi,1);PINTA.editar()}
+function quitaG(gi){Q.grupos.splice(gi,1);PINTA.editar()}
+function addO(gi){Q.grupos[gi].opciones.push({nombre:'',precio:0});PINTA.editar()}
+function addG(){Q.grupos.push({titulo:'Nuevo producto',tipo:'otros',opciones:[{nombre:'',precio:0}]});PINTA.editar()}
+function guardarQ(){Q.upd=0;const c=copia(Q);guardar('cot/'+Q.num,c);Q.upd=c.upd}
+function listo(){
+ if(document.activeElement&&document.activeElement.blur)document.activeElement.blur();
+ const limpios=Q.grupos.map(g=>Object.assign({},g,{opciones:g.opciones.filter(o=>o.nombre||o.precio)})).filter(g=>g.opciones.length);
+ if(!limpios.length)return toast('La cotización no tiene productos');
+ Q.grupos=limpios;
+ if(Q.venta&&Q.venta.orden&&Q.grupos.length!==Q.venta.sel.length)toast('Cambiaste productos de una cotización vendida: revisa la orden de venta.',5000);
+ if(!Q.num){Q.num=sigCot();Q.fecha=hoyISO();Q.valida=masDias(Q.fecha,AJ().validez);Q.estado='Abierta'}
+ guardarQ();ir('vista');
+}
+
+// ---------- Imagen de la cotización (diseño aprobado) ----------
+function pie(der){return `<div class="ft"><div><b>FRENOS RINGSHEIM</b><br>Tienda online de repuestos de freno · ${esc(AJ().instagram)}</div><div style="text-align:right">${der}</div></div>`}
+function cotHTML(q){
+ const v=q.vehiculo||{};
+ const veh=[['Patente',v.patente],['Marca',v.marca],['Modelo',v.modelo],['Año',v.anio]];
+ const T=totales(q);
+ return `<div class="q" id="qq"><div class="h"><img src="img/logo.png"><div class="t"><b>COTIZACIÓN</b><small>N° ${esc(q.num)} · ${dmy(q.fecha)}<br>válida hasta ${dmy(q.valida)}</small></div></div><div class="metal"></div>
+ <div class="lbl">DATOS VEHÍCULO</div><div class="card vgq">${veh.map(([a,b])=>`<div><small>${a}</small><b>${esc(b||'—')}</b></div>`).join('')}</div>
+ <div class="lbl">CALIDADES DISPONIBLES${q.descuento>0?`<span class="dto">${esc(q.descuento)}% DE DESCUENTO</span>`:''}</div>
+ ${q.grupos.map(g=>{const d=dtoQ(q,g);return `<div class="card"><div class="ch"><span>${esc(g.titulo)}${d&&d!=q.descuento?`<span class="dto">-${d}%</span>`:''}</span><em>${d?'Precio con dcto.':'Precio'}</em></div>${g.opciones.map(o=>`<div class="it"><span class="nm">${esc(o.nombre)}</span><span class="ld"></span>${d?`<s>${fmt(o.precio)}</s>`:''}<b>${fmt(conDto(o.precio,d))}</b></div>`).join('')}</div>`}).join('')}
+ ${q.despacho&&(q.despacho.valor||q.despacho.direccion)?`<div class="lbl">DESPACHO A DOMICILIO</div><div class="card"><div class="it"><span class="nm" style="white-space:normal">${esc(q.despacho.direccion||'Envío a domicilio')}</span><span class="ld"></span><b>${q.despacho.valor?fmt(q.despacho.valor):'Por confirmar'}</b></div></div>`:''}
+ ${T.hay&&(T.desp||q.grupos.length>1)?`<div class="lbl">${T.unico?'TOTAL':'TOTAL DESDE'}</div><div class="tot">${T.desp?`<div class="tr"><span>Productos${T.unico?'':' (opción más económica)'}</span><b>${fmt(T.prod)}</b></div><div class="tr"><span>Despacho</span><b>${fmt(T.desp)}</b></div>`:''}<div class="tt"><span>${T.unico?'TOTAL A PAGAR':'TOTAL DESDE'}${T.unico?'':'<small>Según la calidad que elijas</small>'}</span><b>${fmt(T.total)}</b></div></div>`:''}
+ ${pie('Precios con IVA incluido')}</div>`;
+}
+let LIBS=null;
+function cargarLibs(){if(window.html2canvas&&window.jspdf)return Promise.resolve();if(LIBS)return LIBS;
+ const one=u=>new Promise((ok,ko)=>{const t=document.createElement('script');t.src=u;t.onload=ok;t.onerror=()=>ko(new Error('No pude cargar '+u));document.head.appendChild(t)});
+ LIBS=Promise.all([one('lib/html2canvas.min.js'),one('lib/jspdf.umd.min.js')]).catch(e=>{LIBS=null;throw e});return LIBS}
+async function dibujar(html,base){
+ $('qbox').innerHTML=html;
+ await Promise.all([cargarLibs(),...[...$('qbox').querySelectorAll('img')].map(i=>i.complete?1:new Promise(r=>{i.onload=i.onerror=r}))]);
+ if(document.fonts)await Promise.all(["800 17px 'Barlow Condensed'","700 20px 'Barlow Condensed'","600 15px 'Barlow Condensed'","600 16px Barlow","500 13px Barlow","400 13px Barlow"].map(f=>document.fonts.load(f).catch(()=>{})));
+ const bg=new Image();bg.src='img/marca.jpg';if(bg.decode)await bg.decode().catch(()=>{});
+ const cv=await html2canvas($('qq'),{scale:3,backgroundColor:'#ffffff',logging:false});
+ $('qbox').innerHTML='';
+ // Archivos listos de antemano: así "Compartir" funciona en iPhone al primer toque.
+ const png=await new Promise(r=>cv.toBlob(r,'image/png'));
+ const {jsPDF}=window.jspdf;const mmW=148,mmH=mmW*cv.height/cv.width;
+ const pdf=new jsPDF({unit:'mm',format:[mmW,mmH],orientation:'portrait'});
+ pdf.addImage(cv.toDataURL('image/jpeg',0.92),'JPEG',0,0,mmW,mmH);
+ ARCH={png:new File([png],base+'.png',{type:'image/png'}),pdf:new File([pdf.output('blob')],base+'.pdf',{type:'application/pdf'}),url:URL.createObjectURL(png)};
+ return ARCH.url;
+}
+function botonesEnvio(fnWA){return `<p class="lab" style="margin-top:0">Imagen</p>
+  <div class="g2"><button class="btn red" onclick="compartir('png')">Compartir</button><button class="btn sl" onclick="descargar('png')">Descargar</button><button class="btn sl" onclick="copiarImg()">Copiar</button><button class="btn sl" onclick="abrirImg()">Abrir</button></div>
+  <p class="lab">PDF</p>
+  <div class="g2"><button class="btn red" onclick="compartir('pdf')">Compartir</button><button class="btn sl" onclick="descargar('pdf')">Descargar</button></div>
+  <p class="lab">Mensaje de WhatsApp</p>
+  <button class="btn gr" style="margin-top:0" onclick="${fnWA}(true)">Abrir WhatsApp con el texto</button>
+  <button class="btn sl" onclick="${fnWA}(false)">Copiar texto</button>`}
+PINTA.vista=async()=>{
+ titulo('COTIZACIÓN N° '+Q.num,vehTxt(Q.vehiculo)||'Lista para enviar');ARCH={};
+ const vend=Q.venta&&Q.venta.orden;
+ $('view').innerHTML=`<div class="bd wide"><div class="cols"><div class="prev" id="pv"><p class="empty">Preparando imagen…</p></div><div class="side">
+  ${botonesEnvio('waCot')}
+  <p class="lab">Venta</p>
+  <button class="btn red" style="margin-top:0" onclick="abrirVenta()">${vend?'VER ORDEN DE VENTA N° '+Q.venta.orden:'PASAR A VENTA'}</button>
+  <div class="g2" style="margin-top:8px"><button class="btn sl" onclick="ir('editar')">Editar</button><button class="btn sl" onclick="duplicar(Q)">Duplicar</button></div>
+ </div></div></div>`;
+ try{const url=await dibujar(cotHTML(Q),'Cotizacion-'+Q.num+(Q.vehiculo.patente?'-'+Q.vehiculo.patente.replace(/[^A-Z0-9]/gi,''):''));if($('pv'))$('pv').innerHTML=`<img src="${url}" alt="Cotización">`}
+ catch(e){if($('pv'))$('pv').innerHTML='<p class="empty">No pude dibujar la imagen: '+esc(e.message||e)+'</p>'}
+};
+function listoArch(){if(!ARCH.png){toast('Espera un segundo, estoy terminando la imagen');return false}return true}
+function compartir(tipo){
+ if(!listoArch())return;const f=ARCH[tipo];
+ if(navigator.canShare&&navigator.canShare({files:[f]})){navigator.share({files:[f]}).catch(e=>{if(e&&e.name!=='AbortError')toast('No se pudo compartir. Usa Descargar.')});return}
+ descargar(tipo);
+}
+function descargar(tipo){if(!listoArch())return;const f=ARCH[tipo];const a=document.createElement('a');a.href=URL.createObjectURL(f);a.download=f.name;document.body.appendChild(a);a.click();a.remove();toast('Descargando '+f.name)}
+function copiarImg(){
+ if(!listoArch())return;
+ try{navigator.clipboard.write([new ClipboardItem({'image/png':ARCH.png})]).then(()=>toast('Imagen copiada. Pégala en el chat.'),()=>toast('Tu navegador no deja copiar imágenes. Usa Compartir o Descargar.',4500))}
+ catch(e){toast('Tu navegador no deja copiar imágenes. Usa Compartir o Descargar.',4500)}
+}
+function abrirImg(){if(!listoArch())return;if(!window.open(ARCH.url,'_blank'))toast('Tu navegador bloqueó la ventana.')}
+function telWA(t){let d=String(t||'').replace(/\D/g,'');if(!d)return'';if(d.length===9&&d[0]==='9')d='56'+d;if(d.length===8)d='569'+d;return d}
+function enviarTexto(tel,t,abrir){
+ if(abrir){const u='https://wa.me/'+telWA(tel)+'?text='+encodeURIComponent(t);if(!window.open(u,'_blank'))location.href=u;return}
+ const viejo=()=>{const a=document.createElement('textarea');a.value=t;a.style.cssText='position:fixed;top:0;opacity:0';document.body.appendChild(a);a.select();let ok=false;try{ok=document.execCommand('copy')}catch(e){}a.remove();toast(ok?'Texto copiado':'No se pudo copiar')};
+ if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(t).then(()=>toast('Texto copiado. Pégalo en WhatsApp.'),viejo);else viejo();
+}
+function textoWA(q){
+ const v=q.vehiculo||{};let t=`*FRENOS RINGSHEIM*\nCotización N° ${q.num}\n${vehTxt(v)}${v.patente?' · '+v.patente:''}\n`;
+ if(q.descuento>0)t+=`\n*${q.descuento}% de descuento aplicado*\n`;
+ for(const g of q.grupos){const d=dtoQ(q,g);t+=`\n*${g.titulo}*${d&&d!=q.descuento?` (-${d}%)`:''}\n`;for(const o of g.opciones)t+=d?`• ${o.nombre}: ~${fmt(o.precio)}~ ${fmt(conDto(o.precio,d))}\n`:`• ${o.nombre}: ${fmt(o.precio)}\n`}
+ if(q.despacho&&(q.despacho.valor||q.despacho.direccion))t+=`\n*Despacho a domicilio*\n• ${q.despacho.direccion||'Envío a domicilio'}: ${q.despacho.valor?fmt(q.despacho.valor):'por confirmar'}\n`;
+ const T=totales(q);if(T.hay&&(T.desp||q.grupos.length>1))t+=T.unico?`\n*TOTAL A PAGAR: ${fmt(T.total)}*${T.desp?' (incluye despacho)':''}\n`:`\n*Total desde: ${fmt(T.total)}*${T.desp?' (incluye despacho)':''}\n_Según la calidad que elijas_\n`;
+ t+=`\nPrecios con IVA incluido. Válida hasta ${dmy(q.valida)}.\n${AJ().instagram}`;return t;
+}
+function waCot(abrir){enviarTexto(Q.telefono,textoWA(Q),abrir)}
+
+// ---------- Cotizaciones ----------
+let BUSCA='',FILTRO='Todas';
+function estadoDe(c){if(c.estado==='Vendida'||c.estado==='Perdida')return c.estado;if(c.valida&&c.valida<hoyISO())return 'Vencida';return 'Abierta'}
+const CHIP={Abierta:'cA',Vendida:'cV',Perdida:'cP',Vencida:'cX'};
+PINTA.lista=()=>{
+ const C=COTS();titulo('COTIZACIONES',C.length+' en total');
+ const fs=['Todas','Abierta','Vendida','Vencida','Perdida'];
+ $('view').innerHTML=`<div class="bd"><input class="search" placeholder="Buscar patente, cliente, auto o N°" value="${esc(BUSCA)}" oninput="BUSCA=this.value;pintaL()">
+ <div class="opt" style="margin-top:8px">${fs.map(f=>`<button style="min-width:0;padding:7px 4px;font-size:13px" class="${FILTRO===f?'on':''}" onclick="FILTRO='${f}';PINTA.lista()">${f==='Todas'?f:f+'s'}</button>`).join('')}</div><div id="ll"></div></div>`;pintaL();
+};
+function pintaL(){
+ const b=norm(BUSCA.trim());
+ const L=COTS().filter(c=>(FILTRO==='Todas'||estadoDe(c)===FILTRO)&&(!b||norm([c.num,c.vehiculo.patente,vehTxt(c.vehiculo),c.cliente,c.venta&&c.venta.orden].join(' ')).includes(b)));
+ $('ll').innerHTML=L.length?L.map(c=>{const T=totales(c),e=estadoDe(c);return `<div class="res ${e==='Vendida'?'vend':''}"><b>N° ${c.num} · ${esc(vehTxt(c.vehiculo)||'Sin vehículo')}</b><span class="chip ${CHIP[e]}">${e}${c.venta&&c.venta.orden?' · orden '+c.venta.orden:''}</span>
+  <small>${esc([c.vehiculo.patente,c.cliente,dmy(c.fecha),T.hay?(T.unico?'':'desde ')+fmt(T.total):''].filter(Boolean).join(' · '))}</small>
+  <div class="acts"><button class="rd" onclick="abrir(${c.num})">Abrir</button><button onclick="dupNum(${c.num})">Duplicar</button>
+  ${e==='Vendida'?`<button class="rd" onclick="abrirNum(${c.num});abrirVenta()">Orden de venta</button>`:`<button class="rd" onclick="abrirNum(${c.num});abrirVenta()">Pasar a venta</button>`}
+  ${e==='Perdida'?`<button onclick="marcar(${c.num},'Abierta')">Reabrir</button>`:e!=='Vendida'?`<button onclick="marcar(${c.num},'Perdida')">Perdida</button>`:''}
+  ${c.telefono&&e!=='Vendida'&&e!=='Perdida'?`<button onclick="recordar(${c.num})">Recordar</button>`:''}</div></div>`}).join(''):`<p class="empty">${COTS().length?'No hay coincidencias':'Aún no hay cotizaciones'}</p>`;
+}
+const buscar=n=>copia(DB.r['cot/'+n]);
+function abrirNum(n){Q=buscar(n)}
+function abrir(n){Q=buscar(n);ir('vista')}
+function dupNum(n){duplicar(buscar(n))}
+function duplicar(q){Q=copia(q);Q.num=null;Q.estado='Abierta';delete Q.fecha;delete Q.valida;delete Q.venta;delete Q.upd;ir('editar');toast('Copia lista. Cambia lo que necesites y presiona LISTO.',4000)}
+function marcar(n,e){const c=buscar(n);c.estado=e;guardar('cot/'+n,c);PINTA.lista();toast('N° '+n+' marcada como '+e)}
+function recordar(n){const c=buscar(n);const t=`Hola${c.cliente?' '+c.cliente.trim().split(' ')[0]:''}, te escribo de *Frenos Ringsheim* por la cotización N° ${c.num}${vehTxt(c.vehiculo)?' para tu '+vehTxt(c.vehiculo):''}. ¿Pudiste revisarla? Si quieres te la actualizo o vemos otra opción. ¡Quedo atento!`;enviarTexto(c.telefono,t,true)}
+
+// ---------- Venta ----------
+const PAGOS=['Transferencia','Link de pago','Efectivo','Pendiente'];
+const ENTREGAS=['Retiro','Envío a domicilio'];
+function abrirVenta(){
+ const d=Q.despacho||{};
+ Q.venta=Q.venta||{sel:Q.grupos.map(g=>g.opciones.length===1?0:null),costos:Q.grupos.map(()=>''),pago:'',entrega:d.valor||d.direccion?'Envío a domicilio':'',direccion:d.direccion||'',envioCobro:d.valor||0,envioCosto:'',nombre:Q.cliente||'',tel:Q.telefono||'',rut:'',correo:'',proveedor:'',fechaCompra:hoyISO(),nota:''};
+ const V=Q.venta;while(V.sel.length<Q.grupos.length){V.sel.push(null);V.costos.push('')}
+ // costos conocidos del inventario se sugieren solos
+ Q.grupos.forEach((g,i)=>{if(V.costos[i]===''&&V.sel[i]!=null&&V.sel[i]>=0){const o=g.opciones[V.sel[i]];const r=o&&o.sku&&INV().find(x=>x.sku===o.sku);if(r&&r.costo)V.costos[i]=r.costo}});
+ ir('venta');
+}
+function lineasVenta(q){const V=q.venta;return q.grupos.map((g,i)=>{const s=V.sel[i];if(s==null||s===-1)return null;const o=g.opciones[s];if(!o)return null;return {titulo:g.titulo,nombre:o.nombre,precio:conDto(o.precio,dtoQ(q,g)),costo:num(V.costos[i]),sku:o.sku,codigo:o.codigo}}).filter(Boolean)}
+function totVenta(q){
+ const V=q.venta;const L=lineasVenta(q);const iva=IVA();
+ const prod=L.reduce((t,l)=>t+l.precio,0);const envio=V.entrega==='Envío a domicilio';const env=envio?num(V.envioCobro):0;const total=prod+env;const neto=Math.round(total/(1+iva/100));
+ const costo=L.reduce((t,l)=>t+l.costo,0);const conCostos=L.length>0&&L.every(l=>l.costo);
+ const gan=conCostos?Math.round(prod/(1+iva/100))-costo:null;
+ const genv=envio&&V.envioCosto!==''&&V.envioCosto!=null?env-num(V.envioCosto):(envio?null:0);
+ const listo=gan!=null&&genv!=null;
+ const caja=listo?total-Math.round(costo*(1+iva/100))-(envio?num(V.envioCosto):0):null;
+ const gt=listo?gan+genv:null;
+ return {L,prod,env,total,neto,ivaM:total-neto,costo,gan,genv,caja,gt,ivaSII:listo?caja-gt:null,listo};
+}
+function fv(t,k,ph='',type='text'){return `<div class="f"><small>${t}</small><input type="${type}" placeholder="${ph}" value="${esc(Q.venta[k])}" oninput="Q.venta.${k}=this.value"></div>`}
+function opciones(k,lista,val){return `<div class="opt">${lista.map(x=>`<button class="${val===x?'on':''}" onclick="Q.venta.${k}='${x}';PINTA.venta()">${x}</button>`).join('')}</div>`}
+PINTA.venta=()=>{
+ const V=Q.venta;
+ titulo(V.orden?'ORDEN DE VENTA N° '+V.orden:'PASAR A VENTA','Cotización N° '+Q.num+' · '+(vehTxt(Q.vehiculo)||''));
+ $('view').innerHTML=`<div class="bd">
+ <p class="lab" style="margin-top:4px">1 · Qué compró el cliente</p>
+ ${Q.grupos.map((g,i)=>`<div class="card"><div class="ch"><span style="flex:1;font:800 15px 'Barlow Condensed';color:var(--rojo);letter-spacing:.04em;text-transform:uppercase">${esc(g.titulo)}</span></div>
+  <div style="padding:6px 12px 10px">${g.opciones.map((o,oi)=>`<label class="rad"><input type="radio" name="g${i}" ${V.sel[i]===oi?'checked':''} onchange="elegir(${i},${oi})"><span>${esc(o.nombre)}</span><b>${fmt(conDto(o.precio,dtoQ(Q,g)))}</b></label>`).join('')}
+  <label class="rad" style="color:var(--gris);font-size:13.5px"><input type="radio" name="g${i}" ${V.sel[i]===-1?'checked':''} onchange="elegir(${i},-1)"><span style="font-weight:500">No lo llevó</span></label>
+  <div class="f" style="margin-top:4px"><small>Costo proveedor neto, sin IVA${/par/i.test(g.titulo)?', total del par':''} (solo para ti)</small><input inputmode="numeric" placeholder="$0" value="${V.costos[i]?fmt(V.costos[i]):''}" onchange="Q.venta.costos[${i}]=num(this.value)||'';this.value=Q.venta.costos[${i}]?fmt(Q.venta.costos[${i}]):'';pintaTV()"></div></div></div>`).join('')}
+ <div class="vg" style="margin-top:8px">${fv('Proveedor','proveedor')}${fv('Fecha de compra','fechaCompra','','date')}</div>
+ <p class="lab">2 · Cliente</p>
+ <div class="vg">${fv('Nombre','nombre')}${fv('Teléfono','tel','+56 9 ...','tel')}${fv('RUT (opcional)','rut')}${fv('Correo (opcional)','correo','','email')}</div>
+ <p class="lab">3 · Pago</p>${opciones('pago',PAGOS,V.pago)}
+ <p class="lab">4 · Entrega</p>${opciones('entrega',ENTREGAS,V.entrega)}
+ ${V.entrega==='Envío a domicilio'?`<div class="f" style="margin-top:8px"><small>Dirección, número/depto y comuna</small><input value="${esc(V.direccion)}" oninput="Q.venta.direccion=this.value"></div>
+  <div class="vg" style="margin-top:6px"><div class="f"><small>Cobro al cliente</small><input inputmode="numeric" value="${V.envioCobro?fmt(V.envioCobro):''}" onchange="Q.venta.envioCobro=num(this.value);this.value=fmt(Q.venta.envioCobro);pintaTV()"></div><div class="f"><small>Costo Blue Express (solo para ti)</small><input inputmode="numeric" value="${V.envioCosto!==''&&V.envioCosto!=null?fmt(V.envioCosto):''}" onchange="Q.venta.envioCosto=this.value.trim()===''?'':num(this.value);this.value=Q.venta.envioCosto!==''?fmt(Q.venta.envioCosto):'';pintaTV()"></div></div>`:''}
+ <div class="f" style="margin-top:8px"><small>Nota en el comprobante (opcional)</small><input value="${esc(V.nota)}" oninput="Q.venta.nota=this.value"></div>
+ <div class="tbox" id="tv"></div>
+ <button class="btn red" onclick="guardarVenta()">${V.orden?'GUARDAR Y VER COMPROBANTE':'CONFIRMAR VENTA Y CREAR COMPROBANTE'}</button>
+ ${V.orden?`<button class="btn sl" onclick="anularVenta()">Anular esta venta</button>`:`<button class="btn sl" onclick="abrir(${Q.num})">Volver a la cotización</button>`}
+ <p class="hint">El costo y la ganancia nunca salen en el comprobante. Puedes volver a esta orden y completar los costos después.</p></div>`;
+ pintaTV();
+};
+function elegir(i,oi){const V=Q.venta;V.sel[i]=oi;if(oi>=0&&!V.costos[i]){const o=Q.grupos[i].opciones[oi];const r=o.sku&&INV().find(x=>x.sku===o.sku);if(r&&r.costo){V.costos[i]=r.costo;PINTA.venta();return}}pintaTV()}
+function cajaHTML(T){return `<div style="display:block;border-top:1px solid #d9dcdf;margin-top:6px;padding-top:8px">
+ <div style="display:flex;justify-content:space-between;align-items:baseline;color:var(--verde);font:800 21px 'Barlow Condensed';letter-spacing:.03em"><span>GANANCIA</span><span>${fmt(T.gt)}</span></div>
+ <p style="margin:4px 0 0;font-size:12.5px;line-height:1.45;color:#6d7177;text-align:left">Productos ${fmt(T.gan)}${T.env?` · envío ${fmt(T.genv)}`:''} (sin IVA). Te queda en caja ${fmt(T.caja)}; de eso aparta <b style="color:#b30d29">${fmt(T.ivaSII)}</b> de IVA para el SII.</p></div>`}
+function pintaTV(){const el=$('tv');if(!el)return;const T=totVenta(Q);
+ el.innerHTML=`<div><span>Productos</span><b>${fmt(T.prod)}</b></div>${T.env?`<div><span>Despacho</span><b>${fmt(T.env)}</b></div>`:''}<div class="g"><span>TOTAL</span><span>${fmt(T.total)}</span></div>
+ <div style="font-size:12.5px;color:var(--gris)"><span>Neto ${fmt(T.neto)} + IVA ${fmt(T.ivaM)}</span></div>
+ ${T.listo?cajaHTML(T):`<div style="color:var(--gris);font-size:13px"><span>Ganancia: ${T.L.length?'falta '+(T.gan==null?'el costo proveedor':'el costo Blue'):'elige los productos'}</span></div>`}`}
+function guardarVenta(){
+ const V=Q.venta;const fal=Q.grupos.findIndex((g,i)=>V.sel[i]==null);
+ if(fal>=0)return toast('Marca qué llevó en '+Q.grupos[fal].titulo+' (o "No lo llevó")');
+ if(!lineasVenta(Q).length)return toast('Elige al menos un producto');
+ if(!V.pago)return toast('Elige la forma de pago');
+ if(!V.entrega)return toast('Elige Retiro o Envío a domicilio');
+ if(V.entrega==='Envío a domicilio'&&!String(V.direccion||'').trim())return toast('Falta la dirección de despacho');
+ if(!V.orden){V.orden=sigOrden();V.fecha=hoyISO()}
+ Q.estado='Vendida';if(V.nombre)Q.cliente=V.nombre;if(V.tel)Q.telefono=V.tel;
+ guardarQ();ir('comprobante');
+}
+function anularVenta(){if(!confirm('¿Anular la orden N° '+Q.venta.orden+'? La cotización vuelve a quedar abierta.'))return;delete Q.venta;Q.estado='Abierta';guardarQ();toast('Venta anulada');ir('lista')}
+function cbHTML(q){
+ const V=q.venta,v=q.vehiculo||{},T=totVenta(q);
+ const cli=[['Nombre',V.nombre],['Teléfono',V.tel]].concat(V.rut?[['RUT',V.rut]]:[]).concat(V.correo?[['Correo',V.correo]]:[]);
+ const veh=[['Patente',v.patente],['Marca',v.marca],['Modelo',v.modelo],['Año',v.anio]];
+ const grid=a=>`<div class="card vgq">${a.map(([x,y])=>`<div><small>${x}</small><b style="font-size:${String(y||'').length>18?16:20}px">${esc(y||'—')}</b></div>`).join('')}${a.length%2?'<div></div>':''}</div>`;
+ return `<div class="q" id="qq"><div class="h"><img src="img/logo.png"><div class="t"><b style="font-size:19px">COMPROBANTE DE VENTA</b><small>Orden N° ${esc(V.orden)} · ${dmy(V.fecha)}<br>Cotización N° ${esc(q.num)}</small></div></div><div class="metal"></div>
+ <div class="lbl">CLIENTE</div>${grid(cli)}
+ <div class="lbl">DATOS VEHÍCULO</div>${grid(veh)}
+ <div class="lbl">DETALLE</div><div class="card">${T.L.map(l=>`<div class="it"><span class="nm" style="white-space:normal"><small style="display:block;font:700 12px 'Barlow Condensed';letter-spacing:.06em;color:#c8102e;text-transform:uppercase">${esc(l.titulo)}</small>${esc(l.nombre)}</span><span class="ld"></span><b>${fmt(l.precio)}</b></div>`).join('')}
+ ${T.env?`<div class="it"><span class="nm" style="white-space:normal"><small style="display:block;font:700 12px 'Barlow Condensed';letter-spacing:.06em;color:#c8102e">DESPACHO</small>${esc(V.direccion||'Envío a domicilio')}</span><span class="ld"></span><b>${fmt(T.env)}</b></div>`:''}</div>
+ <div class="tot"><div class="tr"><span>Neto</span><b>${fmt(T.neto)}</b></div><div class="tr"><span>IVA ${IVA()}%</span><b>${fmt(T.ivaM)}</b></div><div class="tt"><span>${V.pago==='Pendiente'?'TOTAL A PAGAR':'TOTAL PAGADO'}</span><b>${fmt(T.total)}</b></div></div>
+ <div class="lbl">PAGO Y ENTREGA</div><div class="card vgq"><div><small>Forma de pago</small><b>${esc(V.pago)}</b></div><div><small>Entrega</small><b>${esc(V.entrega)}</b></div>${V.entrega==='Envío a domicilio'&&V.direccion?`<div style="grid-column:1/-1;border-right:0;border-top:1px solid rgba(225,227,230,.8)"><small>Dirección de despacho</small><b style="font-size:19px">${esc(V.direccion)}</b></div>`:''}</div>
+ ${V.nota?`<div class="card vgq" style="grid-template-columns:1fr"><div style="border-right:0"><small>Nota</small><b style="font-size:18px">${esc(V.nota)}</b></div></div>`:''}
+ ${pie('¡Gracias por tu compra!')}</div>`;
+}
+function textoCB(q){const V=q.venta,T=totVenta(q),v=q.vehiculo||{};
+ let t=`*FRENOS RINGSHEIM*\nComprobante de venta · Orden N° ${V.orden}\n${vehTxt(v)}${v.patente?' · '+v.patente:''}\n\n`;
+ T.L.forEach(l=>t+=`• ${l.titulo}: ${l.nombre} ${fmt(l.precio)}\n`);if(T.env)t+=`• Despacho: ${fmt(T.env)}\n`;
+ t+=`\n*${V.pago==='Pendiente'?'TOTAL A PAGAR':'TOTAL PAGADO'}: ${fmt(T.total)}*\nPago: ${V.pago} · Entrega: ${V.entrega}${V.entrega==='Envío a domicilio'&&V.direccion?'\n*Dirección de despacho:* '+V.direccion:''}${V.nota?'\n*Nota:* '+V.nota:''}\n\n¡Gracias por tu compra!\n${AJ().instagram}`;return t}
+function waCB(abrir){enviarTexto(Q.venta.tel||Q.telefono,textoCB(Q),abrir)}
+PINTA.comprobante=async()=>{
+ titulo('VENTA N° '+Q.venta.orden,'Cotización N° '+Q.num+' · '+(vehTxt(Q.vehiculo)||''));ARCH={};
+ $('view').innerHTML=`<div class="bd wide"><div class="cols"><div class="prev" id="pv"><p class="empty">Preparando comprobante…</p></div><div class="side">
+  <div class="ban ok" style="margin:0 0 10px">Venta guardada. Cotización N° ${Q.num} marcada como vendida.</div>
+  ${botonesEnvio('waCB')}
+  <div class="g2" style="margin-top:12px"><button class="btn sl" onclick="ir('venta')">Editar venta</button><button class="btn sl" onclick="ir('ventas')">Ver ventas</button></div>
+ </div></div></div>`;
+ try{const url=await dibujar(cbHTML(Q),'Orden-'+Q.venta.orden+'-Cotizacion-'+Q.num);if($('pv'))$('pv').innerHTML=`<img src="${url}" alt="Comprobante">`}
+ catch(e){if($('pv'))$('pv').innerHTML='<p class="empty">No pude dibujar el comprobante: '+esc(e.message||e)+'</p>'}
+};
+
+// ---------- Ventas, gastos, IVA y ganancia ----------
+const GCAT=['Publicidad Instagram','Envíos','Comisión link de pago','Otros'];
+let RMES=null;
+function resumen(m){
+ const V=COTS().filter(c=>c.venta&&c.venta.orden&&String(c.venta.fecha).slice(0,7)===m).map(c=>({c,T:totVenta(c)}));
+ const ok=V.filter(x=>x.T.listo);const G=GASTOS().filter(g=>String(g.fecha).slice(0,7)===m).sort((a,b)=>a.fecha<b.fecha?1:-1);
+ const r={V,n:V.length,sinCosto:V.length-ok.length,total:V.reduce((t,x)=>t+x.T.total,0),caja:ok.reduce((t,x)=>t+x.T.caja,0),gt:ok.reduce((t,x)=>t+x.T.gt,0),iva:ok.reduce((t,x)=>t+x.T.ivaSII,0),
+  porCobrar:V.filter(x=>x.c.venta.pago==='Pendiente').reduce((t,x)=>t+x.T.total,0),G,gastos:G.reduce((t,g)=>t+num(g.monto),0)};
+ r.final=r.gt-r.gastos;r.ivaFinal=r.iva;return r;
+}
+PINTA.ventas=()=>{
+ RMES=RMES||hoyISO().slice(0,7);const m=RMES;const r=resumen(m);
+ titulo('VENTAS','Resumen del mes · solo para ti');
+ $('view').innerHTML=`<div class="bd">
+ <div style="display:flex;align-items:center;justify-content:space-between;margin:2px 0 8px"><button class="btn sl" style="width:auto;padding:6px 16px;margin:0" onclick="RMES=mesMas(RMES,-1);PINTA.ventas()">‹</button><b style="font:800 20px 'Barlow Condensed';letter-spacing:.04em;text-transform:uppercase">${mesTxt(m)}</b><button class="btn sl" style="width:auto;padding:6px 16px;margin:0" onclick="RMES=mesMas(RMES,1);PINTA.ventas()">›</button></div>
+ <div class="tbox" style="margin-top:0;display:block"><div style="display:flex;justify-content:space-between;align-items:baseline;color:var(--verde);font:800 22px 'Barlow Condensed';letter-spacing:.03em"><span>GANANCIA DEL MES</span><span>${fmt(r.final)}</span></div>
+  <p style="margin:4px 0 0;font-size:12.5px;line-height:1.45;color:#6d7177">Ganancia de ventas ${fmt(r.gt)} (sin IVA) menos gastos ${fmt(r.gastos)}.${r.sinCosto?` <b style="color:#b30d29">${r.sinCosto} venta${r.sinCosto>1?'s':''} sin costos cargados</b>, no se cuentan.`:''}</p></div>
+ <div class="kp">
+  <div class="k"><small>Vendido (con IVA)</small><b>${fmt(r.total)}</b><i>${r.n} venta${r.n===1?'':'s'}</i></div>
+  <div class="k"><small>IVA a pagar al SII</small><b style="color:#b30d29">${fmt(r.ivaFinal)}</b><i>apártalo de la caja</i></div>
+  <div class="k"><small>Gastos del mes</small><b>${fmt(r.gastos)}</b><i>${r.G.length} gasto${r.G.length===1?'':'s'} (con IVA)</i></div>
+  <div class="k"><small>Por cobrar</small><b>${fmt(r.porCobrar)}</b><i>pagos pendientes</i></div>
+ </div>
+ <p class="lab">Ventas de ${mesTxt(m)}</p>
+ ${r.V.length?r.V.sort((a,b)=>b.c.venta.orden-a.c.venta.orden).map(({c,T})=>`<div class="res vend"><b>Orden ${c.venta.orden} · ${esc(c.venta.nombre||c.cliente||'Cliente')}</b><span class="chip ${c.venta.pago==='Pendiente'?'cX':'cV'}">${esc(c.venta.pago)}</span>
+  <small>${esc([dmy(c.venta.fecha),vehTxt(c.vehiculo),c.vehiculo.patente,'Cotización '+c.num].filter(Boolean).join(' · '))}</small>
+  <small>Total <b style="color:var(--graf)">${fmt(T.total)}</b> · ${T.listo?`ganancia <b style="color:var(--verde)">${fmt(T.gt)}</b>`:'<b style="color:#b30d29">faltan costos</b>'}</small>
+  <div class="acts"><button class="rd" onclick="abrirNum(${c.num});ir('comprobante')">Comprobante</button><button onclick="abrirNum(${c.num});ir('venta')">Editar</button></div></div>`).join(''):'<p class="empty" style="padding:14px">Sin ventas este mes.</p>'}
+ <p class="lab">Gastos del negocio</p>
+ <div class="card" style="padding:10px;margin-top:0">
+  ${r.G.length?r.G.map(g=>`<div style="display:flex;align-items:center;gap:8px;padding:7px 2px;border-bottom:1px solid #eef0f2"><div style="flex:1"><b style="font-size:14px">${esc(g.cat)}</b><small style="display:block;color:#6d7177;font-size:12px">${dmy(g.fecha)}${g.nota?' · '+esc(g.nota):''}</small></div><b style="font:700 17px 'Barlow Condensed'">${fmt(num(g.monto))}</b><button class="x" title="Quitar" onclick="borrarGasto('${g.id}')">✕</button></div>`).join(''):'<p class="empty" style="margin:6px 0;padding:8px">Sin gastos este mes.</p>'}
+  <div class="vg" style="margin-top:10px"><div class="f"><small>Tipo</small><select id="g_cat">${GCAT.map(c=>`<option>${c}</option>`).join('')}</select></div><div class="f"><small>Monto pagado (con IVA)</small><input id="g_monto" inputmode="numeric" placeholder="$0" onchange="this.value=num(this.value)?fmt(num(this.value)):''"></div>
+  <div class="f"><small>Fecha</small><input id="g_f" type="date" value="${m===hoyISO().slice(0,7)?hoyISO():m+'-01'}"></div><div class="f"><small>Nota (opcional)</small><input id="g_nota" placeholder="Ej: campaña diciembre"></div></div>
+  <button class="btn red" style="margin-top:8px" onclick="agregarGasto()">AGREGAR GASTO</button>
+  <p class="hint" style="margin:6px 0 0">El costo Blue de cada envío ya se descuenta en cada venta; no lo anotes aquí.</p>
+ </div></div>`;
+};
+function agregarGasto(){const monto=num($('g_monto').value);if(!monto)return toast('Escribe el monto');const id=Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+ const fecha=$('g_f').value||hoyISO();guardar('gas/'+id,{id,fecha,cat:$('g_cat').value,monto,nota:$('g_nota').value.trim()});RMES=fecha.slice(0,7);PINTA.ventas();toast('Gasto agregado')}
+function borrarGasto(id){const g=copia(DB.r['gas/'+id]);g.borrado=true;guardar('gas/'+id,g);PINTA.ventas()}
+
+// ---------- Inventario (se arma solo con cotizaciones y ventas) ----------
+function INV(){
+ const m={};
+ const cs=COTS().slice().sort((a,b)=>a.num-b.num);
+ for(const c of cs){const veh=vehTxt(c.vehiculo);c.grupos.forEach((g,i)=>g.opciones.forEach((o,oi)=>{if(!o.sku)return;
+  const r=m[o.sku]=m[o.sku]||{sku:o.sku,codigo:o.codigo||'',marca:o.nombre,descripcion:o.descripcion||g.titulo,neto:0,precio:0,costo:0,fechaCosto:'',compat:new Set()};
+  if(o.neto){r.neto=o.neto;r.precio=o.precio}if(o.codigo)r.codigo=o.codigo;if(veh)r.compat.add(veh);
+  const V=c.venta;if(V&&V.orden&&V.sel[i]===oi&&num(V.costos[i])){r.costo=num(V.costos[i]);r.fechaCosto=V.fechaCompra||V.fecha}}))}
+ return Object.values(m);
+}
+let IBUS='';
+PINTA.inventario=()=>{titulo('INVENTARIO','Se arma solo con cada cotización y venta');
+ $('view').innerHTML=`<div class="bd"><input class="search" placeholder="Código, SKU, marca o vehículo" value="${esc(IBUS)}" oninput="IBUS=this.value;pintaInv()"><div id="ilst"></div></div>`;pintaInv()};
+function pintaInv(){
+ const b=norm(IBUS);const g={};
+ INV().filter(r=>!b||norm([r.codigo,r.sku,r.marca,r.descripcion,...r.compat].join(' ')).includes(b)).forEach(r=>{const k=r.codigo||'Sin código';(g[k]=g[k]||[]).push(r)});
+ const ks=Object.keys(g).sort();
+ $('ilst').innerHTML=ks.length?ks.map(k=>{const rs=g[k];const comp=[...new Set(rs.flatMap(r=>[...r.compat]))];
+  return `<div class="card inv"><div class="ch" style="display:block"><b style="font:800 16px 'Barlow Condensed';color:var(--rojo);letter-spacing:.04em">${esc(k)}</b><small style="display:block;color:#55595f;font-size:12px">${esc(rs[0].descripcion||'')}</small></div>
+  <div class="sr"><div class="hd">MARCA · SKU</div><span class="hd">NETO PROV.</span><span class="hd">VENTA</span><span class="hd">ÚLT. COSTO</span></div>
+  ${rs.map(r=>`<div class="sr"><div><b>${esc(r.marca)}</b><small>${esc(r.sku)}</small></div><span>${r.neto?fmt(r.neto):'—'}</span><span>${r.precio?fmt(r.precio):'—'}</span><span>${r.costo?fmt(r.costo)+`<small>${dmy(r.fechaCosto)}</small>`:'—'}</span></div>`).join('')}
+  ${comp.length?`<div class="cp">Compatible: ${esc(comp.join(' · '))}</div>`:''}</div>`}).join(''):`<p class="empty">${b?'Sin coincidencias':'Aún no hay productos. Se agregan solos al guardar cotizaciones.'}</p>`;
+}
+
+// ---------- Ajustes ----------
+PINTA.ajustes=()=>{
+ titulo('AJUSTES','');const A=AJ();
+ const c=(t,k,m)=>`<div class="f" style="margin-top:8px"><small>${t}</small><input id="aj_${k}" value="${esc(A[k])}" ${m?'inputmode="numeric"':''}></div>`;
+ $('view').innerHTML=`<div class="bd">
+  ${c('Días de validez de la cotización','validez',1)}${c('IVA (%)','iva',1)}${c('Instagram en la cotización','instagram')}
+  <p class="hint" style="text-align:left">Próxima cotización: N° ${sigCot()} · Próxima orden de venta: N° ${sigOrden()}</p>
+  <button class="btn red" onclick="guardaAj()">GUARDAR AJUSTES</button>
+  <p class="lab">Respaldo</p>
+  <p class="hint" style="text-align:left;margin-top:0">Todo se guarda solo en tu planilla de Google «Frenos Ringsheim – Datos» y se ve igual en el PC y el iPhone. Si quieres una copia propia, descarga un respaldo.</p>
+  <button class="btn sl" onclick="respaldo()">Descargar respaldo</button>
+  <p class="lab">Este equipo</p>
+  <button class="btn sl" onclick="bajar().then(()=>toast('Datos actualizados'))">Actualizar datos ahora</button>
+  <button class="btn sl" onclick="if(confirm('¿Cerrar sesión en este equipo? Te pedirá el PIN de nuevo.')){LS.set('rs-pin','');location.reload()}">Cerrar sesión (pedir PIN)</button>
+ </div>`;
+};
+function guardaAj(){const a=copia(DB.r.aj||{});a.validez=num($('aj_validez').value)||10;a.iva=num($('aj_iva').value)||19;a.instagram=$('aj_instagram').value.trim();guardar('aj',a);toast('Ajustes guardados')}
+function respaldo(){const b=new Blob([JSON.stringify(DB.r,null,1)],{type:'application/json'});const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download='respaldo-ringsheim-'+hoyISO()+'.json';document.body.appendChild(a);a.click();a.remove()}
+
+// ---------- Inicio ----------
+ir('cotizar');
+if(!PIN)pedirPin('');else{estadoSync(Object.keys(PEND).length?'Guardando…':'');bajar()}
+window.addEventListener('online',()=>{bajar()});
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)bajar()});
+setTimeout(()=>cargarLibs().catch(()=>{}),800);
+if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});
