@@ -12,13 +12,18 @@
 <link rel="manifest" href="manifest.json">
 <link rel="preload" href="fonts/BarlowCondensed-800.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="fonts/Barlow-600.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="app.css?v=1">
+<link rel="stylesheet" href="app.css?v=2">
 </head>
 <body>
-<div class="top"><img src="img/logo.png" alt="Frenos Ringsheim"><div class="tt"><b id="tTit">FRENOS RINGSHEIM</b><small id="tSub"></small><small id="sync"></small></div></div>
-<div id="view"></div>
-<nav class="nav"><button id="n-cotizar" onclick="ir('cotizar')">COTIZAR</button><button id="n-lista" onclick="ir('lista')">COTIZACIONES</button><button id="n-ventas" onclick="ir('ventas')">VENTAS</button><button id="n-inventario" onclick="ir('inventario')">INVENTARIO</button><button id="n-ajustes" onclick="ir('ajustes')">AJUSTES</button></nav>
+<div id="app">
+ <nav class="menu" id="menu"></nav>
+ <main class="main">
+  <div class="top"><img class="ic" src="img/icon-192.png" alt=""><div class="tt"><b id="tTit">FRENOS RINGSHEIM</b><small id="tSub"></small><small id="sync"></small></div><button class="tgear" id="tgear" onclick="ir('ajustes')" aria-label="Ajustes"></button></div>
+  <div id="view"></div>
+ </main>
+</div>
+<nav class="nav" id="nav"></nav>
 <div id="qbox"></div>
 <div id="toast"></div>
-<script src="app.js?v=1"></script>
+<script src="app.js?v=2"></script>
 </body></html>

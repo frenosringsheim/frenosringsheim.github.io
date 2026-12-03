@@ -39,13 +39,18 @@ function sigOrden(){return Math.max(AJ().primeraOrden,Number(AJ().siguienteOrden
 // La planilla "Frenos Ringsheim – Datos" sigue siendo la bodega de datos. Esta app solo la lee y escribe.
 const EXEC='https://script.google.com/macros/s/AKfycbz-CbRgc_HRSgr37tlowM5YJ6MoUltCVhD8D3sR0T81Z0m0A3cuODGXo_iMkXuCvlOP/exec';
 let PIN=LS.get('rs-pin','');let SUBIENDO=false,BAJANDO=false;
-function estadoSync(t,err){const e=$('sync');e.textContent=t;e.classList.toggle('err',!!err)}
-async function api(fn,...args){
- const ctl=new AbortController();const to=setTimeout(()=>ctl.abort(),45000);
- let j;
- try{const r=await fetch(EXEC,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({pin:PIN,fn,args}),credentials:'omit',redirect:'follow',cache:'no-store',signal:ctl.signal});
-  j=JSON.parse(await r.text())}
+function estadoSync(t,err){SYNC=[t,err];for(const id of ['sync','sync2']){const e=$(id);if(e){e.textContent=t;e.classList.toggle('err',!!err)}}}
+let SYNC=['',false];
+async function llamar(fn,args){
+ const ctl=new AbortController();const to=setTimeout(()=>ctl.abort(),90000);
+ let txt;
+ try{const r=await fetch(EXEC,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({pin:PIN,fn,args}),credentials:'omit',redirect:'follow',cache:'no-store',signal:ctl.signal});txt=await r.text()}
  catch(e){throw new Error('RED')}finally{clearTimeout(to)}
+ try{return JSON.parse(txt)}catch(e){const m=/<title>([^<]*)<\/title>|Funci[oó]n de script no encontrada[^<]*/i.exec(txt||'');throw new Error('SERV:'+(m?(m[1]||m[0]):'respuesta no válida'))}
+}
+async function api(fn,...args){
+ let j;
+ try{j=await llamar(fn,args)}catch(e){await new Promise(r=>setTimeout(r,1500));j=await llamar(fn,args)}
  if(!j.ok){if(/PIN/.test(j.error||'')){PIN='';LS.set('rs-pin','');pedirPin(j.error);throw new Error('PIN')}throw new Error(j.error||'Error')}
  return j.data;
 }
@@ -83,10 +88,10 @@ async function bajar(){
   const nums=new Set(lista.map(s=>'cot/'+s.num));
   for(const k of Object.keys(DB.r))if(k.startsWith('cot/')&&!nums.has(k)&&!PEND[k]&&DB.r[k].srvAct){delete DB.r[k];cambio=true}
   LS.set('rs-datos',DB.r);BAJANDO=false;
-  if(cambio&&['lista','ventas','inventario','ajustes'].includes(VISTA))PINTA[VISTA]();
+  if(cambio&&['inicio','lista','ventas','inventario','ajustes'].includes(VISTA))PINTA[VISTA]();
   if(cambio&&VISTA==='cotizar')titulo('NUEVA COTIZACIÓN','N° '+sigCot()+' · '+dmy(hoyISO()));
   await subir();if(!Object.keys(PEND).length)estadoSync('Guardado en tu planilla');
- }catch(e){BAJANDO=false;if(e.message!=='PIN')estadoSync(e.message==='RED'?'Sin conexión · usando lo guardado en este equipo':'Error: '+e.message,true)}
+ }catch(e){BAJANDO=false;if(e.message!=='PIN')estadoSync(e.message==='RED'?'Sin conexión con la planilla · reintentando…':'Planilla: '+e.message.replace('SERV:',''),true);setTimeout(bajar,20000)}
 }
 function pedirPin(msg){
  if($('pinbox')){if(msg&&$('pinmsg'))$('pinmsg').textContent=msg;if($('pinbtn'))$('pinbtn').disabled=false;return}const d=document.createElement('div');d.id='pinbox';
@@ -160,11 +165,47 @@ function leerCarrito(txt){
 }
 
 // ---------- Navegación ----------
-let Q=null,VISTA='cotizar',ARCH={};
+let Q=null,VISTA='inicio',ARCH={};
 const PINTA={};
-const TAB={cotizar:'cotizar',editar:'cotizar',vista:'cotizar',lista:'lista',venta:'lista',comprobante:'lista',ventas:'ventas',inventario:'inventario',ajustes:'ajustes'};
-function ir(v){VISTA=v;document.querySelectorAll('.nav button').forEach(b=>b.classList.toggle('on',b.id==='n-'+TAB[v]));PINTA[v]();window.scrollTo(0,0)}
+const IC={
+ home:'<path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z"/>',
+ doc:'<rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 8h8M8 12h8M8 16h5"/>',
+ plus:'<circle cx="12" cy="12" r="9"/><path d="M12 8v8M8 12h8"/>',
+ cash:'<rect x="2" y="6" width="20" height="12" rx="2"/><circle cx="12" cy="12" r="3"/>',
+ box:'<path d="M3 7l9-4 9 4v10l-9 4-9-4z"/><path d="M3 7l9 4 9-4M12 11v10"/>',
+ gear:'<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1"/>'};
+const svg=(n,s=24)=>`<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${IC[n]}</svg>`;
+const MENU=[['inicio','home','Inicio'],['lista','doc','Cotizaciones'],['cotizar','plus','Cotizar'],['ventas','cash','Ventas'],['inventario','box','Inventario']];
+const TAB={inicio:'inicio',cotizar:'cotizar',editar:'cotizar',vista:'cotizar',lista:'lista',venta:'lista',comprobante:'ventas',ventas:'ventas',inventario:'inventario',ajustes:'ajustes'};
+function menus(){const on=TAB[VISTA];
+ $('menu').innerHTML='<img src="img/logo.png" alt="Frenos Ringsheim">'+[...MENU,['ajustes','gear','Ajustes']].map(([k,i,t])=>`<a class="${k===on?'on':''}" onclick="ir('${k}')">${svg(i,20)}${k==='cotizar'?'Nueva cotización':t}</a>`).join('');
+ $('nav').innerHTML=MENU.map(([k,i,t])=>`<a class="${k==='cotizar'?'c ':''}${k===on?'on':''}" onclick="ir('${k}')">${svg(i)}<span>${t}</span></a>`).join('');
+ $('tgear').innerHTML=svg('gear',22);document.body.classList.toggle('inicio',VISTA==='inicio')}
+function ir(v){VISTA=v;menus();PINTA[v]();window.scrollTo(0,0)}
 
+// ---------- Inicio ----------
+PINTA.inicio=()=>{
+ const f=new Date().toLocaleDateString('es-CL',{weekday:'long',day:'numeric',month:'long'});const F=f.charAt(0).toUpperCase()+f.slice(1);
+ titulo('INICIO',F);
+ const C=COTS(),mes=hoyISO().slice(0,7);
+ const delMes=C.filter(c=>String(c.fecha).slice(0,7)===mes);const vend=delMes.filter(c=>c.estado==='Vendida').length;
+ const ab=C.filter(c=>estadoDe(c)==='Abierta');
+ const diasDe=c=>Math.floor((new Date(hoyISO())-new Date(String(c.fecha||hoyISO()).slice(0,10)))/864e5);
+ const sr=ab.filter(c=>diasDe(c)>3);
+ let r={total:0,n:0};try{r=resumen(mes)}catch(e){}
+ $('view').innerHTML=`<div class="hb"><div style="display:flex;justify-content:space-between;align-items:flex-start"><img src="img/logo.png" alt="Frenos Ringsheim"><button class="tgear" onclick="ir('ajustes')" aria-label="Ajustes">${svg('gear',24)}</button></div><p class="hi">${esc(F)}<b>HOLA, CHARLIE</b><small id="sync2" style="font-size:11.5px"></small></p></div>
+ <div class="bd">
+  <button class="big" onclick="ir('cotizar')">${svg('plus',30)}<div><b>NUEVA COTIZACIÓN</b><small>Pega el carrito del proveedor</small></div></button>
+  <div class="kp" style="margin-top:12px">
+   <div class="k r" style="cursor:pointer" onclick="FILTRO='Todas';ir('lista')"><small>Cotizaciones del mes</small><b>${delMes.length}</b><i>${delMes.length?Math.round(vend*100/delMes.length):0}% vendidas</i></div>
+   <div class="k" style="cursor:pointer" onclick="FILTRO='Abierta';ir('lista')"><small>Abiertas</small><b>${ab.length}</b><i style="color:#55595f">esperando respuesta</i></div>
+   <div class="k" style="cursor:pointer" onclick="FILTRO='Abierta';ir('lista')"><small>Sin respuesta</small><b>${sr.length}</b><i style="color:#b30d29">más de 3 días</i></div>
+   <div class="k" style="cursor:pointer" onclick="ir('ventas')"><small>Vendido del mes</small><b>${fmt(r.total)}</b><i>${r.n} venta${r.n===1?'':'s'}</i></div>
+  </div>
+  ${sr.length?`<div class="ban"><b>${sr.length} sin respuesta</b> · toca "Recordar" para escribirle al cliente</div>`+sr.slice(0,5).map(c=>`<div class="res"><b>N° ${c.num} · ${esc(vehTxt(c.vehiculo)||'Sin vehículo')}</b><small>${esc([c.vehiculo.patente,c.cliente,dmy(c.fecha)].filter(Boolean).join(' · '))}</small><div class="acts"><button class="rd" onclick="abrir(${c.num})">Abrir</button>${c.telefono?`<button onclick="recordar(${c.num})">Recordar</button>`:''}</div></div>`).join(''):''}
+ </div>`;
+ estadoSync(...SYNC);
+};
 // ---------- Cotizar ----------
 PINTA.cotizar=()=>{
  titulo('NUEVA COTIZACIÓN','N° '+sigCot()+' · '+dmy(hoyISO()));
@@ -527,7 +568,7 @@ function guardaAj(){const a=copia(DB.r.aj||{});a.validez=num($('aj_validez').val
 function respaldo(){const b=new Blob([JSON.stringify(DB.r,null,1)],{type:'application/json'});const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download='respaldo-ringsheim-'+hoyISO()+'.json';document.body.appendChild(a);a.click();a.remove()}
 
 // ---------- Inicio ----------
-ir('cotizar');
+ir('inicio');
 if(!PIN)pedirPin('');else{estadoSync(Object.keys(PEND).length?'Guardando…':'');bajar()}
 window.addEventListener('online',()=>{bajar()});
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)bajar()});
