@@ -35,6 +35,10 @@ function guardar(k,v){v.upd=Math.max(Date.now(),Number(v.upd||0)+1);DB.r[k]=v;PE
 function sigCot(){return Math.max(AJ().primeraCot,Number(AJ().siguiente)||0,...COTS().map(c=>c.num+1))}
 function sigOrden(){return Math.max(AJ().primeraOrden,Number(AJ().siguienteOrden)||0,...COTS().filter(c=>c.venta&&c.venta.orden).map(c=>c.venta.orden+1))}
 
+// Al estrenar esta versión se vuelve a bajar todo desde la planilla (lo pendiente de subir se conserva).
+if(LS.get('rs-ver',0)<3){for(const k of Object.keys(DB.r))if(!PEND[k]&&k!=='aj')delete DB.r[k];LS.set('rs-datos',DB.r);LS.set('rs-ver',3)}
+function recargarTodo(){for(const k of Object.keys(DB.r))if(!PEND[k]&&k!=='aj')delete DB.r[k];LS.set('rs-datos',DB.r);toast('Descargando todo desde tu planilla…');bajar().then(()=>{PINTA[VISTA]();toast('Listo, datos al día')})}
+
 // ---------- Sincronización con tu planilla de Google (protegida con PIN) ----------
 // La planilla "Frenos Ringsheim – Datos" sigue siendo la bodega de datos. Esta app solo la lee y escribe.
 const EXEC='https://script.google.com/macros/s/AKfycbz-CbRgc_HRSgr37tlowM5YJ6MoUltCVhD8D3sR0T81Z0m0A3cuODGXo_iMkXuCvlOP/exec';
@@ -82,7 +86,11 @@ async function bajar(){
     if(!l||l.borrado||l.monto!==n.monto||l.cat!==n.cat||l.fecha!==n.fecha||l.nota!==n.nota){DB.r[k]=n;cambio=true}}}
   for(const k of Object.keys(DB.r))if(k.startsWith('gas/')&&!vistos.has(k)&&!PEND[k]&&!DB.r[k].borrado){DB.r[k].borrado=true;cambio=true}
   // cotizaciones: solo se descargan las que cambiaron
-  const lista=r.cotizaciones||[];const falta=lista.filter(s=>{const k='cot/'+s.num;const l=DB.r[k];return !PEND[k]&&(!l||l.srvAct!==s.actualizada)});
+  const lista=r.cotizaciones||[];
+  const enSrv=new Set(lista.map(s=>String(s.num)));
+  for(const k of Object.keys(PEND))if(k.startsWith('cot/')&&enSrv.has(k.slice(4))&&!(DB.r[k]&&DB.r[k].srvAct)){
+   const q=PEND[k];let n=Math.max(...lista.map(s=>Number(s.num)+1),Number(DB.r.aj.siguiente)||0,...Object.keys(DB.r).filter(x=>x.startsWith('cot/')).map(x=>Number(x.slice(4))+1));
+   delete PEND[k];delete DB.r[k];q.num=n;DB.r['cot/'+n]=q;PEND['cot/'+n]=q;LS.set('rs-pend',PEND);cambio=true;toast('Tu cotización nueva quedó como N° '+n,5000)}const falta=lista.filter(s=>{const k='cot/'+s.num;const l=DB.r[k];return !PEND[k]&&(!l||l.srvAct!==s.actualizada||(s.estado&&l.estado!==s.estado)||(s.estado==='Vendida'&&!(l.venta&&l.venta.orden)))});
   estadoSync(falta.length?'Actualizando '+falta.length+'…':'');
   for(let i=0;i<falta.length;i+=4){await Promise.all(falta.slice(i,i+4).map(async s=>{const q=await api('abrirCotizacion',s.num);q.num=Number(q.num||s.num);q.srvAct=s.actualizada;q.estado=s.estado||q.estado;DB.r['cot/'+q.num]=q;cambio=true}))}
   const nums=new Set(lista.map(s=>'cot/'+s.num));
@@ -560,7 +568,7 @@ PINTA.ajustes=()=>{
   <p class="hint" style="text-align:left;margin-top:0">Todo se guarda solo en tu planilla de Google «Frenos Ringsheim – Datos» y se ve igual en el PC y el iPhone. Si quieres una copia propia, descarga un respaldo.</p>
   <button class="btn sl" onclick="respaldo()">Descargar respaldo</button>
   <p class="lab">Este equipo</p>
-  <button class="btn sl" onclick="bajar().then(()=>toast('Datos actualizados'))">Actualizar datos ahora</button>
+  <button class="btn sl" onclick="recargarTodo()">Volver a descargar todo desde la planilla</button>
   <button class="btn sl" onclick="if(confirm('¿Cerrar sesión en este equipo? Te pedirá el PIN de nuevo.')){LS.set('rs-pin','');location.reload()}">Cerrar sesión (pedir PIN)</button>
  </div>`;
 };
