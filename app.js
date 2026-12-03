@@ -95,7 +95,7 @@ async function bajar(){
   for(let i=0;i<falta.length;i+=4){await Promise.all(falta.slice(i,i+4).map(async s=>{const q=await api('abrirCotizacion',s.num);q.num=Number(q.num||s.num);q.srvAct=s.actualizada;q.estado=s.estado||q.estado;DB.r['cot/'+q.num]=q;cambio=true}))}
   const nums=new Set(lista.map(s=>'cot/'+s.num));
   for(const k of Object.keys(DB.r))if(k.startsWith('cot/')&&!nums.has(k)&&!PEND[k]&&DB.r[k].srvAct){delete DB.r[k];cambio=true}
-  LS.set('rs-datos',DB.r);BAJANDO=false;
+  LS.set('rs-datos',DB.r);LS.set('rs-ult',Date.now());BAJANDO=false;
   if(cambio&&['inicio','lista','ventas','inventario','ajustes'].includes(VISTA))PINTA[VISTA]();
   if(cambio&&VISTA==='cotizar')titulo('NUEVA COTIZACIÓN','N° '+sigCot()+' · '+dmy(hoyISO()));
   await subir();if(!Object.keys(PEND).length)estadoSync('Guardado en tu planilla');
@@ -210,6 +210,7 @@ PINTA.inicio=()=>{
    <div class="k" style="cursor:pointer" onclick="FILTRO='Abierta';ir('lista')"><small>Sin respuesta</small><b>${sr.length}</b><i style="color:#b30d29">más de 3 días</i></div>
    <div class="k" style="cursor:pointer" onclick="ir('ventas')"><small>Vendido del mes</small><b>${fmt(r.total)}</b><i>${r.n} venta${r.n===1?'':'s'}</i></div>
   </div>
+  ${r.V&&r.V.length?`<p class="lab">Ventas de ${mesTxt(mes)}</p>`+r.V.slice().sort((a,b)=>b.c.venta.orden-a.c.venta.orden).map(({c,T})=>`<div class="res vend"><b>Orden ${c.venta.orden} · ${esc((c.venta.nombre||c.cliente||'Cliente').trim())}</b><span class="chip cV">${esc(c.venta.pago||'Vendida')}</span><small>${esc([dmy(c.venta.fecha),vehTxt(c.vehiculo),c.vehiculo.patente,'Cotización '+c.num].filter(Boolean).join(' · '))}</small><small>Total <b style="color:var(--graf)">${fmt(T.total)}</b>${T.listo?` · ganancia <b style="color:var(--verde)">${fmt(T.gt)}</b>`:''}</small><div class="acts"><button class="rd" onclick="abrirNum(${c.num});ir('comprobante')">Comprobante</button><button onclick="abrirNum(${c.num});ir('venta')">Ver venta</button></div></div>`).join(''):''}
   ${sr.length?`<div class="ban"><b>${sr.length} sin respuesta</b> · toca "Recordar" para escribirle al cliente</div>`+sr.slice(0,5).map(c=>`<div class="res"><b>N° ${c.num} · ${esc(vehTxt(c.vehiculo)||'Sin vehículo')}</b><small>${esc([c.vehiculo.patente,c.cliente,dmy(c.fecha)].filter(Boolean).join(' · '))}</small><div class="acts"><button class="rd" onclick="abrir(${c.num})">Abrir</button>${c.telefono?`<button onclick="recordar(${c.num})">Recordar</button>`:''}</div></div>`).join(''):''}
  </div>`;
  estadoSync(...SYNC);
@@ -569,6 +570,7 @@ PINTA.ajustes=()=>{
   <button class="btn sl" onclick="respaldo()">Descargar respaldo</button>
   <p class="lab">Este equipo</p>
   <button class="btn sl" onclick="recargarTodo()">Volver a descargar todo desde la planilla</button>
+  <p class="hint" style="text-align:left">Versión 4 · En este equipo: ${COTS().length} cotización(es), ${COTS().filter(c=>c.venta&&c.venta.orden).length} venta(s)${Object.keys(PEND).length?' · '+Object.keys(PEND).length+' por subir':''} · Última descarga de la planilla: ${LS.get('rs-ult',0)?new Date(LS.get('rs-ult',0)).toLocaleString('es-CL'):'nunca'}</p>
   <button class="btn sl" onclick="if(confirm('¿Cerrar sesión en este equipo? Te pedirá el PIN de nuevo.')){LS.set('rs-pin','');location.reload()}">Cerrar sesión (pedir PIN)</button>
  </div>`;
 };
