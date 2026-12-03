@@ -9,6 +9,6 @@ self.addEventListener('fetch',e=>{
  if(e.request.method!=='GET'||u.origin!==location.origin||u.pathname.startsWith('/api'))return;
  // Pantalla principal: siempre la versión nueva si hay internet; la guardada solo sin conexión.
  if(e.request.mode==='navigate'){
-  e.respondWith(fetch(e.request,{cache:'no-store'}).then(r=>{if(r.ok){const cp=r.clone();caches.open(V).then(c=>c.put('index.html',cp))}return r}).catch(()=>caches.match('index.html')));return}
+  e.respondWith(fetch(e.request.url,{cache:'no-store'}).then(r=>{if(r.ok){const cp=r.clone();caches.open(V).then(c=>c.put('index.html',cp))}return r}).catch(()=>caches.match('index.html')));return}
  e.respondWith(caches.match(e.request).then(hit=>hit||fetch(e.request).then(r=>{if(r.ok){const cp=r.clone();caches.open(V).then(c=>c.put(e.request,cp))}return r})));
 });
