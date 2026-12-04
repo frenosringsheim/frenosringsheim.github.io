@@ -45,11 +45,12 @@ const EXEC='https://script.google.com/macros/s/AKfycbz-CbRgc_HRSgr37tlowM5YJ6MoU
 let PIN=LS.get('rs-pin','');let SUBIENDO=false,BAJANDO=false;
 function estadoSync(t,err){SYNC=[t,err];for(const id of ['sync','sync2']){const e=$(id);if(e){e.textContent=t;e.classList.toggle('err',!!err)}}}
 let SYNC=['',false];
+let ULTERR='';
 async function llamar(fn,args){
- const ctl=new AbortController();const to=setTimeout(()=>ctl.abort(),90000);
+ const ctl=new AbortController();const to=setTimeout(()=>ctl.abort(),30000);
  let txt;
  try{const r=await fetch(EXEC,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({pin:PIN,fn,args}),credentials:'omit',redirect:'follow',cache:'no-store',signal:ctl.signal});txt=await r.text()}
- catch(e){throw new Error('RED')}finally{clearTimeout(to)}
+ catch(e){ULTERR=e&&e.name==='AbortError'?'la planilla tardó más de 30 s':(e&&e.message||'sin respuesta');throw new Error('RED')}finally{clearTimeout(to)}
  try{return JSON.parse(txt)}catch(e){const m=/<title>([^<]*)<\/title>|Funci[oó]n de script no encontrada[^<]*/i.exec(txt||'');throw new Error('SERV:'+(m?(m[1]||m[0]):'respuesta no válida'))}
 }
 async function api(fn,...args){
@@ -99,7 +100,7 @@ async function bajar(){
   if(cambio&&['inicio','lista','ventas','inventario','ajustes'].includes(VISTA))PINTA[VISTA]();
   if(cambio&&VISTA==='cotizar')titulo('NUEVA COTIZACIÓN','N° '+sigCot()+' · '+dmy(hoyISO()));
   await subir();if(!Object.keys(PEND).length)estadoSync('Guardado en tu planilla');
- }catch(e){BAJANDO=false;if(e.message!=='PIN')estadoSync(e.message==='RED'?'Sin conexión con la planilla · reintentando…':'Planilla: '+e.message.replace('SERV:',''),true);setTimeout(bajar,20000)}
+ }catch(e){BAJANDO=false;if(e.message!=='PIN')estadoSync(e.message==='RED'?'Sin conexión con la planilla ('+ULTERR+') · reintento en 20 s':'Planilla: '+e.message.replace('SERV:',''),true);setTimeout(bajar,20000)}
 }
 function pedirPin(msg){
  if($('pinbox')){if(msg&&$('pinmsg'))$('pinmsg').textContent=msg;if($('pinbtn'))$('pinbtn').disabled=false;return}const d=document.createElement('div');d.id='pinbox';
@@ -191,7 +192,7 @@ function menus(){const on=TAB[VISTA];
  $('nav').innerHTML=MENU.map(([k,i,t])=>`<a class="${k==='cotizar'?'c ':''}${k===on?'on':''}" onclick="ir('${k}')">${svg(i)}<span>${t}</span></a>`).join('');
  $('tgear').innerHTML=svg('gear',22);document.querySelectorAll('.tref').forEach(b=>b.innerHTML=svg('ref',22));document.body.classList.toggle('inicio',VISTA==='inicio')}
 async function refrescar(b){if(!PIN)return pedirPin('');document.querySelectorAll('.tref').forEach(x=>x.classList.add('gira'));
- while(BAJANDO)await new Promise(r=>setTimeout(r,300));
+ for(let i=0;BAJANDO&&i<200;i++)await new Promise(r=>setTimeout(r,300));
  await bajar();document.querySelectorAll('.tref').forEach(x=>x.classList.remove('gira'));if(!$('sync').classList.contains('err')){if(VISTA!=='cotizar'&&VISTA!=='editar'&&VISTA!=='venta')PINTA[VISTA]();toast('Datos al día con tu planilla')}}
 function ir(v){VISTA=v;menus();PINTA[v]();window.scrollTo(0,0)}
 
@@ -387,15 +388,22 @@ function pintaL(){
   <div class="acts"><button class="rd" onclick="abrir(${c.num})">Abrir</button><button onclick="dupNum(${c.num})">Duplicar</button>
   ${e==='Vendida'?`<button class="rd" onclick="abrirNum(${c.num});abrirVenta()">Orden de venta</button>`:`<button class="rd" onclick="abrirNum(${c.num});abrirVenta()">Pasar a venta</button>`}
   ${e==='Perdida'?`<button onclick="marcar(${c.num},'Abierta')">Reabrir</button>`:e!=='Vendida'?`<button onclick="marcar(${c.num},'Perdida')">Perdida</button>`:''}
-  ${c.telefono&&e!=='Vendida'&&e!=='Perdida'?`<button onclick="recordar(${c.num})">Recordar</button>`:''}</div></div>`}).join(''):`<p class="empty">${COTS().length?'No hay coincidencias':'Aún no hay cotizaciones'}</p>`;
+  ${c.telefono&&e==='Abierta'&&sinResp(c)?`<button class="rd" onclick="recordar(${c.num})">Recordar por WhatsApp</button>`:''}</div></div>`}).join(''):`<p class="empty">${COTS().length?'No hay coincidencias':'Aún no hay cotizaciones'}</p>`;
 }
+const sinResp=c=>c.estado==='Abierta'&&Math.floor((new Date(hoyISO())-new Date(String(c.fecha||hoyISO()).slice(0,10)))/864e5)>3;
 const buscar=n=>copia(DB.r['cot/'+n]);
 function abrirNum(n){Q=buscar(n)}
 function abrir(n){Q=buscar(n);ir('vista')}
 function dupNum(n){duplicar(buscar(n))}
 function duplicar(q){Q=copia(q);Q.num=null;Q.estado='Abierta';delete Q.fecha;delete Q.valida;delete Q.venta;delete Q.upd;ir('editar');toast('Copia lista. Cambia lo que necesites y presiona LISTO.',4000)}
 function marcar(n,e){const c=buscar(n);c.estado=e;guardar('cot/'+n,c);PINTA[VISTA]();toast('N° '+n+' marcada como '+e)}
-function recordar(n){const c=buscar(n);const t=`Hola${c.cliente?' '+c.cliente.trim().split(' ')[0]:''}, te escribo de *Frenos Ringsheim* por la cotización N° ${c.num}${vehTxt(c.vehiculo)?' para tu '+vehTxt(c.vehiculo):''}. ¿Pudiste revisarla? Si quieres te la actualizo o vemos otra opción. ¡Quedo atento!`;enviarTexto(c.telefono,t,true)}
+function recordar(n){const c=buscar(n);const nom=(c.cliente||'').trim().split(' ')[0];
+ const tipos=[...new Set(c.grupos.map(g=>({pastillas:'pastillas',discos:'discos',tambores:'tambores',zapatas:'zapatas',liquido:'líquido de frenos'}[g.tipo]||g.titulo.toLowerCase())))];
+ const que=tipos.length>1?tipos.slice(0,-1).join(', ')+' y '+tipos.slice(-1):tipos[0]||'repuestos';
+ const auto=String(c.vehiculo.modelo||'').split(' ')[0];const autoT=auto?' para tu '+(/\d/.test(auto)?auto:auto.charAt(0)+auto.slice(1).toLowerCase()):'';
+ const vig=c.valida&&c.valida>=hoyISO()?` Sigue vigente hasta el ${c.valida.slice(8,10)}/${c.valida.slice(5,7)}.`:' Si quieres te la actualizo con los precios de hoy.';
+ const t=`Hola${nom?' '+nom:''}, ¿pudiste revisar la cotización de ${que}${autoT}?${vig} Cualquier duda me cuentas. Saludos, Frenos Ringsheim.`;
+ enviarTexto(c.telefono,t,true)}
 
 // ---------- Venta ----------
 const PAGOS=['Transferencia','Link de pago','Efectivo','Pendiente'];
@@ -480,24 +488,33 @@ function cbHTML(q){
  ${T.env?`<div class="it"><span class="nm" style="white-space:normal"><small style="display:block;font:700 12px 'Barlow Condensed';letter-spacing:.06em;color:#c8102e">DESPACHO</small>${esc(V.direccion||'Envío a domicilio')}</span><span class="ld"></span><b>${fmt(T.env)}</b></div>`:gratis(V)?`<div class="it"><span class="nm" style="white-space:normal"><small style="display:block;font:700 12px 'Barlow Condensed';letter-spacing:.06em;color:#c8102e">DESPACHO</small>${esc(V.direccion||'Envío a domicilio')}</span><span class="ld"></span><b style="color:#1d8a4a">GRATIS</b></div>`:''}</div>
  <div class="tot"><div class="tr"><span>Neto</span><b>${fmt(T.neto)}</b></div><div class="tr"><span>IVA ${IVA()}%</span><b>${fmt(T.ivaM)}</b></div><div class="tt"><span>${V.pago==='Pendiente'?'TOTAL A PAGAR':'TOTAL PAGADO'}</span><b>${fmt(T.total)}</b></div></div>
  <div class="lbl">PAGO Y ENTREGA</div><div class="card vgq"><div><small>Forma de pago</small><b>${esc(V.pago)}</b></div><div><small>Entrega</small><b>${esc(V.entrega)}</b></div>${V.entrega==='Envío a domicilio'&&V.direccion?`<div style="grid-column:1/-1;border-right:0;border-top:1px solid rgba(225,227,230,.8)"><small>Dirección de despacho</small><b style="font-size:19px">${esc(V.direccion)}</b></div>`:''}</div>
- ${V.nota?`<div class="card vgq" style="grid-template-columns:1fr"><div style="border-right:0"><small>Nota</small><b style="font-size:18px">${esc(V.nota)}</b></div></div>`:''}
+ ${V.seguimiento?`<div class="card vgq" style="grid-template-columns:1fr"><div style="border-right:0"><small>N° de seguimiento Blue Express</small><b style="font-size:20px">${esc(V.seguimiento)}</b></div></div>`:''}${V.nota?`<div class="card vgq" style="grid-template-columns:1fr"><div style="border-right:0"><small>Nota</small><b style="font-size:18px">${esc(V.nota)}</b></div></div>`:''}
  ${pie('¡Gracias por tu compra!')}</div>`;
 }
 function textoCB(q){const V=q.venta,T=totVenta(q),v=q.vehiculo||{};
  let t=`*FRENOS RINGSHEIM*\nComprobante de venta · Orden N° ${V.orden}\n${vehTxt(v)}${v.patente?' · '+v.patente:''}\n\n`;
  T.L.forEach(l=>t+=`• ${l.titulo}: ${l.nombre} ${fmt(l.precio)}\n`);if(T.env)t+=`• Despacho: ${fmt(T.env)}\n`;else if(gratis(V))t+=`• Despacho: GRATIS\n`;
- t+=`\n*${V.pago==='Pendiente'?'TOTAL A PAGAR':'TOTAL PAGADO'}: ${fmt(T.total)}*\nPago: ${V.pago} · Entrega: ${V.entrega}${V.entrega==='Envío a domicilio'&&V.direccion?'\n*Dirección de despacho:* '+V.direccion:''}${V.nota?'\n*Nota:* '+V.nota:''}\n\n¡Gracias por tu compra!\n${AJ().instagram}`;return t}
+ t+=`\n*${V.pago==='Pendiente'?'TOTAL A PAGAR':'TOTAL PAGADO'}: ${fmt(T.total)}*\nPago: ${V.pago} · Entrega: ${V.entrega}${V.entrega==='Envío a domicilio'&&V.direccion?'\n*Dirección de despacho:* '+V.direccion:''}${V.seguimiento?'\n*N° de seguimiento Blue Express:* '+V.seguimiento:''}${V.nota?'\n*Nota:* '+V.nota:''}\n\n¡Gracias por tu compra!\n${AJ().instagram}`;return t}
 function waCB(abrir){enviarTexto(Q.venta.tel||Q.telefono,textoCB(Q),abrir)}
 PINTA.comprobante=async()=>{
  titulo('VENTA N° '+Q.venta.orden,'Cotización N° '+Q.num+' · '+(vehTxt(Q.vehiculo)||''));ARCH={};
  $('view').innerHTML=`<div class="bd wide"><div class="cols"><div class="prev" id="pv"><p class="empty">Preparando comprobante…</p></div><div class="side">
   <div class="ban ok" style="margin:0 0 10px">Venta guardada. Cotización N° ${Q.num} marcada como vendida.</div>
+  ${Q.venta.entrega==='Envío a domicilio'?`<p class="lab" style="margin-top:0">Seguimiento Blue Express</p>
+  <div class="f"><small>N° de seguimiento</small><input id="segN" value="${esc(Q.venta.seguimiento||'')}" placeholder="Ej: 1234567890" autocapitalize="characters"></div>
+  <button class="btn gr" onclick="enviarSeguimiento()">Guardar y enviar seguimiento por WhatsApp</button>
+  <p class="hint" style="text-align:left">También queda impreso en el comprobante.</p>`:''}
   ${botonesEnvio('waCB')}
   <div class="g2" style="margin-top:12px"><button class="btn sl" onclick="ir('venta')">Editar venta</button><button class="btn sl" onclick="ir('ventas')">Ver ventas</button></div>
  </div></div></div>`;
  try{const url=await dibujar(cbHTML(Q),'Orden-'+Q.venta.orden+'-Cotizacion-'+Q.num);if($('pv'))$('pv').innerHTML=`<img src="${url}" alt="Comprobante">`}
  catch(e){if($('pv'))$('pv').innerHTML='<p class="empty">No pude dibujar el comprobante: '+esc(e.message||e)+'</p>'}
 };
+
+function enviarSeguimiento(){const n=$('segN').value.trim();if(!n)return toast('Escribe el N° de seguimiento');
+ const cambio=Q.venta.seguimiento!==n;Q.venta.seguimiento=n;guardar('cot/'+Q.num,copia(Q));const V=Q.venta;const nom=(V.nombre||Q.cliente||'').trim().split(' ')[0];
+ const t=`Hola${nom?' '+nom:''}, tu pedido de Frenos Ringsheim (orden N° ${V.orden}) ya va en camino con Blue Express 🚚\n*N° de seguimiento:* ${n}\nPuedes revisarlo en blue.cl, sección Seguimiento.\n¡Gracias por tu compra!`;
+ enviarTexto(V.tel||Q.telefono,t,true);if(cambio)setTimeout(()=>PINTA.comprobante(),400)}
 
 // ---------- Ventas, gastos, IVA y ganancia ----------
 const GCAT=['Publicidad Instagram','Envíos','Comisión link de pago','Otros'];
@@ -590,7 +607,7 @@ PINTA.ajustes=()=>{
   <button class="btn sl" onclick="respaldo()">Descargar respaldo</button>
   <p class="lab">Este equipo</p>
   <button class="btn sl" onclick="recargarTodo()">Volver a descargar todo desde la planilla</button>
-  <p class="hint" style="text-align:left">Versión 6 · En este equipo: ${COTS().length} cotización(es), ${COTS().filter(c=>c.venta&&c.venta.orden).length} venta(s)${Object.keys(PEND).length?' · '+Object.keys(PEND).length+' por subir':''} · Última descarga de la planilla: ${LS.get('rs-ult',0)?new Date(LS.get('rs-ult',0)).toLocaleString('es-CL'):'nunca'}</p>
+  <p class="hint" style="text-align:left">Versión 7 · En este equipo: ${COTS().length} cotización(es), ${COTS().filter(c=>c.venta&&c.venta.orden).length} venta(s)${Object.keys(PEND).length?' · '+Object.keys(PEND).length+' por subir':''} · Última descarga de la planilla: ${LS.get('rs-ult',0)?new Date(LS.get('rs-ult',0)).toLocaleString('es-CL'):'nunca'}</p>
   <button class="btn sl" onclick="if(confirm('¿Cerrar sesión en este equipo? Te pedirá el PIN de nuevo.')){LS.set('rs-pin','');location.reload()}">Cerrar sesión (pedir PIN)</button>
  </div>`;
 };
