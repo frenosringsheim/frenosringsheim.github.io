@@ -409,6 +409,7 @@ function abrirVenta(){
  ir('venta');
 }
 function lineasVenta(q){const V=q.venta;return q.grupos.map((g,i)=>{const s=V.sel[i];if(s==null||s===-1)return null;const o=g.opciones[s];if(!o)return null;return {titulo:g.titulo,nombre:o.nombre,precio:conDto(o.precio,dtoQ(q,g)),costo:num(V.costos[i]),sku:o.sku,codigo:o.codigo}}).filter(Boolean)}
+const gratis=V=>!!V&&V.entrega==='Envío a domicilio'&&!num(V.envioCobro);
 function totVenta(q){
  const V=q.venta;const L=lineasVenta(q);const iva=IVA();
  const prod=L.reduce((t,l)=>t+l.precio,0);const envio=V.entrega==='Envío a domicilio';const env=envio?num(V.envioCobro):0;const total=prod+env;const neto=Math.round(total/(1+iva/100));
@@ -437,6 +438,8 @@ PINTA.venta=()=>{
  <p class="lab">3 · Pago</p>${opciones('pago',PAGOS,V.pago)}
  <p class="lab">4 · Entrega</p>${opciones('entrega',ENTREGAS,V.entrega)}
  ${V.entrega==='Envío a domicilio'?`<div class="f" style="margin-top:8px"><small>Dirección, número/depto y comuna</small><input value="${esc(V.direccion)}" oninput="Q.venta.direccion=this.value"></div>
+  <div class="opt" style="margin-top:8px"><button class="${gratis(V)?'on':''}" onclick="Q.venta.envioCobro=gratis(Q.venta)?(Q.despacho&&Q.despacho.valor||0):0;PINTA.venta()">${gratis(V)?'✓ ':''}Envío gratis (lo pago yo)</button></div>
+  ${gratis(V)?`<p class="hint" style="text-align:left;margin:6px 0 0">El cliente no paga despacho. Anota abajo lo que pagas a Blue Express: se descuenta de la ganancia de esta venta.</p>`:''}
   <div class="vg" style="margin-top:6px"><div class="f"><small>Cobro al cliente</small><input inputmode="numeric" value="${V.envioCobro?fmt(V.envioCobro):''}" onchange="Q.venta.envioCobro=num(this.value);this.value=fmt(Q.venta.envioCobro);pintaTV()"></div><div class="f"><small>Costo Blue Express (solo para ti)</small><input inputmode="numeric" value="${V.envioCosto!==''&&V.envioCosto!=null?fmt(V.envioCosto):''}" onchange="Q.venta.envioCosto=this.value.trim()===''?'':num(this.value);this.value=Q.venta.envioCosto!==''?fmt(Q.venta.envioCosto):'';pintaTV()"></div></div>`:''}
  <div class="f" style="margin-top:8px"><small>Nota en el comprobante (opcional)</small><input value="${esc(V.nota)}" oninput="Q.venta.nota=this.value"></div>
  <div class="tbox" id="tv"></div>
@@ -448,9 +451,9 @@ PINTA.venta=()=>{
 function elegir(i,oi){const V=Q.venta;V.sel[i]=oi;if(oi>=0&&!V.costos[i]){const o=Q.grupos[i].opciones[oi];const r=o.sku&&INV().find(x=>x.sku===o.sku);if(r&&r.costo){V.costos[i]=r.costo;PINTA.venta();return}}pintaTV()}
 function cajaHTML(T){return `<div style="display:block;border-top:1px solid #d9dcdf;margin-top:6px;padding-top:8px">
  <div style="display:flex;justify-content:space-between;align-items:baseline;color:var(--verde);font:800 21px 'Barlow Condensed';letter-spacing:.03em"><span>GANANCIA EN CAJA</span><span>${fmt(T.caja)}</span></div>
- <p style="margin:4px 0 0;font-size:12.5px;line-height:1.45;color:#6d7177;text-align:left">Cobras ${fmt(T.total)} y pagas ${fmt(Math.round(T.costo*(1+IVA()/100)))} al proveedor${T.env?` y ${fmt(T.env-T.genv)} de envío`:''}. Ojo: aparta <b style="color:#b30d29">${fmt(T.ivaSII)}</b> de IVA para el SII.</p></div>`}
+ <p style="margin:4px 0 0;font-size:12.5px;line-height:1.45;color:#6d7177;text-align:left">Cobras ${fmt(T.total)} y pagas ${fmt(Math.round(T.costo*(1+IVA()/100)))} al proveedor${T.genv!=null&&T.env-T.genv>0?` y ${fmt(T.env-T.genv)} de envío`:''}. Ojo: aparta <b style="color:#b30d29">${fmt(T.ivaSII)}</b> de IVA para el SII.</p></div>`}
 function pintaTV(){const el=$('tv');if(!el)return;const T=totVenta(Q);
- el.innerHTML=`<div><span>Productos</span><b>${fmt(T.prod)}</b></div>${T.env?`<div><span>Despacho</span><b>${fmt(T.env)}</b></div>`:''}<div class="g"><span>TOTAL</span><span>${fmt(T.total)}</span></div>
+ el.innerHTML=`<div><span>Productos</span><b>${fmt(T.prod)}</b></div>${T.env?`<div><span>Despacho</span><b>${fmt(T.env)}</b></div>`:gratis(Q.venta)?`<div><span>Despacho</span><b style="color:var(--verde)">GRATIS</b></div>`:''}<div class="g"><span>TOTAL</span><span>${fmt(T.total)}</span></div>
  <div style="font-size:12.5px;color:var(--gris)"><span>Neto ${fmt(T.neto)} + IVA ${fmt(T.ivaM)}</span></div>
  ${T.listo?cajaHTML(T):`<div style="color:var(--gris);font-size:13px"><span>Ganancia: ${T.L.length?'falta '+(T.gan==null?'el costo proveedor':'el costo Blue'):'elige los productos'}</span></div>`}`}
 function guardarVenta(){
@@ -474,7 +477,7 @@ function cbHTML(q){
  <div class="lbl">CLIENTE</div>${grid(cli)}
  <div class="lbl">DATOS VEHÍCULO</div>${grid(veh)}
  <div class="lbl">DETALLE</div><div class="card">${T.L.map(l=>`<div class="it"><span class="nm" style="white-space:normal"><small style="display:block;font:700 12px 'Barlow Condensed';letter-spacing:.06em;color:#c8102e;text-transform:uppercase">${esc(l.titulo)}</small>${esc(l.nombre)}</span><span class="ld"></span><b>${fmt(l.precio)}</b></div>`).join('')}
- ${T.env?`<div class="it"><span class="nm" style="white-space:normal"><small style="display:block;font:700 12px 'Barlow Condensed';letter-spacing:.06em;color:#c8102e">DESPACHO</small>${esc(V.direccion||'Envío a domicilio')}</span><span class="ld"></span><b>${fmt(T.env)}</b></div>`:''}</div>
+ ${T.env?`<div class="it"><span class="nm" style="white-space:normal"><small style="display:block;font:700 12px 'Barlow Condensed';letter-spacing:.06em;color:#c8102e">DESPACHO</small>${esc(V.direccion||'Envío a domicilio')}</span><span class="ld"></span><b>${fmt(T.env)}</b></div>`:gratis(V)?`<div class="it"><span class="nm" style="white-space:normal"><small style="display:block;font:700 12px 'Barlow Condensed';letter-spacing:.06em;color:#c8102e">DESPACHO</small>${esc(V.direccion||'Envío a domicilio')}</span><span class="ld"></span><b style="color:#1d8a4a">GRATIS</b></div>`:''}</div>
  <div class="tot"><div class="tr"><span>Neto</span><b>${fmt(T.neto)}</b></div><div class="tr"><span>IVA ${IVA()}%</span><b>${fmt(T.ivaM)}</b></div><div class="tt"><span>${V.pago==='Pendiente'?'TOTAL A PAGAR':'TOTAL PAGADO'}</span><b>${fmt(T.total)}</b></div></div>
  <div class="lbl">PAGO Y ENTREGA</div><div class="card vgq"><div><small>Forma de pago</small><b>${esc(V.pago)}</b></div><div><small>Entrega</small><b>${esc(V.entrega)}</b></div>${V.entrega==='Envío a domicilio'&&V.direccion?`<div style="grid-column:1/-1;border-right:0;border-top:1px solid rgba(225,227,230,.8)"><small>Dirección de despacho</small><b style="font-size:19px">${esc(V.direccion)}</b></div>`:''}</div>
  ${V.nota?`<div class="card vgq" style="grid-template-columns:1fr"><div style="border-right:0"><small>Nota</small><b style="font-size:18px">${esc(V.nota)}</b></div></div>`:''}
@@ -482,7 +485,7 @@ function cbHTML(q){
 }
 function textoCB(q){const V=q.venta,T=totVenta(q),v=q.vehiculo||{};
  let t=`*FRENOS RINGSHEIM*\nComprobante de venta · Orden N° ${V.orden}\n${vehTxt(v)}${v.patente?' · '+v.patente:''}\n\n`;
- T.L.forEach(l=>t+=`• ${l.titulo}: ${l.nombre} ${fmt(l.precio)}\n`);if(T.env)t+=`• Despacho: ${fmt(T.env)}\n`;
+ T.L.forEach(l=>t+=`• ${l.titulo}: ${l.nombre} ${fmt(l.precio)}\n`);if(T.env)t+=`• Despacho: ${fmt(T.env)}\n`;else if(gratis(V))t+=`• Despacho: GRATIS\n`;
  t+=`\n*${V.pago==='Pendiente'?'TOTAL A PAGAR':'TOTAL PAGADO'}: ${fmt(T.total)}*\nPago: ${V.pago} · Entrega: ${V.entrega}${V.entrega==='Envío a domicilio'&&V.direccion?'\n*Dirección de despacho:* '+V.direccion:''}${V.nota?'\n*Nota:* '+V.nota:''}\n\n¡Gracias por tu compra!\n${AJ().instagram}`;return t}
 function waCB(abrir){enviarTexto(Q.venta.tel||Q.telefono,textoCB(Q),abrir)}
 PINTA.comprobante=async()=>{
@@ -504,7 +507,7 @@ function resumen(m){
  const ok=V.filter(x=>x.T.listo);const G=GASTOS().filter(g=>String(g.fecha).slice(0,7)===m).sort((a,b)=>a.fecha<b.fecha?1:-1);
  const r={V,n:V.length,sinCosto:V.length-ok.length,total:V.reduce((t,x)=>t+x.T.total,0),caja:ok.reduce((t,x)=>t+x.T.caja,0),gt:ok.reduce((t,x)=>t+x.T.gt,0),iva:ok.reduce((t,x)=>t+x.T.ivaSII,0),
   porCobrar:V.filter(x=>x.c.venta.pago==='Pendiente').reduce((t,x)=>t+x.T.total,0),G,gastos:G.reduce((t,g)=>t+num(g.monto),0)};
- r.final=r.caja-r.gastos;r.ivaFinal=r.iva;return r;
+ r.gratis=V.filter(x=>gratis(x.c.venta));r.gratisCosto=r.gratis.reduce((t,x)=>t+num(x.c.venta.envioCosto),0);r.final=r.caja-r.gastos;r.ivaFinal=r.iva;return r;
 }
 PINTA.ventas=()=>{
  RMES=RMES||hoyISO().slice(0,7);const m=RMES;const r=resumen(m);const ant=resumen(mesMas(m,-1));
@@ -521,6 +524,7 @@ PINTA.ventas=()=>{
   <div class="k"><small>Gastos del mes</small><b>${fmt(r.gastos)}</b><i style="color:#b30d29">${r.G.length} gasto${r.G.length===1?'':'s'}</i></div>
   <div class="k"><small>IVA a apartar</small><b style="color:#b30d29">${fmt(r.iva)}</b><i style="color:#55595f">para el SII</i></div>
  </div>
+ ${r.gratis.length?`<p class="hint" style="text-align:left;margin-top:8px">🚚 ${r.gratis.length} envío${r.gratis.length>1?'s':''} gratis este mes · pagaste ${fmt(r.gratisCosto)} a Blue Express (ya descontado de la ganancia)</p>`:''}
  <div class="card" style="padding:12px 14px">
   <div style="display:flex;justify-content:space-between;align-items:center"><b style="font:800 16px 'Barlow Condensed';letter-spacing:.06em">VENTAS POR SEMANA</b><small style="font-size:11.5px;color:var(--gris)"><span class="dot" style="background:#f0a6b3"></span>Vendido <span class="dot" style="background:#2fb36a"></span>En caja</small></div>
   <div class="sems">${sem.map((x,i)=>`<div><div class="bars"><i style="height:${h(x.v)}%;background:#f0a6b3" title="Vendido ${fmt(x.v)}"></i><i style="height:${h(x.c)}%;background:#2fb36a" title="En caja ${fmt(x.c)}"></i></div><small>Sem ${i+1}</small></div>`).join('')}</div>
@@ -535,7 +539,7 @@ PINTA.ventas=()=>{
   <p class="hint" style="margin:6px 0 0">El costo Blue de cada envío ya se descuenta en cada venta; no lo anotes aquí.</p>
  </div>
  <p class="lab">Ventas de ${mesTxt(m)}</p>
- ${r.V.length?r.V.sort((a,b)=>b.c.venta.orden-a.c.venta.orden).map(({c,T})=>`<div class="res vend"><b>Orden ${c.venta.orden} · ${esc(c.venta.nombre||c.cliente||'Cliente')}</b><span class="chip ${c.venta.pago==='Pendiente'?'cX':'cV'}">${esc(c.venta.pago)}</span>
+ ${r.V.length?r.V.sort((a,b)=>b.c.venta.orden-a.c.venta.orden).map(({c,T})=>`<div class="res vend"><b>Orden ${c.venta.orden} · ${esc(c.venta.nombre||c.cliente||'Cliente')}</b><span class="chip ${c.venta.pago==='Pendiente'?'cX':'cV'}">${esc(c.venta.pago)}</span>${gratis(c.venta)?`<span class="chip cA">Envío gratis${c.venta.envioCosto!==''&&c.venta.envioCosto!=null?' · pagaste '+fmt(num(c.venta.envioCosto)):''}</span>`:''}
   <small>${esc([dmy(c.venta.fecha),vehTxt(c.vehiculo),c.vehiculo.patente,'Cotización '+c.num].filter(Boolean).join(' · '))}</small>
   <small>Total <b style="color:var(--graf)">${fmt(T.total)}</b> · ${T.listo?`ganancia en caja <b style="color:var(--verde)">${fmt(T.caja)}</b>`:'<b style="color:#b30d29">faltan costos</b>'}</small>
   <div class="acts"><button class="rd" onclick="abrirNum(${c.num});ir('comprobante')">Comprobante</button><button onclick="abrirNum(${c.num});ir('venta')">Editar</button></div></div>`).join(''):'<p class="empty" style="padding:14px">Sin ventas este mes.</p>'}
@@ -586,7 +590,7 @@ PINTA.ajustes=()=>{
   <button class="btn sl" onclick="respaldo()">Descargar respaldo</button>
   <p class="lab">Este equipo</p>
   <button class="btn sl" onclick="recargarTodo()">Volver a descargar todo desde la planilla</button>
-  <p class="hint" style="text-align:left">Versión 5 · En este equipo: ${COTS().length} cotización(es), ${COTS().filter(c=>c.venta&&c.venta.orden).length} venta(s)${Object.keys(PEND).length?' · '+Object.keys(PEND).length+' por subir':''} · Última descarga de la planilla: ${LS.get('rs-ult',0)?new Date(LS.get('rs-ult',0)).toLocaleString('es-CL'):'nunca'}</p>
+  <p class="hint" style="text-align:left">Versión 6 · En este equipo: ${COTS().length} cotización(es), ${COTS().filter(c=>c.venta&&c.venta.orden).length} venta(s)${Object.keys(PEND).length?' · '+Object.keys(PEND).length+' por subir':''} · Última descarga de la planilla: ${LS.get('rs-ult',0)?new Date(LS.get('rs-ult',0)).toLocaleString('es-CL'):'nunca'}</p>
   <button class="btn sl" onclick="if(confirm('¿Cerrar sesión en este equipo? Te pedirá el PIN de nuevo.')){LS.set('rs-pin','');location.reload()}">Cerrar sesión (pedir PIN)</button>
  </div>`;
 };
