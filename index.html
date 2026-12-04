@@ -12,18 +12,18 @@
 <link rel="manifest" href="manifest.json">
 <link rel="preload" href="fonts/BarlowCondensed-800.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="fonts/Barlow-600.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="app.css?v=4">
+<link rel="stylesheet" href="app.css?v=5">
 </head>
 <body>
 <div id="app">
  <nav class="menu" id="menu"></nav>
  <main class="main">
-  <div class="top"><img class="ic" src="img/icon-192.png" alt=""><div class="tt"><b id="tTit">FRENOS RINGSHEIM</b><small id="tSub"></small><small id="sync"></small></div><button class="tgear" id="tgear" onclick="ir('ajustes')" aria-label="Ajustes"></button></div>
+  <div class="top"><img class="ic" src="img/icon-192.png" alt=""><div class="tt"><b id="tTit">FRENOS RINGSHEIM</b><small id="tSub"></small><small id="sync"></small></div><button class="tref" onclick="refrescar(this)" aria-label="Refrescar" title="Refrescar datos de la planilla"></button><button class="tgear" id="tgear" onclick="ir('ajustes')" aria-label="Ajustes"></button></div>
   <div id="view"></div>
  </main>
 </div>
 <nav class="nav" id="nav"></nav>
 <div id="qbox"></div>
 <div id="toast"></div>
-<script src="app.js?v=4"></script>
+<script src="app.js?v=5"></script>
 </body></html>

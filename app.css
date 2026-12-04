@@ -120,3 +120,9 @@ body.inicio .top{display:none}
  #toast{bottom:30px}
 }
 #sync2{display:block;color:var(--gris)}#sync2.err{color:#b30d29;font-weight:700}.hb .tgear{display:flex}
+.dot{display:inline-block;width:8px;height:8px;border-radius:2px;margin:0 3px 0 8px}
+.sems{display:grid;grid-template-columns:repeat(5,1fr);gap:8px;margin-top:10px}.sems>div{text-align:center}.sems small{font-size:11px;color:var(--gris)}
+.bars{height:110px;display:flex;align-items:flex-end;justify-content:center;gap:4px;border-bottom:1px solid #d5d8dc;margin-bottom:4px}.bars i{display:block;width:16px;min-height:2px;border-radius:3px 3px 0 0}
+.cS{background:#fdecef;color:#b30d29}
+.tref{border:0;background:none;color:var(--rojo);padding:4px;cursor:pointer;display:flex}
+.tref.gira svg{animation:gira .8s linear infinite}@keyframes gira{to{transform:rotate(360deg)}}
