@@ -259,7 +259,8 @@ PINTA.editar=()=>{
   <div class="dsc"><b>Descuento a toda la cotización<small>Déjalo en 0 si no hay descuento.</small></b><input inputmode="decimal" value="${esc(Q.descuento||0)}" onchange="Q.descuento=num(this.value);PINTA.editar()"><span style="font-weight:700">%</span></div>
   ${Q.grupos.map((g,gi)=>`<div class="card"><div class="ch"><input value="${esc(g.titulo)}" oninput="Q.grupos[${gi}].titulo=this.value"><span>DCTO</span><input class="gd" title="Descuento solo para este producto" placeholder="${Number(Q.descuento||0)}%" value="${g.descuento===''||g.descuento==null?'':esc(g.descuento)}" onchange="Q.grupos[${gi}].descuento=this.value.trim()===''?'':num(this.value);PINTA.editar()"><button class="x" title="Quitar producto" onclick="quitaG(${gi})">✕</button></div>
    ${g.opciones.map((o,oi)=>{const d=dtoQ(Q,g);return `<div class="er"><input class="n" placeholder="Marca / calidad" value="${esc(o.nombre)}" oninput="Q.grupos[${gi}].opciones[${oi}].nombre=this.value"><input class="p" inputmode="numeric" placeholder="$0" value="${o.precio?fmt(o.precio):''}" onfocus="this.value=Q.grupos[${gi}].opciones[${oi}].precio||''" onblur="setP(${gi},${oi},this)"><button class="x" title="Quitar" onclick="quitaO(${gi},${oi})">✕</button></div>
-    <div class="net">${d&&o.precio?`<span class="fin">Con ${d}% dcto: ${fmt(conDto(o.precio,d))}</span> · `:''}${o.neto?'Neto '+fmt(o.neto)+' + IVA':'Precio con IVA'}${o.sku?' · SKU '+esc(o.sku):''}${o.codigo?' · '+esc(o.codigo):''}${costoAviso(o)}</div>`}).join('')}
+    <div class="net">${d&&o.precio?`<span class="fin">Con ${d}% dcto: ${fmt(conDto(o.precio,d))}</span> · `:''}${o.neto?'Neto '+fmt(o.neto)+' + IVA':'Precio con IVA'}${o.sku?' · SKU '+esc(o.sku):''}${o.codigo?' · '+esc(o.codigo):''}${costoAviso(o)}</div>
+    <div class="cst"><div class="f"><small>Mi costo neto, sin IVA${/par/i.test(g.titulo)?' (total del par)':''} · solo para ti</small><input inputmode="numeric" placeholder="${costoDe(o)&&!num(o.costo)?'Último: '+fmt(costoDe(o)):'$0'}" value="${num(o.costo)?fmt(o.costo):''}" onfocus="this.value=Q.grupos[${gi}].opciones[${oi}].costo||''" onblur="setC(${gi},${oi},this)"></div><div class="gl" id="gc${gi}_${oi}">${ganLinea(gi,oi)}</div></div>`}).join('')}
    <button class="add" onclick="addO(${gi})">+ Agregar otra calidad</button></div>`).join('')}
   <button class="add" style="padding:12px 2px" onclick="addG()">+ Agregar otro producto</button>
   <div class="card" style="padding:0 0 10px"><div class="ch"><span style="font:800 15px 'Barlow Condensed';color:var(--rojo);letter-spacing:.04em;flex:1">DESPACHO (OPCIONAL)</span></div>
@@ -270,6 +271,10 @@ PINTA.editar=()=>{
  </div>`;
  pintaTot();
 };
+function costoDe(o){if(num(o.costo))return num(o.costo);const r=o.sku&&INV().find(x=>x.sku===o.sku);return r&&r.costo?r.costo:0}
+function ganOpc(o,d){const P=conDto(o.precio,d),C=costoDe(o);if(!P||!C)return null;const iv=1+IVA()/100;return {caja:P-Math.round(C*iv),iva:Math.max(0,Math.round(P-P/iv-C*(iv-1)))}}
+function ganLinea(gi,oi){const g=Q.grupos[gi],o=g.opciones[oi],G=ganOpc(o,dtoQ(Q,g));return G?`<span style="color:${G.caja<0?'#b30d29':'var(--verde)'};font-weight:700">${G.caja<0?'Pierdes':'Ganancia en caja'} ${fmt(Math.abs(G.caja))}</span> · <span style="color:#b30d29">aparta IVA ${fmt(G.iva)}</span>`:'<span style="color:var(--gris)">Escribe tu costo para ver cuánto ganas</span>'}
+function setC(gi,oi,el){const n=num(el.value);Q.grupos[gi].opciones[oi].costo=n||'';el.value=n?fmt(n):'';const x=$('gc'+gi+'_'+oi);if(x)x.innerHTML=ganLinea(gi,oi)}
 function costoAviso(o){if(!o.sku)return '';const c=INV().find(r=>r.sku===o.sku);if(!c||!c.costo)return '';const gan=o.precio-Math.round(c.costo*(1+IVA()/100));return ` · <b style="color:var(--verde)">Último costo ${fmt(c.costo)} (${dmy(c.fechaCosto)}) · ganancia aprox. ${fmt(gan)}</b>`}
 function pintaTot(){const el=$('tbox');if(!el)return;const T=totales(Q);el.style.display=T.hay?'':'none';el.innerHTML=T.hay?`<div><span>Productos${T.unico?'':' (más económica de cada uno)'}</span><b>${fmt(T.prod)}</b></div>${T.desp?`<div><span>Despacho</span><b>${fmt(T.desp)}</b></div>`:''}<div class="g"><span>${T.unico?'TOTAL':'TOTAL DESDE'}</span><span>${fmt(T.total)}</span></div>`:''}
 function campo(t,k,v){return `<div class="f"><small>${t}</small><input value="${esc(v)}" oninput="Q.vehiculo.${k}=this.value.toUpperCase()" style="text-transform:uppercase"></div>`}
@@ -334,6 +339,7 @@ PINTA.vista=async()=>{
  const vend=Q.venta&&Q.venta.orden;
  $('view').innerHTML=`<div class="bd wide"><div class="cols"><div class="prev" id="pv"><p class="empty">Preparando imagen…</p></div><div class="side">
   ${botonesEnvio('waCot')}
+  ${(()=>{const L=[];Q.grupos.forEach((g,gi)=>g.opciones.forEach((o,oi)=>{const G=ganOpc(o,dtoQ(Q,g));if(G)L.push(`<div><span>${esc(g.titulo)} · ${esc(o.nombre)}</span><b style="color:var(--verde)">${fmt(G.caja)}</b></div>`)}));return L.length?`<p class="lab">Ganancia estimada · solo para ti</p><div class="tbox" style="margin-top:0">${L.join('')}<p class="hint" style="text-align:left;margin:4px 0 0">En caja por cada opción, sin descontar IVA. No sale en la imagen, PDF ni WhatsApp.</p></div>`:''})()}
   <p class="lab">Venta</p>
   <button class="btn red" style="margin-top:0" onclick="abrirVenta()">${vend?'VER ORDEN DE VENTA N° '+Q.venta.orden:'PASAR A VENTA'}</button>
   <div class="g2" style="margin-top:8px"><button class="btn sl" onclick="ir('editar')">Editar</button><button class="btn sl" onclick="duplicar(Q)">Duplicar</button></div>
@@ -413,7 +419,7 @@ function abrirVenta(){
  Q.venta=Q.venta||{sel:Q.grupos.map(g=>g.opciones.length===1?0:null),costos:Q.grupos.map(()=>''),pago:'',entrega:d.valor||d.direccion?'Envío a domicilio':'',direccion:d.direccion||'',envioCobro:d.valor||0,envioCosto:'',nombre:Q.cliente||'',tel:Q.telefono||'',rut:'',correo:'',proveedor:'',fechaCompra:hoyISO(),nota:''};
  const V=Q.venta;while(V.sel.length<Q.grupos.length){V.sel.push(null);V.costos.push('')}
  // costos conocidos del inventario se sugieren solos
- Q.grupos.forEach((g,i)=>{if(V.costos[i]===''&&V.sel[i]!=null&&V.sel[i]>=0){const o=g.opciones[V.sel[i]];const r=o&&o.sku&&INV().find(x=>x.sku===o.sku);if(r&&r.costo)V.costos[i]=r.costo}});
+ Q.grupos.forEach((g,i)=>{if(V.costos[i]===''&&V.sel[i]!=null&&V.sel[i]>=0){const o=g.opciones[V.sel[i]];const c=o?costoDe(o):0;if(c)V.costos[i]=c}});
  ir('venta');
 }
 function lineasVenta(q){const V=q.venta;return q.grupos.map((g,i)=>{const s=V.sel[i];if(s==null||s===-1)return null;const o=g.opciones[s];if(!o)return null;return {titulo:g.titulo,nombre:o.nombre,precio:conDto(o.precio,dtoQ(q,g)),costo:num(V.costos[i]),sku:o.sku,codigo:o.codigo}}).filter(Boolean)}
@@ -456,7 +462,7 @@ PINTA.venta=()=>{
  <p class="hint">El costo y la ganancia nunca salen en el comprobante. Puedes volver a esta orden y completar los costos después.</p></div>`;
  pintaTV();
 };
-function elegir(i,oi){const V=Q.venta;V.sel[i]=oi;if(oi>=0&&!V.costos[i]){const o=Q.grupos[i].opciones[oi];const r=o.sku&&INV().find(x=>x.sku===o.sku);if(r&&r.costo){V.costos[i]=r.costo;PINTA.venta();return}}pintaTV()}
+function elegir(i,oi){const V=Q.venta;V.sel[i]=oi;if(oi>=0){const o=Q.grupos[i].opciones[oi];const c=costoDe(o);if(c&&(!V.costos[i]||V._auto===i)){V.costos[i]=c;PINTA.venta();return}}pintaTV()}
 function cajaHTML(T){return `<div style="display:block;border-top:1px solid #d9dcdf;margin-top:6px;padding-top:8px">
  <div style="display:flex;justify-content:space-between;align-items:baseline;color:var(--verde);font:800 21px 'Barlow Condensed';letter-spacing:.03em"><span>GANANCIA EN CAJA</span><span>${fmt(T.caja)}</span></div>
  <p style="margin:4px 0 0;font-size:12.5px;line-height:1.45;color:#6d7177;text-align:left">Cobras ${fmt(T.total)} y pagas ${fmt(Math.round(T.costo*(1+IVA()/100)))} al proveedor${T.genv!=null&&T.env-T.genv>0?` y ${fmt(T.env-T.genv)} de envío`:''}. Ojo: aparta <b style="color:#b30d29">${fmt(T.ivaSII)}</b> de IVA para el SII.</p></div>`}
@@ -607,7 +613,7 @@ PINTA.ajustes=()=>{
   <button class="btn sl" onclick="respaldo()">Descargar respaldo</button>
   <p class="lab">Este equipo</p>
   <button class="btn sl" onclick="recargarTodo()">Volver a descargar todo desde la planilla</button>
-  <p class="hint" style="text-align:left">Versión 8 · En este equipo: ${COTS().length} cotización(es), ${COTS().filter(c=>c.venta&&c.venta.orden).length} venta(s)${Object.keys(PEND).length?' · '+Object.keys(PEND).length+' por subir':''} · Última descarga de la planilla: ${LS.get('rs-ult',0)?new Date(LS.get('rs-ult',0)).toLocaleString('es-CL'):'nunca'}</p>
+  <p class="hint" style="text-align:left">Versión 9 · En este equipo: ${COTS().length} cotización(es), ${COTS().filter(c=>c.venta&&c.venta.orden).length} venta(s)${Object.keys(PEND).length?' · '+Object.keys(PEND).length+' por subir':''} · Última descarga de la planilla: ${LS.get('rs-ult',0)?new Date(LS.get('rs-ult',0)).toLocaleString('es-CL'):'nunca'}</p>
   <button class="btn sl" onclick="if(confirm('¿Cerrar sesión en este equipo? Te pedirá el PIN de nuevo.')){LS.set('rs-pin','');location.reload()}">Cerrar sesión (pedir PIN)</button>
  </div>`;
 };

@@ -126,3 +126,5 @@ body.inicio .top{display:none}
 .cS{background:#fdecef;color:#b30d29}
 .tref{border:0;background:none;color:var(--rojo);padding:4px;cursor:pointer;display:flex}
 .tref.gira svg{animation:gira .8s linear infinite}@keyframes gira{to{transform:rotate(360deg)}}
+.cst{display:grid;grid-template-columns:minmax(0,260px) 1fr;gap:8px;align-items:center;padding:6px 10px 2px}.cst .f{padding:2px 8px}.cst .f input{font-size:15px}.gl{font-size:12.5px;line-height:1.35}
+@media(max-width:600px){.cst{grid-template-columns:1fr}}
