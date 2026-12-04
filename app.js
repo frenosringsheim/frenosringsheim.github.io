@@ -339,7 +339,16 @@ PINTA.vista=async()=>{
  const vend=Q.venta&&Q.venta.orden;
  $('view').innerHTML=`<div class="bd wide"><div class="cols"><div class="prev" id="pv"><p class="empty">Preparando imagen…</p></div><div class="side">
   ${botonesEnvio('waCot')}
-  ${(()=>{const L=[];Q.grupos.forEach((g,gi)=>g.opciones.forEach((o,oi)=>{const G=ganOpc(o,dtoQ(Q,g));if(G)L.push(`<div><span>${esc(g.titulo)} · ${esc(o.nombre)}</span><b style="color:var(--verde)">${fmt(G.caja)}</b></div>`)}));return L.length?`<p class="lab">Ganancia estimada · solo para ti</p><div class="tbox" style="margin-top:0">${L.join('')}<p class="hint" style="text-align:left;margin:4px 0 0">En caja por cada opción, sin descontar IVA. No sale en la imagen, PDF ni WhatsApp.</p></div>`:''})()}
+  ${(()=>{const L=[];let mn=0,mx=0,ivMn=0,ivMx=0,grupos=0,falta=0;
+   Q.grupos.forEach(g=>{const Gs=g.opciones.map(o=>({o,G:ganOpc(o,dtoQ(Q,g))})).filter(x=>x.G);
+    if(!Gs.length){if(g.opciones.length)falta++;return}grupos++;
+    Gs.forEach(({o,G})=>L.push(`<div style="gap:10px"><span>${esc(g.titulo)} · ${esc(o.nombre)}</span><b style="color:${G.caja<0?'#b30d29':'var(--verde)'};white-space:nowrap">${fmt(G.caja)}</b></div>`));
+    const cs=Gs.map(x=>x.G.caja),is=Gs.map(x=>x.G.iva);mn+=Math.min(...cs);mx+=Math.max(...cs);ivMn+=Math.min(...is);ivMx+=Math.max(...is)});
+   if(!L.length)return '';const rango=mn===mx?fmt(mx):fmt(mn)+' a '+fmt(mx);
+   return `<p class="lab">Ganancia estimada · solo para ti</p><div class="tbox" style="margin-top:0">${L.join('')}
+    <div class="g" style="color:var(--verde)"><span>TOTAL COTIZACIÓN</span><span style="white-space:nowrap">${rango}</span></div>
+    <p class="hint" style="text-align:left;margin:4px 0 0">${mn!==mx?'Depende de la calidad que elija el cliente. ':''}En caja, sin descontar IVA. Ojo: aparta <b style="color:#b30d29">${ivMn===ivMx?fmt(ivMx):fmt(ivMn)+' a '+fmt(ivMx)}</b> de IVA.${falta?` Falta tu costo en ${falta} producto${falta>1?'s':''}.`:''}${Q.despacho&&num(Q.despacho.valor)?' El despacho no está incluido.':''} No sale en la imagen, PDF ni WhatsApp.</p></div>`})()}
+
   <p class="lab">Venta</p>
   <button class="btn red" style="margin-top:0" onclick="abrirVenta()">${vend?'VER ORDEN DE VENTA N° '+Q.venta.orden:'PASAR A VENTA'}</button>
   <div class="g2" style="margin-top:8px"><button class="btn sl" onclick="ir('editar')">Editar</button><button class="btn sl" onclick="duplicar(Q)">Duplicar</button></div>
@@ -613,7 +622,7 @@ PINTA.ajustes=()=>{
   <button class="btn sl" onclick="respaldo()">Descargar respaldo</button>
   <p class="lab">Este equipo</p>
   <button class="btn sl" onclick="recargarTodo()">Volver a descargar todo desde la planilla</button>
-  <p class="hint" style="text-align:left">Versión 9 · En este equipo: ${COTS().length} cotización(es), ${COTS().filter(c=>c.venta&&c.venta.orden).length} venta(s)${Object.keys(PEND).length?' · '+Object.keys(PEND).length+' por subir':''} · Última descarga de la planilla: ${LS.get('rs-ult',0)?new Date(LS.get('rs-ult',0)).toLocaleString('es-CL'):'nunca'}</p>
+  <p class="hint" style="text-align:left">Versión 10 · En este equipo: ${COTS().length} cotización(es), ${COTS().filter(c=>c.venta&&c.venta.orden).length} venta(s)${Object.keys(PEND).length?' · '+Object.keys(PEND).length+' por subir':''} · Última descarga de la planilla: ${LS.get('rs-ult',0)?new Date(LS.get('rs-ult',0)).toLocaleString('es-CL'):'nunca'}</p>
   <button class="btn sl" onclick="if(confirm('¿Cerrar sesión en este equipo? Te pedirá el PIN de nuevo.')){LS.set('rs-pin','');location.reload()}">Cerrar sesión (pedir PIN)</button>
  </div>`;
 };
