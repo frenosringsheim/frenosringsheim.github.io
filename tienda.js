@@ -48,7 +48,7 @@ async function bajarTienda() {
 
 // ---------- Portadas automáticas según marca + tipo ----------
 const URL_PORTADAS = 'img/productos/';
-const PORTADA = { 'gtx gold ceramic|pastillas': 'gtx-gold-ceramic-pastillas', 'gtx|pastillas': 'ital-brakes-gtx-pastillas', 'gtx|discos': 'gtx-discos', 'gtx|tambores': 'gtx-discos', 'gtx|patines': 'gtx-patines', 'pm|pastillas': 'pm-pastillas', 'pm|discos': 'pm-discos', 'pm|tambores': 'pm-discos', 'brembo|pastillas': 'brembo-pastillas', 'brembo|discos': 'brembo-discos', 'ap|pastillas': 'ap-pastillas' };
+const PORTADA = { 'gtx gold ceramic|pastillas': 'gtx-gold-ceramic-pastillas', 'gtx|pastillas': 'ital-brakes-gtx-pastillas', 'gtx classic|pastillas': 'ital-brakes-gtx-pastillas', 'gtx silver ceramic|pastillas': 'ital-brakes-gtx-pastillas', 'gtx|discos': 'gtx-discos', 'gtx|tambores': 'gtx-discos', 'gtx|patines': 'gtx-patines', 'pm|pastillas': 'pm-pastillas', 'pm|discos': 'pm-discos', 'pm|tambores': 'pm-discos', 'brembo|pastillas': 'brembo-pastillas', 'brembo|discos': 'brembo-discos', 'ap|pastillas': 'ap-pastillas' };
 const marcaReal = m => { const n = String(m || '').toLowerCase().replace(/ital[- ]?brakes?\s*/, '').trim(); return n || String(m || '').toLowerCase() };
 const portada = (marca, tipo) => { const k = PORTADA[marcaReal(marca) + '|' + String(tipo || '').toLowerCase()]; return k ? URL_PORTADAS + k + '.jpg' : '' };
 const tipoTxt = (t, pos) => { const b = { pastillas: 'Pastillas', discos: 'Discos', tambores: 'Tambores', patines: 'Patines', liquido: 'Líquido' }[String(t).toLowerCase()] || (t || 'Producto'); if (!pos) return b; const m = /discos|tambores|patines/i.test(t); return b + ' ' + (/^tras/i.test(pos) ? (m ? 'traseros' : 'traseras') : (m ? 'delanteros' : 'delanteras')) };
