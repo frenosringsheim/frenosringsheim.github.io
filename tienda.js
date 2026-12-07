@@ -350,6 +350,8 @@ function armaPDF(bloques) {
   const usados = new Set(res.map(r => r.cat));
   CPDF.res = res; CPDF.sin = sin; CPDF.fuera = Object.keys(porCod).filter(k => !usados.has(k)).length; CPDF.ilegibles = bloques.filter(b => b.cod === '?').length;
 }
+// Los autos de otras marcas que ya tenía el código se mantienen; los de la marca del catálogo se reemplazan.
+const otrasPDF = (r, marca) => r.c.comp.filter(x => norm(x[0]) !== norm(marca || '')).map(x => x.slice(0, 5));
 function pintaPDF() {
   const c = CPDF, el = $('pres'); if (!el || !c || !c.res) return;
   const n = c.res.filter(r => r.ok).length;
@@ -363,7 +365,7 @@ function pintaPDF() {
    <b style="font:800 16px 'Barlow Condensed';color:var(--rojo);letter-spacing:.04em">${esc(r.cod)}</b><small style="color:#7a7e84">catálogo ${esc(r.cat)} · pág. ${r.pags.join(', ')}</small></div>
    <div style="font-size:13px;margin-top:4px;color:#33363a">${esc(r.pos)}${r.medidas ? ' · ' + esc(r.medidas) : ''}${r.c.medidas && r.medidas && r.c.medidas !== r.medidas ? ` <small style="color:#8a6100">(antes: ${esc(r.c.medidas)})</small>` : ''}${r.c.pos && r.c.pos !== r.pos ? ` <small style="color:#8a6100">(antes: ${esc(r.c.pos)})</small>` : ''}</div>
    <div class="cp">${esc(r.compat.map(a => a[0] + (a[1] ? ' ' + a[1] + (a[2] ? '-' + a[2] : '+') : '') + (a[3] ? ' (' + a[3].toLowerCase() + ')' : '')).join(' · '))}</div>
-   ${r.antes ? `<small style="color:#8a6100">Reemplaza los ${r.antes} auto(s) que tenía</small>` : ''}</div>`).join('')}
+   ${(() => { const o = otrasPDF(r, c.marca), q = r.antes - o.length; return (q ? `<small style="color:#8a6100">Reemplaza ${q} auto(s) ${esc(c.marca || '')} que tenía. </small>` : '') + (o.length ? `<small style="color:#1d6b3c">Mantiene: ${esc(o.map(x => x[0] + ' ' + x[1]).join(', '))}</small>` : '') })()}</div>`).join('')}
   ${n ? `<button class="btn red" id="pbtn" onclick="guardaPDF()">GUARDAR EN ${n} PRODUCTO${n === 1 ? '' : 'S'}</button>` : ''}
   <p class="hint">Se guardan los autos (marca ${esc(c.marca || '—')}), la posición y las medidas. Precios, SKU, fotos y "En tienda" no se tocan.</p>`;
 }
@@ -376,7 +378,7 @@ async function guardaPDF() {
     const x = r.c;
     try {
       TW = await apiT('guardarCodigoWeb', { cod: x.cod, tipo: x.tipo || 'pastillas', pos: r.pos, medidas: r.medidas || x.medidas, dibujo: x.dibujo, nombre: x.nombre, desc: x.desc,
-        calidades: [], compat: r.compat.map(a => [c.marca, a[0], a[1], a[2], a[3]]) });
+        calidades: [], compat: otrasPDF(r, c.marca).concat(r.compat.map(a => [c.marca, a[0], a[1], a[2], a[3]])) });
       ok++;
     } catch (e) { mal.push(r.cod) }
   }
