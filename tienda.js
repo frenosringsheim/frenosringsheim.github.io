@@ -1,0 +1,281 @@
+'use strict';
+// =====================================================================
+// Frenos Ringsheim · Cotizador · Tienda online (archivo agregado)
+// - Inventario único: lo de siempre (cotizaciones y ventas) + lista de precios + datos de la web.
+// - Pedidos web: aviso en Inicio, filtro "Web" en Cotizaciones y "Pasar a cotización".
+// No cambia ninguna función existente: las envuelve y agrega pantallas.
+// Habla con el puente "Frenos Ringsheim – Tienda" (Apps Script aparte) con tu mismo PIN.
+// =====================================================================
+const TIENDA_URL = 'https://script.google.com/macros/s/AKfycbziqdZ4u_LEWRFHC4aUmIlQ-7cTntS5Fi8VFk29_wTizFRyyO_5jKgW3LkKOycGsqKF9g/exec';
+
+document.head.insertAdjacentHTML('beforeend', `<style>
+.cW{background:#e3f4e9;color:#14643a}
+.sw{display:inline-block;font-size:11px;font-weight:700;border-radius:99px;padding:1px 7px;cursor:pointer;border:0;font-family:inherit}.sw.si{background:#e3f4e9;color:#1d6b3c}.sw.no{background:#eceef0;color:#55595f}
+.tb{width:100%;border-collapse:collapse;font-size:13.5px}.tb td,.tb th{padding:6px 5px;border-bottom:1px solid #eceef0;text-align:left;vertical-align:middle}.tb th{font-size:11.5px;color:#7a7e84;font-weight:600}
+.tb input{width:100%;border:1.5px solid #d5d8dc;border-radius:7px;padding:6px 7px;font:600 15px Barlow,sans-serif;background:#fff;min-width:0}.tb .xx{border:0;background:none;color:#9a9ea4;font-size:18px;cursor:pointer;padding:4px}
+.ph2{display:grid;grid-template-columns:1fr 1fr;gap:8px}.ph2>div{border:1.5px dashed #cfd2d6;border-radius:10px;padding:8px;text-align:center;font-size:12.5px;color:#55595f;background:#fff}
+.ph2 img,.ph2 .up{width:100%;aspect-ratio:1;object-fit:cover;border-radius:7px;display:block;margin-bottom:6px;background:#f4f5f6}.ph2 .up{display:grid;place-items:center;color:#9a9ea4;font-weight:700}
+.ph2 label{display:block;border:1px solid #d5d8dc;border-radius:9px;padding:7px;margin-top:6px;font-weight:700;color:#1c1e21;cursor:pointer;background:linear-gradient(180deg,#fff,#eceef0)}.ph2 input{display:none}
+.calf{display:grid;grid-template-columns:52px 1fr;gap:8px;align-items:center}.calf img{width:52px;height:52px;border-radius:7px;object-fit:cover;background:#eee}
+</style>`);
+
+// ---------- Conexión con el puente de la tienda ----------
+async function apiT(fn, ...args) {
+  if (!/^https:\/\/script\.google\.com\//.test(TIENDA_URL)) throw new Error('Falta conectar la tienda (enlace del puente)');
+  const ctl = new AbortController(); const to = setTimeout(() => ctl.abort(), 45000);
+  let txt;
+  try { const r = await fetch(TIENDA_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ pin: PIN, fn, args }), credentials: 'omit', redirect: 'follow', cache: 'no-store', signal: ctl.signal }); txt = await r.text() }
+  catch (e) { throw new Error('Sin conexión con la tienda') } finally { clearTimeout(to) }
+  let j; try { j = JSON.parse(txt) } catch (e) { throw new Error('La tienda respondió algo raro') }
+  if (!j.ok) throw new Error(j.error || 'Error');
+  return j.data;
+}
+
+// ---------- Datos de la tienda (guardados también en el equipo) ----------
+let TW = LS.get('rs-tw', { inventario: [], tienda: [], codigos: [], compat: [] });
+let PW = LS.get('rs-pw', []);
+const PWNUEVOS = () => PW.filter(p => p.estado === 'Nuevo');
+async function bajarTienda() {
+  if (!PIN || !/^https:/.test(TIENDA_URL)) return;
+  try {
+    const [inv, ped] = await Promise.all([apiT('inventarioWeb'), apiT('pedidosWeb')]);
+    TW = inv; PW = ped; LS.set('rs-tw', TW); LS.set('rs-pw', PW);
+    if (['inicio', 'lista', 'inventario'].includes(VISTA)) PINTA[VISTA]();
+  } catch (e) { console.warn('Tienda:', e.message) }
+}
+// Se descarga junto con tus datos de siempre.
+{ const _bajar = bajar; bajar = async function () { await _bajar(); bajarTienda() } }
+
+// ---------- Portadas automáticas según marca + tipo ----------
+const URL_PORTADAS = 'img/productos/';
+const PORTADA = { 'gtx gold ceramic|pastillas': 'gtx-gold-ceramic-pastillas', 'gtx|pastillas': 'ital-brakes-gtx-pastillas', 'gtx|discos': 'gtx-discos', 'gtx|tambores': 'gtx-discos', 'gtx|patines': 'gtx-patines', 'pm|pastillas': 'pm-pastillas', 'pm|discos': 'pm-discos', 'pm|tambores': 'pm-discos', 'brembo|pastillas': 'brembo-pastillas', 'brembo|discos': 'brembo-discos', 'ap|pastillas': 'ap-pastillas' };
+const marcaReal = m => { const n = String(m || '').toLowerCase().replace(/ital[- ]?brakes?\s*/, '').trim(); return n || String(m || '').toLowerCase() };
+const portada = (marca, tipo) => { const k = PORTADA[marcaReal(marca) + '|' + String(tipo || '').toLowerCase()]; return k ? URL_PORTADAS + k + '.jpg' : '' };
+const tipoTxt = (t, pos) => { const b = { pastillas: 'Pastillas', discos: 'Discos', tambores: 'Tambores', patines: 'Patines', liquido: 'Líquido' }[String(t).toLowerCase()] || (t || 'Producto'); if (!pos) return b; const m = /discos|tambores|patines/i.test(t); return b + ' ' + (/^tras/i.test(pos) ? (m ? 'traseros' : 'traseras') : (m ? 'delanteros' : 'delanteras')) };
+
+// ---------- Inventario único ----------
+// Junta: filas de la planilla (lista de precios y cotizaciones) + lo calculado de tus cotizaciones/ventas (último costo).
+function INVU() {
+  const loc = {}; INV().forEach(r => loc[r.sku] = r);
+  const ti = {}; (TW.tienda || []).forEach(t => ti[t.sku] = t);
+  const filas = {};
+  (TW.inventario || []).forEach(r => { filas[r.sku] = Object.assign({}, r); if (!r.marca) { const s = /-([A-Z]{2,})$/.exec(String(r.sku).toUpperCase()); if (s) filas[r.sku].marca = s[1] } });
+  Object.values(loc).forEach(r => { const f = filas[r.sku] = filas[r.sku] || { sku: r.sku, codigo: r.codigo, marca: r.marca, descripcion: r.descripcion, tipo: '', neto: 0, precio: 0, costo: 0, fechaCosto: '', compat: '' };
+    if (r.neto) { f.neto = r.neto; f.precio = r.precio } if (r.codigo) f.codigo = r.codigo; if (r.costo) { f.costo = r.costo; f.fechaCosto = r.fechaCosto } f.vehCot = [...r.compat] });
+  const cods = {}; (TW.codigos || []).forEach(c => cods[c.cod] = c);
+  const comp = {}; (TW.compat || []).forEach(c => (comp[c[0]] = comp[c[0]] || []).push(c.slice(1)));
+  const g = {};
+  Object.values(filas).forEach(f => { const k = String(f.codigo || 'SIN CÓDIGO').toUpperCase(); const t = ti[f.sku] || { en: false, dest: false, foto: '' };
+    const c = g[k] = g[k] || Object.assign({ cod: String(f.codigo || 'SIN CÓDIGO').trim(), tipo: '', pos: '', medidas: '', dibujo: '', nombre: '', desc: '' }, cods[k] || {}, { cod: String(f.codigo || 'SIN CÓDIGO').trim(), cal: [], comp: comp[k] || [], vehCot: new Set() });
+    if (!c.tipo && f.tipo) c.tipo = f.tipo; if (!c.pos) c.pos = /TRAS/i.test(f.descripcion) ? 'Trasera' : /DELANT/i.test(f.descripcion) ? 'Delantera' : '';
+    (f.vehCot || []).forEach(v => c.vehCot.add(v));
+    c.cal.push(Object.assign({}, f, { en: !!t.en, dest: !!t.dest, foto: t.foto || '' })) });
+  return Object.values(g).sort((a, b) => a.cod.localeCompare(b.cod));
+}
+let IBUS2 = '', ICOD = null;
+TAB.tprod = 'inventario'; TAB.tcargar = 'inventario'; TAB.tprecios = 'inventario';
+PINTA.inventario = () => {
+  titulo('INVENTARIO', 'Cotizaciones, ventas y tu lista de precios');
+  $('view').innerHTML = `<div class="bd"><div class="g2"><button class="btn red" onclick="ir('tcargar')">CARGAR LISTA DE PRECIOS</button><button class="btn sl" onclick="ICOD=null;ir('tprod')">+ Producto a mano</button></div>
+  <button class="btn sl" style="margin-top:8px" onclick="ir('tprecios')">Cambiar precios por SKU (uno o varios)</button>
+  <input class="search" style="margin-top:10px" placeholder="Código, SKU, marca o vehículo" value="${esc(IBUS2)}" oninput="IBUS2=this.value;pintaInvU()"><div id="ilst"></div></div>`;
+  pintaInvU();
+};
+function pintaInvU() {
+  const b = norm(IBUS2);
+  const L = INVU().filter(c => !b || norm([c.cod, c.nombre, ...c.cal.map(x => x.sku + ' ' + x.marca + ' ' + x.descripcion), ...c.comp.map(x => x[0] + ' ' + x[1]), ...c.vehCot].join(' ')).includes(b));
+  $('ilst').innerHTML = L.length ? L.map(c => { const f0 = c.cal.find(x => x.foto) || c.cal[0]; const img = (f0 && f0.foto) || portada(f0 && f0.marca, c.tipo);
+    const autos = c.comp.length ? c.comp.map(x => `${x[0]} ${x[1]}${x[2] ? ' ' + x[2] + (x[3] ? '-' + x[3] : '+') : ''}`) : [...c.vehCot];
+    return `<div class="card inv" onclick="ICOD='${esc(c.cod)}';ir('tprod')" style="cursor:pointer"><div class="ch" style="display:flex;gap:10px;align-items:center">${img ? `<img src="${esc(img)}" alt="" style="width:46px;height:46px;border-radius:7px;object-fit:cover">` : ''}<div style="flex:1"><b style="font:800 16px 'Barlow Condensed';color:var(--rojo);letter-spacing:.04em">${esc(c.cod)}</b><small style="display:block;color:#55595f;font-size:12px">${esc(c.nombre || tipoTxt(c.tipo, c.pos))}${c.medidas ? ' · ' + esc(c.medidas) : ''}</small></div><span style="color:var(--rojo);font-weight:700;font-size:13px">Editar ›</span></div>
+    <div class="sr"><div class="hd">MARCA · SKU</div><span class="hd">NETO PROV.</span><span class="hd">VENTA</span><span class="hd">ÚLT. COSTO</span></div>
+    ${c.cal.map(x => `<div class="sr"><div><b>${esc(x.marca)}</b><small>${esc(x.sku)} · <span class="sw ${x.en ? 'si' : 'no'}">${x.en ? 'En tienda' : 'Oculto en web'}</span></small></div><span>${x.neto ? fmt(x.neto) : '—'}</span><span>${x.precio ? fmt(x.precio) : '—'}</span><span>${x.costo ? fmt(x.costo) + `<small>${dmy(x.fechaCosto)}</small>` : '—'}</span></div>`).join('')}
+    ${autos.length ? `<div class="cp">Compatible: ${esc(autos.join(' · '))}</div>` : ''}</div>` }).join('')
+    : `<p class="empty">${b ? 'Sin coincidencias' : 'Aún no hay productos. Carga tu lista de precios o guarda cotizaciones.'}</p>`;
+}
+
+// ---------- Ficha de un código ----------
+let FC = null;
+PINTA.tprod = () => {
+  if (!FC || FC._cod !== ICOD) { const c = ICOD && INVU().find(x => x.cod === ICOD);
+    FC = c ? { _cod: ICOD, cod: c.cod, tipo: (['pastillas','discos','tambores','patines','liquido'].find(v => String(c.tipo || '').toLowerCase().startsWith(v.slice(0, 5))) || 'pastillas'), pos: c.pos, medidas: c.medidas, dibujo: c.dibujo, nombre: c.nombre, desc: c.desc,
+      calidades: c.cal.map(x => ({ sku: x.sku, marca: x.marca, neto: x.neto, precio: x.precio, costo: x.costo, fechaCosto: x.fechaCosto, en: x.en, dest: x.dest, foto: x.foto })),
+      compat: c.comp.length ? c.comp.map(x => x.slice()) : [...c.vehCot].map(v => { const p = v.split(' '); return [p[0] || '', p.slice(1, -1).join(' ') || p[1] || '', /^\d{4}$/.test(p[p.length - 1]) ? p[p.length - 1] : '', '', ''] }) }
+      : { _cod: null, cod: '', tipo: 'pastillas', pos: 'Delantera', medidas: '', dibujo: '', nombre: '', desc: '', calidades: [{ sku: '', marca: '', neto: 0, precio: 0, en: true, dest: false, foto: '' }], compat: [['', '', '', '', '']] } }
+  const p = FC;
+  titulo(p._cod ? 'PRODUCTO ' + p.cod : 'NUEVO PRODUCTO', 'Lo marcado "En tienda" se ve en la web');
+  const fotoCal = p.calidades.find(x => x.foto) || p.calidades[0] || {};
+  $('view').innerHTML = `<div class="bd">
+  <p class="lab" style="margin-top:0">La pieza (forma)</p>
+  <div class="vg"><div class="f"><small>Código</small><input value="${esc(p.cod)}" ${p._cod ? 'readonly' : ''} oninput="FC.cod=this.value.trim()"></div>
+  <div class="f"><small>Tipo</small><select onchange="FC.tipo=this.value;PINTA.tprod()">${[['pastillas','Pastillas'],['discos','Discos'],['tambores','Tambores'],['patines','Patines'],['liquido','Líquido de frenos']].map(([v,t])=>`<option value="${v}"${String(p.tipo).toLowerCase().startsWith(v.slice(0,5))?' selected':''}>${t}</option>`).join('')}</select></div>
+  <div class="f"><small>Posición (Delantera / Trasera)</small><input value="${esc(p.pos)}" oninput="FC.pos=this.value"></div>
+  <div class="f"><small>Medidas (mm)</small><input value="${esc(p.medidas)}" placeholder="largo x alto x espesor" oninput="FC.medidas=this.value"></div></div>
+  <div class="f" style="margin-top:6px"><small>Nombre en la tienda (vacío = automático)</small><input value="${esc(p.nombre)}" placeholder="${esc(tipoTxt(p.tipo, p.pos))}" oninput="FC.nombre=this.value"></div>
+  <p class="lab">Fotos</p>
+  <div class="ph2"><div>${fotoCal.foto ? `<img src="${esc(fotoCal.foto)}">` : portada(fotoCal.marca, p.tipo) ? `<img src="${esc(portada(fotoCal.marca, p.tipo))}">` : '<span class="up">Sin foto</span>'}<b>${fotoCal.foto ? 'Foto real' : 'Portada automática'}</b><br>${fotoCal.foto ? esc(fotoCal.marca) : 'según marca y tipo'}
+   <label>Subir foto real<input type="file" accept="image/*" onchange="subeFoto(this,'cal')"></label></div>
+   <div>${p.dibujo ? `<img src="${esc(p.dibujo)}">` : '<span class="up">Sin dibujo</span>'}<b>Dibujo con medidas</b><br>forma de la pieza
+   <label>Subir dibujo<input type="file" accept="image/*" onchange="subeFoto(this,'dib')"></label></div></div>
+  <p class="lab">Calidades · neto y costo solo para ti</p>
+  <div class="card" style="margin-top:0;padding:4px 10px 8px">
+  ${p.calidades.map((c, i) => `<div style="border-bottom:1px solid #eceef0;padding:8px 0">
+   <div class="vg"><div class="f"><small>Marca / calidad</small><input value="${esc(c.marca)}" oninput="FC.calidades[${i}].marca=this.value"></div><div class="f"><small>SKU (solo tú)</small><input value="${esc(c.sku)}" ${c.sku && p._cod ? 'readonly' : ''} oninput="FC.calidades[${i}].sku=this.value.trim()"></div>
+   <div class="f"><small>${PAR(p.tipo) ? 'Neto proveedor por unidad' : 'Neto proveedor'}</small><input inputmode="numeric" value="${c.neto ? fmt(PAR(p.tipo) ? c.neto / 2 : c.neto) : ''}" onchange="setNeto(${i},this)"></div><div class="f"><small>${PAR(p.tipo) ? 'Venta del par, IVA incl.' : 'Venta IVA incl.'}</small><input inputmode="numeric" id="pv${i}" value="${c.precio ? fmt(c.precio) : ''}" onchange="FC.calidades[${i}].precio=num(this.value);this.value=FC.calidades[${i}].precio?fmt(FC.calidades[${i}].precio):''"></div></div>
+   <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:6px;font-size:13px">
+    <button class="sw ${c.en ? 'si' : 'no'}" onclick="FC.calidades[${i}].en=!FC.calidades[${i}].en;PINTA.tprod()">${c.en ? 'En tienda: Sí' : 'En tienda: No'}</button>
+    <button class="sw ${c.dest ? 'si' : 'no'}" onclick="FC.calidades[${i}].dest=!FC.calidades[${i}].dest;PINTA.tprod()">${c.dest ? 'Destacado: Sí' : 'Destacado: No'}</button>
+    <span style="color:#55595f">Últ. costo: <b>${c.costo ? fmt(c.costo) + ' (' + dmy(c.fechaCosto) + ')' : '—'}</b></span>
+    ${c.foto ? `<button class="sw no" onclick="FC.calidades[${i}].foto='';PINTA.tprod()">Quitar foto real</button>` : ''}
+    ${!c.sku || !p._cod ? `<button class="sw no" onclick="FC.calidades.splice(${i},1);PINTA.tprod()">Quitar</button>` : ''}</div></div>`).join('')}
+  <button class="btn sl" style="padding:8px;font-size:14px" onclick="FC.calidades.push({sku:'',marca:'',neto:0,precio:0,en:true,dest:false,foto:''});PINTA.tprod()">+ Agregar otra calidad</button></div>
+  <p class="lab">Autos compatibles</p>
+  <div class="card" style="margin-top:0;padding:4px 8px 8px"><table class="tb"><tr><th>Marca</th><th>Modelo</th><th style="width:64px">Desde</th><th style="width:64px">Hasta</th><th style="width:26px"></th></tr>
+  ${p.compat.map((c, i) => `<tr><td><input value="${esc(c[0])}" oninput="FC.compat[${i}][0]=this.value"></td><td><input value="${esc(c[1])}" oninput="FC.compat[${i}][1]=this.value"></td><td><input inputmode="numeric" value="${esc(c[2])}" oninput="FC.compat[${i}][2]=this.value"></td><td><input inputmode="numeric" placeholder="—" value="${esc(c[3])}" oninput="FC.compat[${i}][3]=this.value"></td><td><button class="xx" onclick="FC.compat.splice(${i},1);PINTA.tprod()">✕</button></td></tr>`).join('')}</table>
+  <button class="btn sl" style="padding:8px;font-size:14px" onclick="FC.compat.push(['','','','','']);PINTA.tprod()">+ Agregar auto</button></div>
+  <button class="btn red" id="gcod" onclick="guardaCod()">GUARDAR</button>
+  <p class="hint">El último costo se sigue llenando solo cuando pasas una cotización a venta, como siempre. Lo que quede "En tienda: No" no se ve en la web, pero queda en tu inventario.</p></div>`;
+};
+// Discos y tambores: el proveedor da el precio por unidad y se vende por par (igual que el cotizador: neto x2).
+const PAR = t => /^(discos|tambores)$/i.test(String(t || ''));
+function setNeto(i, el) { const c = FC.calidades[i]; const u = num(el.value); c.neto = u * (PAR(FC.tipo) ? 2 : 1); el.value = u ? fmt(u) : ''; if (c.neto) { c.precio = precioVenta(c.neto); $('pv' + i).value = fmt(c.precio) } }
+async function guardaCod() {
+  const p = FC; if (!p.cod) return toast('Escribe el código');
+  if (!p.calidades.some(c => c.sku)) return toast('Agrega al menos una calidad con su SKU');
+  const b = $('gcod'); b.disabled = true; b.textContent = 'Guardando…';
+  try {
+    TW = await apiT('guardarCodigoWeb', { cod: p.cod, tipo: p.tipo, pos: p.pos, medidas: p.medidas, dibujo: p.dibujo, nombre: p.nombre, desc: p.desc,
+      calidades: p.calidades.filter(c => c.sku).map(c => ({ sku: c.sku, marca: c.marca, neto: c.neto, precio: c.precio, en: c.en, dest: c.dest, foto: c.foto })),
+      compat: p.compat.filter(c => c[0] && c[1]) });
+    LS.set('rs-tw', TW); FC = null; ICOD = p.cod; toast('Guardado. La tienda se actualiza en unos minutos.'); ir('inventario');
+  } catch (e) { toast('No se pudo guardar: ' + e.message, 6000); b.disabled = false; b.textContent = 'GUARDAR' }
+}
+// Achica la foto en el celular antes de subirla (máx. 1200 px).
+function achica(file) { return new Promise((ok, mal) => { const img = new Image(); img.onload = () => { const s = Math.min(1, 1200 / Math.max(img.width, img.height)); const c = document.createElement('canvas'); c.width = Math.round(img.width * s); c.height = Math.round(img.height * s); const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); x.drawImage(img, 0, 0, c.width, c.height); ok(c.toDataURL('image/jpeg', .85).split(',')[1]); URL.revokeObjectURL(img.src) }; img.onerror = () => mal(new Error('No pude leer la foto')); img.src = URL.createObjectURL(file) }) }
+async function subeFoto(inp, que) {
+  const f = inp.files && inp.files[0]; if (!f) return;
+  toast('Subiendo foto…', 20000);
+  try { const b64 = await achica(f); const r = await apiT('subirFotoWeb', (FC.cod || 'foto') + '-' + que + '.jpg', b64, 'image/jpeg');
+    if (que === 'dib') FC.dibujo = r.url; else { const c = FC.calidades.find(x => x.sku) || FC.calidades[0]; c.foto = r.url }
+    PINTA.tprod(); toast('Foto lista. Presiona GUARDAR para dejarla en la tienda.') }
+  catch (e) { toast('No se pudo subir: ' + e.message, 6000) }
+}
+
+// ---------- Cargar lista de precios ----------
+// Lee el mismo formato del carrito del proveedor. Los autos salen de la descripción.
+function autosDe(desc) {
+  let s = String(desc || '').toUpperCase().replace(/^.*?\b(DELANTER[OA]S?|TRASER[OA]S?|POSTERIOR(ES)?)\b/, '');
+  const out = [];
+  s.split('/').forEach(seg => { seg = seg.replace(/\b\d{2,3}\s*MM\b/g, ' ').replace(/\b\d\.\d\s*L?\b|\bV\d\b|\bT\/A\b/g, ' ').trim(); if (!seg) return;
+    const m = seg.match(/^(.*?)\s+(\d{2}|\d{4})\s*-?\s*(?:(\d{2}|\d{4}))?\s*$/); const anio = y => !y ? '' : y.length === 2 ? (Number(y) > 50 ? 1900 : 2000) + Number(y) : Number(y);
+    const nom = (m ? m[1] : seg).trim().split(/\s+/); if (nom.length < 2) return;
+    const tc = w => w.length <= 3 && /\d/.test(w) ? w : w.charAt(0) + w.slice(1).toLowerCase();
+    out.push([tc(nom[0]), nom.slice(1).map(tc).join(' '), m ? anio(m[2]) : '', m ? anio(m[3]) : '', '']) });
+  return out;
+}
+let LISTA = [];
+PINTA.tcargar = () => {
+  titulo('CARGAR LISTA DE PRECIOS', 'Pega el listado o carrito del proveedor');
+  $('view').innerHTML = `<div class="bd"><p class="lab" style="margin-top:0">Pega aquí el carrito o listado</p>
+  <textarea id="lTxt" class="ta" placeholder="Copia el carrito o listado de la página del proveedor y pégalo aquí"></textarea>
+  <button class="btn red" onclick="revisaLista()">REVISAR ANTES DE CARGAR</button><div id="lres"></div>
+  <p class="hint">Suma el IVA y redondea igual que el cotizador. Discos y tambores quedan por par. Los productos nuevos quedan en tu inventario <b>ocultos en la web</b> hasta que los marques "En tienda".</p></div>`;
+};
+function revisaLista() {
+  const r = leerCarrito($('lTxt').value);
+  if (!r.items) return toast('No encontré productos. Revisa que el texto tenga las líneas "SKU:"', 4500);
+  LISTA = []; r.grupos.forEach(g => g.opciones.forEach(o => LISTA.push({ codigo: o.codigo, sku: o.sku, marca: o.nombre, descripcion: o.descripcion, tipo: g.tipo, pos: /tras/i.test(g.titulo) ? 'Trasera' : /delant/i.test(g.titulo) ? 'Delantera' : '', neto: o.neto, precio: o.precio, compat: autosDe(o.descripcion) })));
+  const ya = new Set(INVU().flatMap(c => c.cal.map(x => x.sku)));
+  $('lres').innerHTML = `<p class="lab">Así lo leí (revisa)</p><div class="card" style="margin-top:0;padding:4px 10px 8px"><table class="tb"><tr><th>Código · SKU</th><th>Calidad</th><th>Neto</th><th>Venta</th><th>Autos</th></tr>
+  ${LISTA.map(x => `<tr><td><b>${esc(x.codigo || '—')}</b><br><small style="color:#7a7e84">${esc(x.sku)}</small>${ya.has(x.sku) ? '<br><small style="color:#8a6100">ya está: actualiza precio</small>' : ''}</td><td>${esc(x.marca)}</td><td>${fmt(x.neto)}${PAR(x.tipo) ? '<br><small style="color:#8a6100">par (2 x ' + fmt(x.neto / 2) + ')</small>' : ''}</td><td><b>${fmt(x.precio)}</b></td><td style="font-size:12.5px">${esc(x.compat.map(c => c[0] + ' ' + c[1] + (c[2] ? ' ' + c[2] + '+' : '')).join(' · ') || '—')}</td></tr>`).join('')}</table></div>
+  <button class="btn red" id="lbtn" onclick="cargaLista()">CARGAR ${LISTA.length} PRODUCTO${LISTA.length === 1 ? '' : 'S'} AL INVENTARIO</button>`;
+}
+async function cargaLista() {
+  const b = $('lbtn'); b.disabled = true; b.textContent = 'Cargando…';
+  try { const r = await apiT('cargarLista', LISTA); toast(`Listo: ${r.nuevos} nuevo(s), ${r.actualizados} actualizado(s)`, 5000); await bajarTienda(); ir('inventario') }
+  catch (e) { toast('No se pudo cargar: ' + e.message, 6000); b.disabled = false; b.textContent = 'CARGAR AL INVENTARIO' }
+}
+
+// ---------- Cambiar precios en grupo ----------
+// Filtras solo por texto del SKU (ej. "PF-C-0503", "0503", "-GTX"), eliges % o monto, ves antes y después, y aplicas.
+let CP = { f: '', modo: 'pct', v: '', base: 'neto' };
+function cpLista() {
+  const b = norm(CP.f.trim()); if (!b) return [];
+  const out = []; INVU().forEach(c => c.cal.forEach(x => { if (norm(x.sku).includes(b)) out.push(Object.assign({ cod: c.cod }, x)) }));
+  const v = num(CP.v) * (/^\s*-/.test(CP.v) ? -1 : 1);
+  return out.map(x => { let neto = x.neto, precio = x.precio;
+    if (v) { if (CP.base === 'neto' && x.neto) { neto = Math.round(CP.modo === 'pct' ? x.neto * (1 + v / 100) : x.neto + v * (PAR(x.tipo) ? 2 : 1)); precio = precioVenta(neto) }
+      else { const r = Number(AJ().redondeo) || 100; precio = Math.ceil((CP.modo === 'pct' ? x.precio * (1 + v / 100) : x.precio + v) / r) * r } }
+    return Object.assign(x, { nNeto: neto, nPrecio: precio }) });
+}
+PINTA.tprecios = () => {
+  titulo('CAMBIAR PRECIOS POR SKU', 'El precio es por SKU: sirve para todos los autos de esa pastilla');
+  $('view').innerHTML = `<div class="bd">
+  <div class="f"><small>SKU o parte del SKU</small><input id="cpf" value="${esc(CP.f)}" placeholder="Ej: PF-C-0503-GTX, 0503, -GTX" oninput="CP.f=this.value;pintaCP()" style="text-transform:uppercase"></div>
+  <p class="lab">Cambiar</p><div class="opt"><button class="${CP.base === 'neto' ? 'on' : ''}" onclick="CP.base='neto';PINTA.tprecios()">Neto proveedor<br><small style="font-weight:400">recalcula venta con IVA</small></button><button class="${CP.base === 'venta' ? 'on' : ''}" onclick="CP.base='venta';PINTA.tprecios()">Precio venta<br><small style="font-weight:400">directo, con IVA</small></button></div>
+  <div class="opt" style="margin-top:8px"><button class="${CP.modo === 'pct' ? 'on' : ''}" onclick="CP.modo='pct';PINTA.tprecios()">En %</button><button class="${CP.modo === 'monto' ? 'on' : ''}" onclick="CP.modo='monto';PINTA.tprecios()">En pesos</button></div>
+  <div class="f" style="margin-top:8px"><small>${CP.modo === 'pct' ? 'Porcentaje (usa - para bajar, ej: 5 o -3)' : 'Monto en pesos (usa - para bajar, ej: 1000 o -500)'}</small><input inputmode="decimal" value="${esc(CP.v)}" oninput="CP.v=this.value;pintaCP()"></div>
+  <div id="cpres"></div></div>`;
+  pintaCP();
+};
+function pintaCP() {
+  const L = cpLista(); const el = $('cpres'); if (!el) return;
+  if (!CP.f.trim()) { el.innerHTML = '<p class="hint">Escribe un filtro para ver qué productos cambian.</p>'; return }
+  const cambia = L.filter(x => x.nPrecio !== x.precio || x.nNeto !== x.neto);
+  el.innerHTML = `<p class="lab">${L.length} producto${L.length === 1 ? '' : 's'} con "${esc(CP.f.trim().toUpperCase())}"</p>
+  <div class="card" style="margin-top:0;padding:4px 10px 8px"><table class="tb"><tr><th>Código · SKU</th><th>Neto</th><th>Venta</th></tr>
+  ${L.map(x => `<tr><td><b>${esc(x.cod)}</b> ${esc(x.marca)}${PAR(x.tipo) ? ' <small style="color:#8a6100">(par)</small>' : ''}<br><small style="color:#7a7e84">${esc(x.sku)}</small></td>
+   <td>${x.nNeto !== x.neto ? `<s style="color:#9a9ea4">${fmt(x.neto)}</s><br><b>${fmt(x.nNeto)}</b>` : (x.neto ? fmt(x.neto) : '—')}</td>
+   <td>${x.nPrecio !== x.precio ? `<s style="color:#9a9ea4">${fmt(x.precio)}</s><br><b style="color:var(--rojo)">${fmt(x.nPrecio)}</b>` : fmt(x.precio)}</td></tr>`).join('') || '<tr><td colspan="3">Sin coincidencias</td></tr>'}</table></div>
+  ${cambia.length ? `<button class="btn red" id="cpbtn" onclick="aplicaCP()">APLICAR A ${cambia.length} PRODUCTO${cambia.length === 1 ? '' : 'S'}</button>` : ''}
+  <p class="hint">Neto + IVA, redondeado hacia arriba a la centena, igual que el cotizador. Discos y tambores van por par: un monto en pesos sobre el neto se aplica por unidad (x2 en el par). Las cotizaciones ya enviadas no cambian.</p>`;
+}
+async function aplicaCP() {
+  const L = cpLista().filter(x => x.nPrecio !== x.precio || x.nNeto !== x.neto);
+  if (!confirm('¿Cambiar el precio de ' + L.length + ' producto(s)?')) return;
+  const b = $('cpbtn'); b.disabled = true; b.textContent = 'Aplicando…';
+  try { const r = await apiT('cambiarPrecios', L.map(x => ({ sku: x.sku, neto: x.nNeto, precio: x.nPrecio }))); toast(`Listo: ${r.cambiados} precio(s) cambiados`, 5000); CP.v = ''; await bajarTienda(); ir('inventario') }
+  catch (e) { toast('No se pudo: ' + e.message, 6000); b.disabled = false }
+}
+
+// ---------- Pedidos web ----------
+const TIT_PW = { pastillas: 'Pastillas de freno', discos: 'Discos de freno', tambores: 'Tambores de freno', patines: 'Patines de freno', liquido: 'Líquido de frenos' };
+function pwTarjeta(p) {
+  return `<div class="res" style="border-left:4px solid #1faa59"><b>${esc(p.id)} · Patente ${esc(p.patente)}</b><span class="chip cW">WEB · ${esc(p.estado)}</span>
+  <small>${esc([p.nombre, p.comuna, p.vehiculo, dmy(p.fecha) + ' ' + (p.hora || ''), fmt(p.total)].filter(Boolean).join(' · '))}</small>
+  <div style="font-size:13px;color:#33373c;margin-top:4px">${(p.items || []).map(i => `${i.cant} x ${esc(i.nombre)} ${esc(i.marca)} <span style="color:#7a7e84">(${esc(i.cod)})</span>`).join('<br>')}</div>
+  <div class="acts">${p.estado === 'Nuevo' ? `<button class="rd" onclick="pwACot('${esc(p.id)}')">Pasar a cotización</button><button onclick="pwMarcar('${esc(p.id)}','Descartado')">Descartar</button>` : p.cot ? `<button class="rd" onclick="abrir(${Number(p.cot)})">Ver cotización N° ${Number(p.cot)}</button>` : p.estado === 'Descartado' ? `<button onclick="pwMarcar('${esc(p.id)}','Nuevo')">Reabrir</button>` : ''}</div></div>`;
+}
+function pwACot(id) {
+  const p = PW.find(x => x.id === id); if (!p) return;
+  const skuDe = {}; INVU().forEach(c => c.cal.forEach(x => skuDe[c.cod + '|' + String(x.marca).toLowerCase()] = x));
+  const gs = {}; // cada producto del pedido es un producto aparte (no son calidades alternativas)
+  for (const i of p.items || []) {
+    const pos = /tras/i.test(i.nombre) ? 'tras' : /delant/i.test(i.nombre) ? 'del' : ''; const m = /discos|tambores|patines/.test(i.categoria);
+    const tit = (TIT_PW[i.categoria] || i.nombre) + (pos ? ' ' + (pos === 'tras' ? (m ? 'traseros' : 'traseras') : (m ? 'delanteros' : 'delanteras')) : '') + (i.categoria === 'discos' || i.categoria === 'tambores' ? ' · par' : '');
+    const s = skuDe[i.cod + '|' + String(i.marca).toLowerCase()] || {};
+    (gs[i.cod + '|' + i.marca] = gs[i.cod + '|' + i.marca] || { titulo: tit, tipo: i.categoria || 'otros', opciones: [] }).opciones.push({ nombre: (i.marca + (i.cant > 1 ? ' (x' + i.cant + ')' : '')).toUpperCase(), sku: s.sku || '', codigo: i.cod, descripcion: i.nombre, neto: (s.neto || Math.round(i.precio / (1 + IVA() / 100))) * i.cant, precio: i.precio * i.cant });
+  }
+  const v = String(p.vehiculo || '').toUpperCase().split(' ');
+  Q = { num: null, estado: 'Abierta', origen: 'web', pedidoWeb: p.id, vehiculo: { patente: p.patente, marca: v[0] || '', modelo: v.slice(1, -1).join(' ') || '', anio: /^\d{4}$/.test(v[v.length - 1]) ? v[v.length - 1] : '' }, grupos: Object.values(gs), cliente: p.nombre || '', telefono: '', descuento: 0, despacho: { direccion: p.comuna || '', valor: 0 }, carrito: '' };
+  const ant = COTS().find(c => norm(c.vehiculo.patente) === norm(p.patente));
+  if (ant) { Q.telefono = ant.telefono || ''; Q.cliente = Q.cliente || ant.cliente || ''; ['marca', 'modelo', 'anio'].forEach(k => { if (!Q.vehiculo[k]) Q.vehiculo[k] = ant.vehiculo[k] || '' }) }
+  ir('editar'); toast(`Pedido ${p.id} listo para revisar. Agrega el teléfono del WhatsApp y el despacho, y presiona LISTO.`, 6000);
+}
+function pwMarcar(id, e, cot) {
+  const p = PW.find(x => x.id === id); if (!p) return; p.estado = e; if (cot) p.cot = cot; LS.set('rs-pw', PW);
+  apiT('marcarPedidoWeb', id, e, cot || '').catch(err => toast('No se pudo marcar en la planilla: ' + err.message, 5000));
+  if (['inicio', 'lista'].includes(VISTA)) PINTA[VISTA]();
+}
+// Inicio: el aviso solo aparece si hay pedidos nuevos.
+{ const _ini = PINTA.inicio; PINTA.inicio = () => { _ini(); const N = PWNUEVOS(); if (!N.length) return; const big = document.querySelector('#view .big'); if (!big) return;
+  big.insertAdjacentHTML('afterend', `<div class="ban" style="background:#e8f7ee;border-color:#a8dcbb;color:#14643a;cursor:pointer" onclick="FILTRO='Web';ir('lista')"><b>${N.length} pedido${N.length > 1 ? 's' : ''} web nuevo${N.length > 1 ? 's' : ''}</b> · de tu tienda online, toca "Pasar a cotización"</div>` + N.slice(0, 3).map(pwTarjeta).join('')) } }
+// Cotizaciones: filtro "Web".
+{ const _lista = PINTA.lista; PINTA.lista = () => { _lista(); const o = document.querySelector('#view .opt'); if (o) o.insertAdjacentHTML('beforeend', `<button style="min-width:0;padding:7px 4px;font-size:13px" class="${FILTRO === 'Web' ? 'on' : ''}" onclick="FILTRO='Web';PINTA.lista()">Web${PWNUEVOS().length ? ' (' + PWNUEVOS().length + ')' : ''}</button>`); if (FILTRO === 'Web') pintaL() } }
+{ const _pintaL = pintaL; pintaL = function () { if (FILTRO !== 'Web') return _pintaL();
+  const b = norm(BUSCA.trim()); const ps = PW.filter(p => !b || norm([p.id, p.patente, p.nombre].join(' ')).includes(b));
+  $('ll').innerHTML = ps.length ? `<p class="lab">Pedidos de la tienda</p>` + ps.map(pwTarjeta).join('') : `<p class="empty">Aún no llegan pedidos de la tienda</p>` } }
+// Al guardar una cotización que vino de la web, el pedido queda "Cotizado".
+{ const _g = guardarQ; guardarQ = function () { _g(); if (Q && Q.pedidoWeb && Q.num) { const p = PW.find(x => x.id === Q.pedidoWeb); if (p && p.estado === 'Nuevo') pwMarcar(p.id, 'Cotizado', Q.num) } } }
+
+if (VISTA === 'inicio' || VISTA === 'inventario') PINTA[VISTA]();
+if (PIN) bajarTienda();
