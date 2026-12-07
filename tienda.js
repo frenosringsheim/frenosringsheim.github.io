@@ -77,7 +77,7 @@ TAB.tprod = 'inventario'; TAB.tcargar = 'inventario'; TAB.tprecios = 'inventario
 PINTA.inventario = () => {
   titulo('INVENTARIO', 'Cotizaciones, ventas y tu lista de precios');
   $('view').innerHTML = `<div class="bd"><div class="g2"><button class="btn red" onclick="ir('tcargar')">CARGAR LISTA DE PRECIOS</button><button class="btn sl" onclick="ICOD=null;ir('tprod')">+ Producto a mano</button></div>
-  <button class="btn sl" style="margin-top:8px" onclick="ir('tprecios')">Cambiar precios por SKU (uno o varios)</button>
+  <div class="g2" style="margin-top:8px"><button class="btn sl" onclick="ir('tprecios')">Cambiar precios por SKU</button><button class="btn sl" onclick="ir('tpdf')">Leer catálogo PDF</button></div>
   <input class="search" style="margin-top:10px" placeholder="Código, SKU, marca o vehículo" value="${esc(IBUS2)}" oninput="IBUS2=this.value;pintaInvU()"><div id="ilst"></div></div>`;
   pintaInvU();
 };
@@ -235,6 +235,177 @@ async function aplicaCP() {
   const b = $('cpbtn'); b.disabled = true; b.textContent = 'Aplicando…';
   try { const r = await apiT('cambiarPrecios', L.map(x => ({ sku: x.sku, neto: x.nNeto, precio: x.nPrecio }))); toast(`Listo: ${r.cambiados} precio(s) cambiados`, 5000); CP.v = ''; await bajarTienda(); ir('inventario') }
   catch (e) { toast('No se pudo: ' + e.message, 6000); b.disabled = false }
+}
+
+// ---------- Leer catálogo PDF del proveedor ----------
+// Lee el PDF en el equipo (no se sube a ningún lado), toma solo los códigos que YA tienes en tu inventario
+// y les agrega autos compatibles, posición y medidas. No crea productos nuevos.
+TAB.tpdf = 'inventario';
+let CPDF = null;
+async function pdfjsLib() {
+  if (window._pdfjs) return window._pdfjs;
+  const m = await import('./lib/pdfjs/pdf.min.mjs');
+  m.GlobalWorkerOptions.workerSrc = new URL('lib/pdfjs/pdf.worker.min.mjs', location.href).href;
+  return (window._pdfjs = m);
+}
+// items por página [{s,x,y,h}] -> [{cod, pos, med:{p1:{a,b,c},p2}, apps:[{modelo,desde,hasta,discos,pos}]}]
+function leerBloquesCatalogo(paginas) {
+  const out = []; const num = s => parseFloat(String(s).replace(',', '.'));
+  paginas.forEach((items, ip) => {
+    items = items.filter(i => i.s.trim()).map(i => ({ s: i.s.trim(), x: i.x, y: i.y, h: i.h }));
+    const codes = items.filter(i => i.h >= 22 && /^\d{1,4}[A-Z]?$/.test(i.s));
+    const heads = items.filter(i => i.s === 'Modelo').sort((a, b) => b.y - a.y);
+    const sec = /TRASERA/i.test(items.filter(i => i.y > 820).map(i => i.s).join(' ')) ? 'Trasera' : 'Delantera';
+    const bloques = [];
+    heads.forEach((h, k) => {
+      const cols = {};
+      ['Desde', 'Hasta', 'Discos', 'Posición'].forEach(n => { const c = items.find(i => i.s === n && Math.abs(i.y - h.y) < 4); if (c) cols[n] = c.x });
+      const techo = k > 0 ? heads[k - 1].y : 1e9;
+      const code = codes.filter(c => c.y > h.y && c.y < techo).sort((a, b) => a.y - b.y)[0] || { s: '?', y: h.y + 150 };
+      const bajo = items.filter(i => i.y < h.y - 3 && i.x < (cols['Posición'] || 400) + 70).sort((a, b) => b.y - a.y);
+      const filas = []; let prevY = h.y;
+      for (const it of bajo) {
+        let f = filas.find(f => Math.abs(f.y - it.y) < 4);
+        if (!f) { if (prevY - it.y > 24) break; f = { y: it.y, items: [] }; filas.push(f); prevY = it.y }
+        f.items.push(it);
+      }
+      const apps = [];
+      for (const f of filas) {
+        const col = n => f.items.filter(i => cols[n] != null && Math.abs(i.x - cols[n]) < 30).map(i => i.s).join(' ');
+        const modelo = f.items.filter(i => i.x < (cols.Desde || 180) - 20).sort((a, b) => a.x - b.x).map(i => i.s).join(' ');
+        if (!modelo || /^\d+([,.]\d+)?$/.test(modelo)) continue;
+        const d = col('Desde'), ha = col('Hasta'), y4 = t => (t.match(/\d{4}/) || [''])[0];
+        apps.push({ modelo, desde: y4(d) ? +y4(d) : '', hasta: y4(ha) ? +y4(ha) : '', discos: col('Discos'), pos: col('Posición') });
+      }
+      const minY = filas.length ? Math.min(...filas.map(f => f.y)) : h.y;
+      const marcas = items.filter(i => (i.s === 'A' || i.s === 'B' || i.s === code.s) && i.y > h.y && i.y < techo);
+      const arriba = Math.min(techo - 16, Math.max(code.y + 40, ...marcas.map(i => i.y + i.h)) + 18);
+      bloques.push({ code, apps, top: code.y + 60, bot: minY - 20, med: {}, hy: h.y, arriba, lx: 1e9 });
+    });
+    const dist = (b, y) => y > b.top ? y - b.top : y < b.bot ? b.bot - y : 0;
+    items.filter(i => /^Largo/.test(i.s)).forEach(L => {
+      const b = bloques.slice().sort((p, q) => dist(p, L.y) - dist(q, L.y))[0]; if (!b || dist(b, L.y) > 80) return;
+      const cerca = lab => { const l = items.find(i => i.s.startsWith(lab) && Math.abs(i.x - L.x) < 12 && i.y <= L.y + 1 && i.y > L.y - 80); if (!l) return null;
+        const v = items.filter(i => /^\d+([,.]\d+)?$/.test(i.s) && Math.abs(i.x - l.x) < 20 && i.y < l.y && i.y > l.y - (lab === 'Espesor' ? 40 : 22)).sort((a, c) => c.y - a.y)[0]; return v ? num(v.s) : null };
+      const p = items.find(i => /^P\d$/.test(i.s) && Math.abs(i.x - L.x) < 20 && i.y > L.y && i.y < L.y + 25);
+      b.med[p ? p.s.toLowerCase() : 'p1'] = { a: cerca('Largo'), b: cerca('Alto'), c: cerca('Espesor') }; b.lx = Math.min(b.lx, L.x);
+    });
+    bloques.forEach(({ code, apps, med, hy, arriba, lx }) => {
+      const pos = apps.some(a => /TRAS/i.test(a.pos)) && !apps.some(a => /DEL/i.test(a.pos)) ? 'Trasera' : apps.some(a => /DEL/i.test(a.pos)) ? 'Delantera' : sec;
+      out.push({ cod: code.s, pag: ip + 1, pos, med, apps, rect: [30, hy + 14, Math.min(lx < 1e9 ? lx - 10 : 430, 440), arriba] });
+    });
+  });
+  return out;
+}
+// Recorta el dibujo de la pastilla (zona del bloque sin la tabla ni las medidas) y lo devuelve como JPG base64.
+async function recortePDF(pag, rect) {
+  const pg = await CPDF.doc.getPage(pag); const vp = pg.getViewport({ scale: 2.5 });
+  const cv = document.createElement('canvas'); cv.width = vp.width; cv.height = vp.height;
+  const cx = cv.getContext('2d'); cx.fillStyle = '#fff'; cx.fillRect(0, 0, cv.width, cv.height);
+  await pg.render({ canvasContext: cx, viewport: vp }).promise;
+  const [x0, y0] = vp.convertToViewportPoint(rect[0], rect[3]), [x1, y1] = vp.convertToViewportPoint(rect[2], rect[1]);
+  const w = Math.round(x1 - x0), h = Math.round(y1 - y0);
+  const o = document.createElement('canvas'); o.width = w; o.height = h; const ox = o.getContext('2d');
+  ox.fillStyle = '#fff'; ox.fillRect(0, 0, w, h); ox.drawImage(cv, x0, y0, w, h, 0, 0, w, h);
+  return o.toDataURL('image/jpeg', .88);
+}
+const clavePDF = c => String(c || '').toUpperCase().replace(/\s/g, '').replace(/^[A-Z]+-?/, '').replace(/^0+(?=\d)/, '');
+const tcPDF = s => String(s).toLowerCase().split(/\s+/).map(w => /\d/.test(w) && w.length <= 4 || /^[ivx]+$/.test(w) || (w.length <= 3 && !['up', 'van', 'cab', 'de', 'el', 'new', 'joy'].includes(w)) ? w.toUpperCase() : w.charAt(0).toUpperCase() + w.slice(1)).join(' ');
+const mmPDF = m => m && m.a ? [m.a, m.b, m.c].map(v => v == null ? '?' : String(v).replace('.', ',')).join(' x ') : '';
+const MARCAS_PDF = ['Chevrolet', 'Hyundai', 'Kia', 'Toyota', 'Nissan', 'Suzuki', 'Peugeot', 'Citroen', 'Renault', 'Ford', 'Mazda', 'Mitsubishi', 'Volkswagen', 'Fiat', 'Honda', 'Subaru', 'Chery', 'Great Wall', 'Jac', 'Mg', 'Ssangyong', 'Dodge', 'Jeep', 'Ram', 'Opel', 'Changan', 'Geely', 'Byd', 'Dfsk', 'Mahindra', 'Haval', 'Maxus', 'Baic', 'Jmc', 'Foton', 'Volvo', 'Bmw', 'Mercedes', 'Audi', 'Skoda', 'Seat', 'Isuzu', 'Daewoo', 'Samsung', 'Lifan', 'Zotye', 'Brilliance', 'Faw', 'Dongfeng'];
+PINTA.tpdf = () => {
+  titulo('LEER CATÁLOGO PDF', 'Agrega autos y medidas a los códigos que ya tienes');
+  const c = CPDF;
+  $('view').innerHTML = `<div class="bd">
+  <p class="lab" style="margin-top:0">1 · Elige el PDF del catálogo</p>
+  <div class="ph2" style="grid-template-columns:1fr"><div><label style="margin-top:0">${c && c.archivo ? 'Cambiar PDF (' + esc(c.archivo) + ')' : 'Elegir PDF'}<input type="file" accept="application/pdf,.pdf" onchange="leePDF(this)"></label></div></div>
+  <div class="f" style="margin-top:8px"><small>Marca de los autos del catálogo</small><input id="pmarca" value="${esc((c && c.marca) || '')}" placeholder="Ej: Chevrolet" oninput="if(CPDF)CPDF.marca=this.value"></div>
+  <div id="pres">${c && c.res ? '' : '<p class="hint">El PDF se lee en este equipo. Solo se usan los códigos que ya tienes en tu inventario; el resto del catálogo se deja afuera. No se crean productos nuevos.</p>'}</div></div>`;
+  if (c && c.res) pintaPDF();
+};
+async function leePDF(inp) {
+  const f = inp.files && inp.files[0]; if (!f) return;
+  const marcaArch = MARCAS_PDF.find(m => norm(f.name).includes(norm(m))) || '';
+  CPDF = { archivo: f.name, marca: ($('pmarca') && $('pmarca').value.trim()) || marcaArch, res: null };
+  $('pmarca').value = CPDF.marca;
+  const el = $('pres'); el.innerHTML = '<p class="hint">Abriendo el PDF…</p>';
+  try {
+    const pdfjs = await pdfjsLib();
+    const doc = await pdfjs.getDocument({ data: new Uint8Array(await f.arrayBuffer()) }).promise; CPDF.doc = doc;
+    const pags = [];
+    for (let i = 1; i <= doc.numPages; i++) {
+      el.innerHTML = `<p class="hint">Leyendo página ${i} de ${doc.numPages}…</p>`;
+      const tc = await (await doc.getPage(i)).getTextContent();
+      pags.push(tc.items.map(t => ({ s: t.str, x: t.transform[4], y: t.transform[5], h: t.height })));
+    }
+    if (!CPDF.marca) { const t = pags.slice(0, 3).flat().map(i => i.s).join(' '); CPDF.marca = MARCAS_PDF.find(m => new RegExp('\\b' + m + '\\b', 'i').test(t)) || ''; $('pmarca').value = CPDF.marca }
+    const bloques = leerBloquesCatalogo(pags);
+    if (!bloques.length) { el.innerHTML = '<p class="empty">No encontré tablas de "Modelo / Desde / Hasta" en este PDF. Puede ser un catálogo escaneado (imagen) o con otro formato.</p>'; return }
+    armaPDF(bloques);
+    for (let i = 0; i < CPDF.res.length; i++) { const r = CPDF.res[i]; el.innerHTML = `<p class="hint">Recortando dibujos ${i + 1} de ${CPDF.res.length}…</p>`;
+      try { r.img = await recortePDF(r.b0.pag, r.b0.rect) } catch (e) { r.img = '' } r.conDib = !!r.img && !r.c.dibujo }
+    pintaPDF();
+  } catch (e) { el.innerHTML = `<p class="empty">No pude leer el PDF: ${esc(e.message)}</p>` }
+}
+function armaPDF(bloques) {
+  const porCod = {}; bloques.filter(b => b.cod !== '?').forEach(b => (porCod[b.cod] = porCod[b.cod] || []).push(b));
+  const mios = INVU().filter(c => c.cod !== 'SIN CÓDIGO' && (!c.tipo || /^pastil/i.test(c.tipo)));
+  const res = [], sin = [];
+  mios.forEach(c => {
+    const bs = porCod[clavePDF(c.cod)]; if (!bs) { sin.push(c.cod); return }
+    const poss = [...new Set(bs.map(b => b.pos))];
+    const pos = poss.length === 1 ? poss[0] : (c.pos || poss[0]);
+    const b0 = bs.find(b => b.pos === pos) || bs[0];
+    const m1 = mmPDF(b0.med.p1), m2 = mmPDF(b0.med.p2);
+    const medidas = m1 ? (m2 && m2 !== m1 ? m1 + ' / ' + m2 : m1) + ' mm' : '';
+    const vistos = new Set(); const compat = [];
+    bs.forEach(b => b.apps.forEach(a => { const mod = tcPDF(a.modelo); const k = mod + '|' + a.desde + '|' + a.hasta; if (vistos.has(k)) return; vistos.add(k);
+      const pa = /TRAS/i.test(a.pos) ? 'Trasera' : /DEL/i.test(a.pos) ? 'Delantera' : b.pos;
+      compat.push([mod, a.desde, a.hasta, pa !== pos ? pa : '']) }));
+    res.push({ b0, cod: c.cod, cat: bs[0].cod, pags: [...new Set(bs.map(b => b.pag))], c, pos, medidas, compat, antes: c.comp.length, ok: true });
+  });
+  const usados = new Set(res.map(r => r.cat));
+  CPDF.res = res; CPDF.sin = sin; CPDF.fuera = Object.keys(porCod).filter(k => !usados.has(k)).length; CPDF.ilegibles = bloques.filter(b => b.cod === '?').length;
+}
+// Los autos de otras marcas que ya tenía el código se mantienen; los de la marca del catálogo se reemplazan.
+const otrasPDF = (r, marca) => r.c.comp.filter(x => norm(x[0]) !== norm(marca || '')).map(x => x.slice(0, 5));
+function pintaPDF() {
+  const c = CPDF, el = $('pres'); if (!el || !c || !c.res) return;
+  const n = c.res.filter(r => r.ok).length;
+  el.innerHTML = `<p class="lab">2 · Revisa lo que encontré</p>
+  <div class="card" style="margin-top:0;padding:8px 10px;font-size:13.5px;line-height:1.45">
+   <b>${c.res.length}</b> de tus códigos están en el catálogo.<br>
+   <b>${c.fuera}</b> códigos del catálogo no los tienes: se dejan afuera.${c.ilegibles ? `<br>${c.ilegibles} tabla(s) sin número de código legible: se dejan afuera.` : ''}
+   ${c.sin.length ? `<br>No están en este PDF: ${esc(c.sin.join(', '))}` : ''}</div>
+  ${c.res.map((r, i) => `<div class="card" style="padding:8px 10px;${r.ok ? '' : 'opacity:.5'}">
+   <div style="display:flex;gap:8px;align-items:center"><input type="checkbox" ${r.ok ? 'checked' : ''} onchange="CPDF.res[${i}].ok=this.checked;pintaPDF()" style="width:20px;height:20px">
+   <b style="font:800 16px 'Barlow Condensed';color:var(--rojo);letter-spacing:.04em">${esc(r.cod)}</b><small style="color:#7a7e84">catálogo ${esc(r.cat)} · pág. ${r.pags.join(', ')}</small></div>
+   ${r.img ? `<div style="display:flex;gap:10px;align-items:center;margin-top:6px"><img src="${r.img}" style="width:150px;max-height:110px;object-fit:contain;border:1px solid #eceef0;border-radius:7px;background:#fff">
+    <label style="font-size:13px;display:flex;gap:6px;align-items:center"><input type="checkbox" ${r.conDib ? 'checked' : ''} onchange="CPDF.res[${i}].conDib=this.checked">${r.c.dibujo ? 'Reemplazar el dibujo que tiene' : 'Guardar como dibujo'}</label></div>` : ''}
+   <div style="font-size:13px;margin-top:4px;color:#33363a">${esc(r.pos)}${r.medidas ? ' · ' + esc(r.medidas) : ''}${r.c.medidas && r.medidas && r.c.medidas !== r.medidas ? ` <small style="color:#8a6100">(antes: ${esc(r.c.medidas)})</small>` : ''}${r.c.pos && r.c.pos !== r.pos ? ` <small style="color:#8a6100">(antes: ${esc(r.c.pos)})</small>` : ''}</div>
+   <div class="cp">${esc(r.compat.map(a => a[0] + (a[1] ? ' ' + a[1] + (a[2] ? '-' + a[2] : '+') : '') + (a[3] ? ' (' + a[3].toLowerCase() + ')' : '')).join(' · '))}</div>
+   ${(() => { const o = otrasPDF(r, c.marca), q = r.antes - o.length; return (q ? `<small style="color:#8a6100">Reemplaza ${q} auto(s) ${esc(c.marca || '')} que tenía. </small>` : '') + (o.length ? `<small style="color:#1d6b3c">Mantiene: ${esc(o.map(x => x[0] + ' ' + x[1]).join(', '))}</small>` : '') })()}</div>`).join('')}
+  ${n ? `<button class="btn red" id="pbtn" onclick="guardaPDF()">GUARDAR EN ${n} PRODUCTO${n === 1 ? '' : 'S'}</button>` : ''}
+  <p class="hint">Se guardan los autos (marca ${esc(c.marca || '—')}), la posición, las medidas y el dibujo marcado. Precios, SKU, fotos y "En tienda" no se tocan.</p>`;
+}
+async function guardaPDF() {
+  const c = CPDF; c.marca = ($('pmarca').value || '').trim(); if (!c.marca) return toast('Escribe la marca de los autos (ej: Chevrolet)');
+  const L = c.res.filter(r => r.ok); const b = $('pbtn'); b.disabled = true;
+  let ok = 0; const mal = [];
+  for (const r of L) {
+    b.textContent = `Guardando ${ok + mal.length + 1} de ${L.length}…`;
+    const x = r.c;
+    try {
+      let dibujo = x.dibujo;
+      if (r.conDib && r.img) dibujo = (await apiT('subirFotoWeb', x.cod + '-dib.jpg', r.img.split(',')[1], 'image/jpeg')).url;
+      TW = await apiT('guardarCodigoWeb', { cod: x.cod, tipo: x.tipo || 'pastillas', pos: r.pos, medidas: r.medidas || x.medidas, dibujo, nombre: x.nombre, desc: x.desc,
+        calidades: [], compat: otrasPDF(r, c.marca).concat(r.compat.map(a => [c.marca, a[0], a[1], a[2], a[3]])) });
+      ok++;
+    } catch (e) { mal.push(r.cod) }
+  }
+  LS.set('rs-tw', TW);
+  if (mal.length) { toast(`Guardé ${ok}. No se pudo: ${mal.join(', ')}. Intenta de nuevo con esos.`, 8000); c.res = c.res.filter(r => mal.includes(r.cod)); pintaPDF(); return }
+  toast(`Listo: ${ok} producto(s) con autos y medidas. La tienda se actualiza en unos minutos.`, 6000); CPDF = null; ir('inventario');
 }
 
 // ---------- Pedidos web ----------
