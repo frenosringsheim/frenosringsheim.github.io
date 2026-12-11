@@ -1,0 +1,53 @@
+# Publica la tienda www.frenosringsheim.cl todas las noches (3:00 AM Chile, horario de verano).
+# Lee el catálogo actual del cotizador (puente), arma las páginas, sitemap y feed de Google, y las sube a Cloudflare Pages.
+name: Publicar tienda
+
+on:
+  schedule:
+    - cron: '0 6 * * *'
+  workflow_dispatch:
+
+concurrency:
+  group: publicar-tienda
+  cancel-in-progress: false
+
+jobs:
+  publicar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: tienda-fuente
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Leer catálogo del cotizador
+        env:
+          PUENTE: ${{ secrets.PUENTE }}
+        run: |
+          node -e '
+            (async () => {
+              const r = await (await fetch(process.env.PUENTE + "?f=catalogo", { redirect: "follow" })).json();
+              if (!r.ok || !Array.isArray(r.data) || r.data.length < 100) { console.error("Catálogo no válido, no se publica"); process.exit(1) }
+              require("fs").writeFileSync("catalogo.json", JSON.stringify(r.data));
+              console.log("Catálogo: " + r.data.length + " códigos");
+            })().catch(e => { console.error(e); process.exit(1) });
+          '
+      - name: Armar tienda
+        env:
+          PUENTE: ${{ secrets.PUENTE }}
+          PRUEBA: '0'
+          SITIO: https://www.frenosringsheim.cl
+          GSC: hmwusDQ1FixQoX8F784ZmnsXCYvk2tOt5xXYvYwFRcI
+          SALIDA: ${{ runner.temp }}/out
+        run: |
+          node build.js
+          cp "$SALIDA/img/apple-touch-icon.png" "$SALIDA/apple-touch-icon.png"
+          rm -rf "$SALIDA/functions"
+      - name: Subir a Cloudflare Pages
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: npx -y wrangler@4 pages deploy "${{ runner.temp }}/out" --project-name frenos-ringsheim --branch main --commit-dirty=true

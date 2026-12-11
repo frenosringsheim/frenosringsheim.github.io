@@ -1,0 +1,38 @@
+[
+ {
+  "cod": "ATE-SL6",
+  "categoria": "liquido",
+  "posicion": "",
+  "nombre": "Líquido de frenos ATE DOT 4 SL.6 1 litro",
+  "medidas": "1 litro",
+  "dibujo": "",
+  "compat": [],
+  "descripcion": "Baja viscosidad, ISO Clase 6. Recomendado para autos modernos con ABS, ESP y control de estabilidad.\n* Punto de ebullición seco: mínimo 265 °C.\n* Punto de ebullición húmedo: mínimo 175 °C.\n* Viscosidad a -40 °C: máximo 700 mm²/s.\n* Aplicación: sistemas modernos ABS, ESP y control de estabilidad.",
+  "calidades": [
+   {
+    "marca": "ATE",
+    "precio": 15500,
+    "foto": "img/productos/ate-dot4-sl6.webp",
+    "destacado": false
+   }
+  ]
+ },
+ {
+  "cod": "ATE-SL",
+  "categoria": "liquido",
+  "posicion": "",
+  "nombre": "Líquido de frenos ATE DOT 4 SL 1 litro",
+  "medidas": "1 litro",
+  "dibujo": "",
+  "compat": [],
+  "descripcion": "DOT 4 convencional.\n* Punto de ebullición seco: mínimo 260 °C.\n* Punto de ebullición húmedo: mínimo 165 °C.\n* Viscosidad a -40 °C: máximo 1.400 mm²/s.\n* Aplicación: sistemas de frenos convencionales y vehículos que especifican DOT 4.",
+  "calidades": [
+   {
+    "marca": "ATE",
+    "precio": 10000,
+    "foto": "img/productos/ate-dot4-sl.webp",
+    "destacado": false
+   }
+  ]
+ }
+]

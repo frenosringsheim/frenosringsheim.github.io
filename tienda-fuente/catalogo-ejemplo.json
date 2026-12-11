@@ -1,0 +1,2184 @@
+[
+ {
+  "cod": "EJ-101",
+  "categoria": "pastillas",
+  "posicion": "Delantera",
+  "nombre": "Pastillas de freno delanteras",
+  "medidas": "",
+  "dibujo": "",
+  "descripcion": "Producto de ejemplo para la vista de prueba. No es real.",
+  "compat": [
+   [
+    "Kia",
+    "Morning",
+    2011,
+    2017,
+    "Delantera"
+   ]
+  ],
+  "calidades": [
+   {
+    "marca": "GTX GOLD CERAMIC",
+    "precio": 50500,
+    "foto": "",
+    "destacado": true
+   },
+   {
+    "marca": "GTX",
+    "precio": 45100,
+    "foto": "",
+    "destacado": false
+   },
+   {
+    "marca": "PM",
+    "precio": 33900,
+    "foto": "",
+    "destacado": false
+   }
+  ]
+ },
+ {
+  "cod": "EJ-102",
+  "categoria": "tambores",
+  "posicion": "Trasera",
+  "nombre": "Tambores de freno traseros (par)",
+  "medidas": "",
+  "dibujo": "",
+  "descripcion": "Producto de ejemplo para la vista de prueba. No es real.",
+  "compat": [
+   [
+    "Kia",
+    "Morning",
+    2011,
+    2017,
+    "Trasera"
+   ]
+  ],
+  "calidades": [
+   {
+    "marca": "BREMBO",
+    "precio": 135000,
+    "foto": "",
+    "destacado": false
+   },
+   {
+    "marca": "PM",
+    "precio": 87800,
+    "foto": "",
+    "destacado": false
+   },
+   {
+    "marca": "GTX",
+    "precio": 100000,
+    "foto": "",
+    "destacado": false
+   }
+  ]
+ },
+ {
+  "cod": "EJ-103",
+  "categoria": "patines",
+  "posicion": "Trasera",
+  "nombre": "Patines de freno traseros",
+  "medidas": "",
+  "dibujo": "",
+  "descripcion": "Producto de ejemplo para la vista de prueba. No es real.",
+  "compat": [
+   [
+    "Kia",
+    "Morning",
+    2011,
+    2017,
+    "Trasera"
+   ]
+  ],
+  "calidades": [
+   {
+    "marca": "GTX",
+    "precio": 28200,
+    "foto": "",
+    "destacado": false
+   },
+   {
+    "marca": "PM",
+    "precio": 34600,
+    "foto": "",
+    "destacado": false
+   }
+  ]
+ },
+ {
+  "cod": "EJ-104",
+  "categoria": "discos",
+  "posicion": "Delantera",
+  "nombre": "Discos de freno delanteros (par)",
+  "medidas": "",
+  "dibujo": "",
+  "descripcion": "Producto de ejemplo para la vista de prueba. No es real.",
+  "compat": [
+   [
+    "Kia",
+    "Morning",
+    2011,
+    2017,
+    "Delantera"
+   ]
+  ],
+  "calidades": [
+   {
+    "marca": "BREMBO",
+    "precio": 195400,
+    "foto": "",
+    "destacado": true
+   },
+   {
+    "marca": "GTX",
+    "precio": 121700,
+    "foto": "",
+    "destacado": false
+   },
+   {
+    "marca": "PM",
+    "precio": 104100,
+    "foto": "",
+    "destacado": false
+   }
+  ]
+ },
+ {
+  "cod": "EJ-105",
+  "categoria": "pastillas",
+  "posicion": "Delantera",
+  "nombre": "Pastillas de freno delanteras",
+  "medidas": "",
+  "dibujo": "",
+  "descripcion": "Producto de ejemplo para la vista de prueba. No es real.",
+  "compat": [
+   [
+    "Hyundai",
+    "i10",
+    2008,
+    2013,
+    "Delantera"
+   ]
+  ],
+  "calidades": [
+   {
+    "marca": "BREMBO",
+    "precio": 73200,
+    "foto": "",
+    "destacado": false
+   },
+   {
+    "marca": "GTX GOLD CERAMIC",
+    "precio": 53800,
+    "foto": "",
+    "destacado": false
+   },
+   {
+    "marca": "PM",
+    "precio": 33300,
+    "foto": "",
+    "destacado": false
+   }
+  ]
+ },
+ {
+  "cod": "EJ-106",
+  "categoria": "tambores",
+  "posicion": "Trasera",
+  "nombre": "Tambores de freno traseros (par)",
+  "medidas": "",
+  "dibujo": "",
+  "descripcion": "Producto de ejemplo para la vista de prueba. No es real.",
+  "compat": [
+   [
+    "Hyundai",
+    "i10",
+    2008,
+    2013,
+    "Trasera"
+   ]
+  ],
+  "calidades": [
+   {
+    "marca": "GTX",
+    "precio": 99700,
+    "foto": "",
+    "destacado": false
+   },
+   {
+    "marca": "PM",
+    "precio": 80700,
+    "foto": "",
+    "destacado": false
+   }
+  ]
+ },
+ {
+  "cod": "EJ-107",
+  "categoria": "patines",
+  "posicion": "Trasera",
+  "nombre": "Patines de freno traseros",
+  "medidas": "",
+  "dibujo": "",
+  "descripcion": "Producto de ejemplo para la vista de prueba. No es real.",
+  "compat": [
+   [
+    "Hyundai",
+    "i10",
+    2008,
+    2013,
+    "Trasera"
+   ]
+  ],
+  "calidades": [
+   {
+    "marca": "GTX",
+    "precio": 35800,
+    "foto": "",
+    "destacado": false
+   },
+   {
+    "marca": "PM",
+    "precio": 26300,
+    "foto": "",
+    "destacado": false
+   }
+  ]
+ },
+ {
+  "cod": "EJ-108",
+  "categoria": "pastillas",
+  "posicion": "Delantera",
+  "nombre": "Pastillas de freno delanteras",
+  "medidas": "",
+  "dibujo": "",
+  "descripcion": "Producto de ejemplo para la vista de prueba. No es real.",
+  "compat": [
+   [
+    "Kia",
+    "Rio",
+    2012,
+    2017,
+    "Delantera"
+   ]
+  ],
+  "calidades": [
+   {
+    "marca": "GTX",
+    "precio": 45100,
+    "foto": "",
+    "destacado": false
+   },
+   {
+    "marca": "PM",
+    "precio": 39500,
+    "foto": "",
+    "destacado": false
+   }
+  ]
+ },
+ {
+  "cod": "EJ-109",
+  "categoria": "tambores",
+  "posicion": "Trasera",
+  "nombre": "Tambores de freno traseros (par)",
+  "medidas": "",
+  "dibujo": "",
+  "descripcion": "Producto de ejemplo para la vista de prueba. No es real.",
+  "compat": [
+   [
+    "Kia",
+    "Rio",
+    2012,
+    2017,
+    "Trasera"
+   ]
+  ],
+  "calidades": [
+   {
+    "marca": "BREMBO",
+    "precio": 131200,
+    "foto": "",
+    "destacado": false
+   },
+   {
+    "marca": "GTX",
+    "precio": 82700,
+    "foto": "",
+    "destacado": false
+   },
+   {
+    "marca": "PM",
+    "precio": 104800,
+    "foto": "",
+    "destacado": false
+   }
+  ]
+ },
+ {
+  "cod": "EJ-110",
+  "categoria": "patines",
+  "posicion": "Trasera",
+  "nombre": "Patines de freno traseros",
+  "medidas": "",
+  "dibujo": "",
+  "descripcion": "Producto de ejemplo para la vista de prueba. No es real.",
+  "compat": [
+   [
+    "Kia",
+    "Rio",
+    2012,
+    2017,
+    "Trasera"
+   ]
+  ],
+  "calidades": [
+   {
+    "marca": "GTX",
+    "precio": 39600,
+    "foto": "",
+    "destacado": false
+   },
+   {
+    "marca": "PM",
+    "precio": 25900,
+    "foto": "",
+    "destacado": false
+   }
+  ]
+ },
+ {
+  "cod": "EJ-111",
+  "categoria": "discos",
+  "posicion": "Delantera",
+  "nombre": "Discos de freno delanteros (par)",
+  "medidas": "",
+  "dibujo": "",
+  "descripcion": "Producto de ejemplo para la vista de prueba. No es real.",
+  "compat": [
+   [
+    "Kia",
+    "Rio",
+    2012,
+    2017,
+    "Delantera"
+   ]
+  ],
+  "calidades": [
+   {
+    "marca": "GTX",
+    "precio": 123300,
+    "foto": "",
+    "destacado": false
+   },
+   {
+    "marca": "PM",
+    "precio": 133100,
+    "foto": "",
+    "destacado": false
+   }
+  ]
+ },
+ {
+  "cod": "EJ-112",
+  "categoria": "pastillas",
+  "posicion": "Delantera",
+  "nombre": "Pastillas de freno delanteras",
+  "medidas": "",
+  "dibujo": "",
+  "descripcion": "Producto de ejemplo para la vista de prueba. No es real.",
+  "compat": [
+   [
+    "Great Wall",
+    "Wingle",
+    2010,
+    null,
+    "Delantera"
+   ]
+  ],
+  "calidades": [
+   {
+    "marca": "GTX GOLD CERAMIC",
+    "precio": 44700,
+    "foto": "",
+    "destacado": true
+   },
+   {
+    "marca": "BREMBO",
+    "precio": 64100,
+    "foto": "",
+    "destacado": false
+   },
+   {
+    "marca": "GTX",
+    "precio": 44900,
+    "foto": "",
+    "destacado": false
+   },
+   {
+    "marca": "PM",
+    "precio": 42300,
+    "foto": "",
+    "destacado": false
+   }
+  ]
+ },
+ {
+  "cod": "EJ-113",
+  "categoria": "tambores",
+  "posicion": "Trasera",
+  "nombre": "Tambores de freno traseros (par)",
+  "medidas": "",
+  "dibujo": "",
+  "descripcion": "Producto de ejemplo para la vista de prueba. No es real.",
+  "compat": [
+   [
+    "Great Wall",
+    "Wingle",
+    2010,
+    null,
+    "Trasera"
+   ]
+  ],
+  "calidades": [
+   {
+    "marca": "PM",
+    "precio": 82300,
+    "foto": "",
+    "destacado": false
+   },
+   {
+    "marca": "GTX",
+    "precio": 87200,
+    "foto": "",
+    "destacado": false
+   }
+  ]
+ },
+ {
+  "cod": "EJ-114",
+  "categoria": "patines",
+  "posicion": "Trasera",
+  "nombre": "Patines de freno traseros",
+  "medidas": "",
+  "dibujo": "",
+  "descripcion": "Producto de ejemplo para la vista de prueba. No es real.",
+  "compat": [
+   [
+    "Great Wall",
+    "Wingle",
+    2010,
+    null,
+    "Trasera"
+   ]
+  ],
+  "calidades": [
+   {
+    "marca": "GTX",
+    "precio": 39800,
+    "foto": "",
+    "destacado": false
+   },
+   {
+    "marca": "PM",
+    "precio": 29600,
+    "foto": "",
+    "destacado": false
+   }
+  ]
+ },
+ {
+  "cod": "EJ-115",
+  "categoria": "pastillas",
+  "posicion": "Delantera",
+  "nombre": "Pastillas de freno delanteras",
+  "medidas": "",
+  "dibujo": "",
+  "descripcion": "Producto de ejemplo para la vista de prueba. No es real.",
+  "compat": [
+   [
+    "Kia",
+    "Soluto",
+    2019,
+    null,
+    "Delantera"
+   ]
+  ],
+  "calidades": [
+   {
+    "marca": "GTX GOLD CERAMIC",
+    "precio": 45500,
+    "foto": "",
+    "destacado": false
+   },
+   {
+    "marca": "PM",
+    "precio": 40400,
+    "foto": "",
+    "destacado": false
+   }
+  ]
+ },
+ {
+  "cod": "EJ-116",
+  "categoria": "tambores",
+  "posicion": "Trasera",
+  "nombre": "Tambores de freno traseros (par)",
+  "medidas": "",
+  "dibujo": "",
+  "descripcion": "Producto de ejemplo para la vista de prueba. No es real.",
+  "compat": [
+   [
+    "Kia",
+    "Soluto",
+    2019,
+    null,
+    "Trasera"
+   ]
+  ],
+  "calidades": [
+   {
+    "marca": "GTX",
+    "precio": 93300,
+    "foto": "",
+    "destacado": false
+   },
+   {
+    "marca": "PM",
+    "precio": 77900,
+    "foto": "",
+    "destacado": false
+   }
+  ]
+ },
+ {
+  "cod": "EJ-117",
+  "categoria": "patines",
+  "posicion": "Trasera",
+  "nombre": "Patines de freno traseros",
+  "medidas": "",
+  "dibujo": "",
+  "descripcion": "Producto de ejemplo para la vista de prueba. No es real.",
+  "compat": [
+   [
+    "Kia",
+    "Soluto",
+    2019,
+    null,
+    "Trasera"
+   ]
+  ],
+  "calidades": [
+   {
+    "marca": "GTX",
+    "precio": 37100,
+    "foto": "",
+    "destacado": false
+   },
+   {
+    "marca": "PM",
+    "precio": 28500,
+    "foto": "",
+    "destacado": false
+   }
+  ]
+ },
+ {
+  "cod": "EJ-118",
+  "categoria": "discos",
+  "posicion": "Delantera",
+  "nombre": "Discos de freno delanteros (par)",
+  "medidas": "",
+  "dibujo": "",
+  "descripcion": "Producto de ejemplo para la vista de prueba. No es real.",
+  "compat": [
+   [
+    "Kia",
+    "Soluto",
+    2019,
+    null,
+    "Delantera"
+   ]
+  ],
+  "calidades": [
+   {
+    "marca": "GTX",
+    "precio": 118800,
+    "foto": "",
+    "destacado": true
+   },
+   {
+    "marca": "PM",
+    "precio": 95200,
+    "foto": "",
+    "destacado": false
+   }
+  ]
+ },
+ {
+  "cod": "EJ-119",
+  "categoria": "pastillas",
+  "posicion": "Delantera",
+  "nombre": "Pastillas de freno delanteras",
+  "medidas": "",
+  "dibujo": "",
+  "descripcion": "Producto de ejemplo para la vista de prueba. No es real.",
+  "compat": [
+   [
+    "Chevrolet",
+    "Sail",
+    2011,
+    2019,
+    "Delantera"
+   ]
+  ],
+  "calidades": [
+   {
+    "marca": "GTX GOLD CERAMIC",
+    "precio": 59000,
+    "foto": "",
+    "destacado": false
+   },
+   {
+    "marca": "GTX",
+    "precio": 39700,
+    "foto": "",
+    "destacado": false
+   },
+   {
+    "marca": "PM",
+    "precio": 45500,
+    "foto": "",
+    "destacado": false
+   }
+  ]
+ },
+ {
+  "cod": "EJ-120",
+  "categoria": "tambores",
+  "posicion": "Trasera",
+  "nombre": "Tambores de freno traseros (par)",
+  "medidas": "",
+  "dibujo": "",
+  "descripcion": "Producto de ejemplo para la vista de prueba. No es real.",
+  "compat": [
+   [
+    "Chevrolet",
+    "Sail",
+    2011,
+    2019,
+    "Trasera"
+   ]
+  ],
+  "calidades": [
+   {
+    "marca": "BREMBO",
+    "precio": 148000,
+    "foto": "",
+    "destacado": false
+   },
+   {
+    "marca": "PM",
+    "precio": 80700,
+    "foto": "",
+    "destacado": false
+   },
+   {
+    "marca": "GTX",
+    "precio": 103700,
+    "foto": "",
+    "destacado": false
+   }
+  ]
+ },
+ {
+  "cod": "EJ-121",
+  "categoria": "patines",
+  "posicion": "Trasera",
+  "nombre": "Patines de freno traseros",
+  "medidas": "",
+  "dibujo": "",
+  "descripcion": "Producto de ejemplo para la vista de prueba. No es real.",
+  "compat": [
+   [
+    "Chevrolet",
+    "Sail",
+    2011,
+    2019,
+    "Trasera"
+   ]
+  ],
+  "calidades": [
+   {
+    "marca": "GTX",
+    "precio": 32300,
+    "foto": "",
+    "destacado": false
+   },
+   {
+    "marca": "PM",
+    "precio": 33200,
+    "foto": "",
+    "destacado": false
+   }
+  ]
+ },
+ {
+  "cod": "EJ-122",
+  "categoria": "pastillas",
+  "posicion": "Delantera",
+  "nombre": "Pastillas de freno delanteras",
+  "medidas": "",
+  "dibujo": "",
+  "descripcion": "Producto de ejemplo para la vista de prueba. No es real.",
+  "compat": [
+   [
+    "Chery",
+    "Tiggo 2",
+    2017,
+    null,
+    "Delantera"
+   ]
+  ],
+  "calidades": [
+   {
+    "marca": "BREMBO",
+    "precio": 70000,
+    "foto": "",
+    "destacado": true
+   },
+   {
+    "marca": "GTX GOLD CERAMIC",
+    "precio": 43700,
+    "foto": "",
+    "destacado": false
+   },
+   {
+    "marca": "PM",
+    "precio": 35500,
+    "foto": "",
+    "destacado": false
+   }
+  ]
+ },
+ {
+  "cod": "EJ-123",
+  "categoria": "pastillas",
+  "posicion": "Trasera",
+  "nombre": "Pastillas de freno traseras",
+  "medidas": "",
+  "dibujo": "",
+  "descripcion": "Producto de ejemplo para la vista de prueba. No es real.",
+  "compat": [
+   [
+    "Chery",
+    "Tiggo 2",
+    2017,
+    null,
+    "Trasera"
+   ]
+  ],
+  "calidades": [
+   {
+    "marca": "GTX GOLD CERAMIC",
+    "precio": 42600,
+    "foto": "",
+    "destacado": false
+   },
+   {
+    "marca": "BREMBO",
+    "precio": 47800,
+    "foto": "",
+    "destacado": false
+   },
+   {
+    "marca": "GTX",
+    "precio": 31300,
+    "foto": "",
+    "destacado": false
+   },
+   {
+    "marca": "PM",
+    "precio": 32900,
+    "foto": "",
+    "destacado": false
+   }
+  ]
+ },
+ {
+  "cod": "EJ-124",
+  "categoria": "discos",
+  "posicion": "Delantera",
+  "nombre": "Discos de freno delanteros (par)",
+  "medidas": "",
+  "dibujo": "",
+  "descripcion": "Producto de ejemplo para la vista de prueba. No es real.",
+  "compat": [
+   [
+    "Chery",
+    "Tiggo 2",
+    2017,
+    null,
+    "Delantera"
+   ]
+  ],
+  "calidades": [
+   {
+    "marca": "PM",
+    "precio": 121200,
+    "foto": "",
+    "destacado": false
+   },
+   {
+    "marca": "GTX",
+    "precio": 133100,
+    "foto": "",
+    "destacado": false
+   }
+  ]
+ },
+ {
+  "cod": "EJ-125",
+  "categoria": "pastillas",
+  "posicion": "Delantera",
+  "nombre": "Pastillas de freno delanteras",
+  "medidas": "",
+  "dibujo": "",
+  "descripcion": "Producto de ejemplo para la vista de prueba. No es real.",
+  "compat": [
+   [
+    "Mitsubishi",
+    "L200",
+    2015,
+    null,
+    "Delantera"
+   ]
+  ],
+  "calidades": [
+   {
+    "marca": "GTX",
+    "precio": 51700,
+    "foto": "",
+    "destacado": false
+   },
+   {
+    "marca": "PM",
+    "precio": 37000,
+    "foto": "",
+    "destacado": false
+   }
+  ]
+ },
+ {
+  "cod": "EJ-126",
+  "categoria": "tambores",
+  "posicion": "Trasera",
+  "nombre": "Tambores de freno traseros (par)",
+  "medidas": "",
+  "dibujo": "",
+  "descripcion": "Producto de ejemplo para la vista de prueba. No es real.",
+  "compat": [
+   [
+    "Mitsubishi",
+    "L200",
+    2015,
+    null,
+    "Trasera"
+   ]
+  ],
+  "calidades": [
+   {
+    "marca": "BREMBO",
+    "precio": 146100,
+    "foto": "",
+    "destacado": false
+   },
+   {
+    "marca": "GTX",
+    "precio": 99600,
+    "foto": "",
+    "destacado": false
+   },
+   {
+    "marca": "PM",
+    "precio": 87700,
+    "foto": "",
+    "destacado": false
+   }
+  ]
+ },
+ {
+  "cod": "EJ-127",
+  "categoria": "patines",
+  "posicion": "Trasera",
+  "nombre": "Patines de freno traseros",
+  "medidas": "",
+  "dibujo": "",
+  "descripcion": "Producto de ejemplo para la vista de prueba. No es real.",
+  "compat": [
+   [
+    "Mitsubishi",
+    "L200",
+    2015,
+    null,
+    "Trasera"
+   ]
+  ],
+  "calidades": [
+   {
+    "marca": "GTX",
+    "precio": 37900,
+    "foto": "",
+    "destacado": false
+   },
+   {
+    "marca": "PM",
+    "precio": 29700,
+    "foto": "",
+    "destacado": false
+   }
+  ]
+ },
+ {
+  "cod": "EJ-128",
+  "categoria": "pastillas",
+  "posicion": "Delantera",
+  "nombre": "Pastillas de freno delanteras",
+  "medidas": "",
+  "dibujo": "",
+  "descripcion": "Producto de ejemplo para la vista de prueba. No es real.",
+  "compat": [
+   [
+    "Nissan",
+    "Versa",
+    2012,
+    2019,
+    "Delantera"
+   ]
+  ],
+  "calidades": [
+   {
+    "marca": "GTX GOLD CERAMIC",
+    "precio": 49500,
+    "foto": "",
+    "destacado": false
+   },
+   {
+    "marca": "BREMBO",
+    "precio": 60200,
+    "foto": "",
+    "destacado": false
+   },
+   {
+    "marca": "GTX",
+    "precio": 39700,
+    "foto": "",
+    "destacado": false
+   },
+   {
+    "marca": "PM",
+    "precio": 43400,
+    "foto": "",
+    "destacado": false
+   }
+  ]
+ },
+ {
+  "cod": "EJ-129",
+  "categoria": "tambores",
+  "posicion": "Trasera",
+  "nombre": "Tambores de freno traseros (par)",
+  "medidas": "",
+  "dibujo": "",
+  "descripcion": "Producto de ejemplo para la vista de prueba. No es real.",
+  "compat": [
+   [
+    "Nissan",
+    "Versa",
+    2012,
+    2019,
+    "Trasera"
+   ]
+  ],
+  "calidades": [
+   {
+    "marca": "PM",
+    "precio": 77200,
+    "foto": "",
+    "destacado": false
+   },
+   {
+    "marca": "GTX",
+    "precio": 91000,
+    "foto": "",
+    "destacado": false
+   }
+  ]
+ },
+ {
+  "cod": "EJ-130",
+  "categoria": "patines",
+  "posicion": "Trasera",
+  "nombre": "Patines de freno traseros",
+  "medidas": "",
+  "dibujo": "",
+  "descripcion": "Producto de ejemplo para la vista de prueba. No es real.",
+  "compat": [
+   [
+    "Nissan",
+    "Versa",
+    2012,
+    2019,
+    "Trasera"
+   ]
+  ],
+  "calidades": [
+   {
+    "marca": "GTX",
+    "precio": 37000,
+    "foto": "",
+    "destacado": false
+   },
+   {
+    "marca": "PM",
+    "precio": 34400,
+    "foto": "",
+    "destacado": false
+   }
+  ]
+ },
+ {
+  "cod": "EJ-131",
+  "categoria": "discos",
+  "posicion": "Delantera",
+  "nombre": "Discos de freno delanteros (par)",
+  "medidas": "",
+  "dibujo": "",
+  "descripcion": "Producto de ejemplo para la vista de prueba. No es real.",
+  "compat": [
+   [
+    "Nissan",
+    "Versa",
+    2012,
+    2019,
+    "Delantera"
+   ]
+  ],
+  "calidades": [
+   {
+    "marca": "BREMBO",
+    "precio": 222700,
+    "foto": "",
+    "destacado": true
+   },
+   {
+    "marca": "PM",
+    "precio": 131800,
+    "foto": "",
+    "destacado": false
+   },
+   {
+    "marca": "GTX",
+    "precio": 143300,
+    "foto": "",
+    "destacado": false
+   }
+  ]
+ },
+ {
+  "cod": "EJ-132",
+  "categoria": "pastillas",
+  "posicion": "Delantera",
+  "nombre": "Pastillas de freno delanteras",
+  "medidas": "",
+  "dibujo": "",
+  "descripcion": "Producto de ejemplo para la vista de prueba. No es real.",
+  "compat": [
+   [
+    "Nissan",
+    "Navara",
+    2015,
+    null,
+    "Delantera"
+   ]
+  ],
+  "calidades": [
+   {
+    "marca": "GTX GOLD CERAMIC",
+    "precio": 55500,
+    "foto": "",
+    "destacado": true
+   },
+   {
+    "marca": "PM",
+    "precio": 41800,
+    "foto": "",
+    "destacado": false
+   }
+  ]
+ },
+ {
+  "cod": "EJ-133",
+  "categoria": "tambores",
+  "posicion": "Trasera",
+  "nombre": "Tambores de freno traseros (par)",
+  "medidas": "",
+  "dibujo": "",
+  "descripcion": "Producto de ejemplo para la vista de prueba. No es real.",
+  "compat": [
+   [
+    "Nissan",
+    "Navara",
+    2015,
+    null,
+    "Trasera"
+   ]
+  ],
+  "calidades": [
+   {
+    "marca": "GTX",
+    "precio": 101800,
+    "foto": "",
+    "destacado": false
+   },
+   {
+    "marca": "PM",
+    "precio": 73500,
+    "foto": "",
+    "destacado": false
+   }
+  ]
+ },
+ {
+  "cod": "EJ-134",
+  "categoria": "patines",
+  "posicion": "Trasera",
+  "nombre": "Patines de freno traseros",
+  "medidas": "",
+  "dibujo": "",
+  "descripcion": "Producto de ejemplo para la vista de prueba. No es real.",
+  "compat": [
+   [
+    "Nissan",
+    "Navara",
+    2015,
+    null,
+    "Trasera"
+   ]
+  ],
+  "calidades": [
+   {
+    "marca": "GTX",
+    "precio": 31300,
+    "foto": "",
+    "destacado": false
+   },
+   {
+    "marca": "PM",
+    "precio": 28600,
+    "foto": "",
+    "destacado": false
+   }
+  ]
+ },
+ {
+  "cod": "EJ-135",
+  "categoria": "pastillas",
+  "posicion": "Delantera",
+  "nombre": "Pastillas de freno delanteras",
+  "medidas": "",
+  "dibujo": "",
+  "descripcion": "Producto de ejemplo para la vista de prueba. No es real.",
+  "compat": [
+   [
+    "Toyota",
+    "Yaris",
+    2014,
+    2020,
+    "Delantera"
+   ]
+  ],
+  "calidades": [
+   {
+    "marca": "GTX GOLD CERAMIC",
+    "precio": 45200,
+    "foto": "",
+    "destacado": false
+   },
+   {
+    "marca": "GTX",
+    "precio": 42300,
+    "foto": "",
+    "destacado": false
+   },
+   {
+    "marca": "PM",
+    "precio": 42500,
+    "foto": "",
+    "destacado": false
+   }
+  ]
+ },
+ {
+  "cod": "EJ-136",
+  "categoria": "tambores",
+  "posicion": "Trasera",
+  "nombre": "Tambores de freno traseros (par)",
+  "medidas": "",
+  "dibujo": "",
+  "descripcion": "Producto de ejemplo para la vista de prueba. No es real.",
+  "compat": [
+   [
+    "Toyota",
+    "Yaris",
+    2014,
+    2020,
+    "Trasera"
+   ]
+  ],
+  "calidades": [
+   {
+    "marca": "BREMBO",
+    "precio": 163100,
+    "foto": "",
+    "destacado": false
+   },
+   {
+    "marca": "PM",
+    "precio": 81800,
+    "foto": "",
+    "destacado": false
+   },
+   {
+    "marca": "GTX",
+    "precio": 117100,
+    "foto": "",
+    "destacado": false
+   }
+  ]
+ },
+ {
+  "cod": "EJ-137",
+  "categoria": "patines",
+  "posicion": "Trasera",
+  "nombre": "Patines de freno traseros",
+  "medidas": "",
+  "dibujo": "",
+  "descripcion": "Producto de ejemplo para la vista de prueba. No es real.",
+  "compat": [
+   [
+    "Toyota",
+    "Yaris",
+    2014,
+    2020,
+    "Trasera"
+   ]
+  ],
+  "calidades": [
+   {
+    "marca": "GTX",
+    "precio": 27300,
+    "foto": "",
+    "destacado": false
+   },
+   {
+    "marca": "PM",
+    "precio": 28600,
+    "foto": "",
+    "destacado": false
+   }
+  ]
+ },
+ {
+  "cod": "EJ-138",
+  "categoria": "discos",
+  "posicion": "Delantera",
+  "nombre": "Discos de freno delanteros (par)",
+  "medidas": "",
+  "dibujo": "",
+  "descripcion": "Producto de ejemplo para la vista de prueba. No es real.",
+  "compat": [
+   [
+    "Toyota",
+    "Yaris",
+    2014,
+    2020,
+    "Delantera"
+   ]
+  ],
+  "calidades": [
+   {
+    "marca": "BREMBO",
+    "precio": 195200,
+    "foto": "",
+    "destacado": false
+   },
+   {
+    "marca": "GTX",
+    "precio": 123200,
+    "foto": "",
+    "destacado": false
+   },
+   {
+    "marca": "PM",
+    "precio": 95700,
+    "foto": "",
+    "destacado": false
+   }
+  ]
+ },
+ {
+  "cod": "EJ-139",
+  "categoria": "pastillas",
+  "posicion": "Delantera",
+  "nombre": "Pastillas de freno delanteras",
+  "medidas": "",
+  "dibujo": "",
+  "descripcion": "Producto de ejemplo para la vista de prueba. No es real.",
+  "compat": [
+   [
+    "Peugeot",
+    "208",
+    2012,
+    2019,
+    "Delantera"
+   ]
+  ],
+  "calidades": [
+   {
+    "marca": "BREMBO",
+    "precio": 78500,
+    "foto": "",
+    "destacado": false
+   },
+   {
+    "marca": "GTX GOLD CERAMIC",
+    "precio": 49900,
+    "foto": "",
+    "destacado": false
+   },
+   {
+    "marca": "PM",
+    "precio": 45300,
+    "foto": "",
+    "destacado": false
+   }
+  ]
+ },
+ {
+  "cod": "EJ-140",
+  "categoria": "tambores",
+  "posicion": "Trasera",
+  "nombre": "Tambores de freno traseros (par)",
+  "medidas": "",
+  "dibujo": "",
+  "descripcion": "Producto de ejemplo para la vista de prueba. No es real.",
+  "compat": [
+   [
+    "Peugeot",
+    "208",
+    2012,
+    2019,
+    "Trasera"
+   ]
+  ],
+  "calidades": [
+   {
+    "marca": "GTX",
+    "precio": 103100,
+    "foto": "",
+    "destacado": false
+   },
+   {
+    "marca": "PM",
+    "precio": 88700,
+    "foto": "",
+    "destacado": false
+   }
+  ]
+ },
+ {
+  "cod": "EJ-141",
+  "categoria": "patines",
+  "posicion": "Trasera",
+  "nombre": "Patines de freno traseros",
+  "medidas": "",
+  "dibujo": "",
+  "descripcion": "Producto de ejemplo para la vista de prueba. No es real.",
+  "compat": [
+   [
+    "Peugeot",
+    "208",
+    2012,
+    2019,
+    "Trasera"
+   ]
+  ],
+  "calidades": [
+   {
+    "marca": "GTX",
+    "precio": 28800,
+    "foto": "",
+    "destacado": false
+   },
+   {
+    "marca": "PM",
+    "precio": 33600,
+    "foto": "",
+    "destacado": false
+   }
+  ]
+ },
+ {
+  "cod": "EJ-142",
+  "categoria": "pastillas",
+  "posicion": "Delantera",
+  "nombre": "Pastillas de freno delanteras",
+  "medidas": "",
+  "dibujo": "",
+  "descripcion": "Producto de ejemplo para la vista de prueba. No es real.",
+  "compat": [
+   [
+    "Hyundai",
+    "Accent",
+    2011,
+    2017,
+    "Delantera"
+   ]
+  ],
+  "calidades": [
+   {
+    "marca": "GTX",
+    "precio": 50800,
+    "foto": "",
+    "destacado": true
+   },
+   {
+    "marca": "PM",
+    "precio": 36100,
+    "foto": "",
+    "destacado": false
+   }
+  ]
+ },
+ {
+  "cod": "EJ-143",
+  "categoria": "pastillas",
+  "posicion": "Trasera",
+  "nombre": "Pastillas de freno traseras",
+  "medidas": "",
+  "dibujo": "",
+  "descripcion": "Producto de ejemplo para la vista de prueba. No es real.",
+  "compat": [
+   [
+    "Hyundai",
+    "Accent",
+    2011,
+    2017,
+    "Trasera"
+   ]
+  ],
+  "calidades": [
+   {
+    "marca": "GTX GOLD CERAMIC",
+    "precio": 35600,
+    "foto": "",
+    "destacado": false
+   },
+   {
+    "marca": "PM",
+    "precio": 29500,
+    "foto": "",
+    "destacado": false
+   }
+  ]
+ },
+ {
+  "cod": "EJ-144",
+  "categoria": "discos",
+  "posicion": "Delantera",
+  "nombre": "Discos de freno delanteros (par)",
+  "medidas": "",
+  "dibujo": "",
+  "descripcion": "Producto de ejemplo para la vista de prueba. No es real.",
+  "compat": [
+   [
+    "Hyundai",
+    "Accent",
+    2011,
+    2017,
+    "Delantera"
+   ]
+  ],
+  "calidades": [
+   {
+    "marca": "GTX",
+    "precio": 135900,
+    "foto": "",
+    "destacado": true
+   },
+   {
+    "marca": "PM",
+    "precio": 121900,
+    "foto": "",
+    "destacado": false
+   }
+  ]
+ },
+ {
+  "cod": "EJ-145",
+  "categoria": "pastillas",
+  "posicion": "Delantera",
+  "nombre": "Pastillas de freno delanteras",
+  "medidas": "",
+  "dibujo": "",
+  "descripcion": "Producto de ejemplo para la vista de prueba. No es real.",
+  "compat": [
+   [
+    "Toyota",
+    "RAV4",
+    2013,
+    2018,
+    "Delantera"
+   ]
+  ],
+  "calidades": [
+   {
+    "marca": "GTX GOLD CERAMIC",
+    "precio": 53800,
+    "foto": "",
+    "destacado": false
+   },
+   {
+    "marca": "BREMBO",
+    "precio": 75500,
+    "foto": "",
+    "destacado": false
+   },
+   {
+    "marca": "GTX",
+    "precio": 39600,
+    "foto": "",
+    "destacado": false
+   },
+   {
+    "marca": "PM",
+    "precio": 44700,
+    "foto": "",
+    "destacado": false
+   }
+  ]
+ },
+ {
+  "cod": "EJ-146",
+  "categoria": "pastillas",
+  "posicion": "Trasera",
+  "nombre": "Pastillas de freno traseras",
+  "medidas": "",
+  "dibujo": "",
+  "descripcion": "Producto de ejemplo para la vista de prueba. No es real.",
+  "compat": [
+   [
+    "Toyota",
+    "RAV4",
+    2013,
+    2018,
+    "Trasera"
+   ]
+  ],
+  "calidades": [
+   {
+    "marca": "GTX GOLD CERAMIC",
+    "precio": 38000,
+    "foto": "",
+    "destacado": false
+   },
+   {
+    "marca": "GTX",
+    "precio": 31100,
+    "foto": "",
+    "destacado": false
+   },
+   {
+    "marca": "PM",
+    "precio": 28600,
+    "foto": "",
+    "destacado": false
+   }
+  ]
+ },
+ {
+  "cod": "EJ-147",
+  "categoria": "pastillas",
+  "posicion": "Delantera",
+  "nombre": "Pastillas de freno delanteras",
+  "medidas": "",
+  "dibujo": "",
+  "descripcion": "Producto de ejemplo para la vista de prueba. No es real.",
+  "compat": [
+   [
+    "Suzuki",
+    "Baleno",
+    2016,
+    null,
+    "Delantera"
+   ]
+  ],
+  "calidades": [
+   {
+    "marca": "GTX GOLD CERAMIC",
+    "precio": 41500,
+    "foto": "",
+    "destacado": false
+   },
+   {
+    "marca": "PM",
+    "precio": 40300,
+    "foto": "",
+    "destacado": false
+   }
+  ]
+ },
+ {
+  "cod": "EJ-148",
+  "categoria": "tambores",
+  "posicion": "Trasera",
+  "nombre": "Tambores de freno traseros (par)",
+  "medidas": "",
+  "dibujo": "",
+  "descripcion": "Producto de ejemplo para la vista de prueba. No es real.",
+  "compat": [
+   [
+    "Suzuki",
+    "Baleno",
+    2016,
+    null,
+    "Trasera"
+   ]
+  ],
+  "calidades": [
+   {
+    "marca": "GTX",
+    "precio": 112300,
+    "foto": "",
+    "destacado": false
+   },
+   {
+    "marca": "PM",
+    "precio": 101500,
+    "foto": "",
+    "destacado": false
+   }
+  ]
+ },
+ {
+  "cod": "EJ-149",
+  "categoria": "patines",
+  "posicion": "Trasera",
+  "nombre": "Patines de freno traseros",
+  "medidas": "",
+  "dibujo": "",
+  "descripcion": "Producto de ejemplo para la vista de prueba. No es real.",
+  "compat": [
+   [
+    "Suzuki",
+    "Baleno",
+    2016,
+    null,
+    "Trasera"
+   ]
+  ],
+  "calidades": [
+   {
+    "marca": "GTX",
+    "precio": 29100,
+    "foto": "",
+    "destacado": false
+   },
+   {
+    "marca": "PM",
+    "precio": 30200,
+    "foto": "",
+    "destacado": false
+   }
+  ]
+ },
+ {
+  "cod": "EJ-150",
+  "categoria": "discos",
+  "posicion": "Delantera",
+  "nombre": "Discos de freno delanteros (par)",
+  "medidas": "",
+  "dibujo": "",
+  "descripcion": "Producto de ejemplo para la vista de prueba. No es real.",
+  "compat": [
+   [
+    "Suzuki",
+    "Baleno",
+    2016,
+    null,
+    "Delantera"
+   ]
+  ],
+  "calidades": [
+   {
+    "marca": "GTX",
+    "precio": 104500,
+    "foto": "",
+    "destacado": false
+   },
+   {
+    "marca": "PM",
+    "precio": 103900,
+    "foto": "",
+    "destacado": false
+   }
+  ]
+ },
+ {
+  "cod": "EJ-151",
+  "categoria": "pastillas",
+  "posicion": "Delantera",
+  "nombre": "Pastillas de freno delanteras",
+  "medidas": "",
+  "dibujo": "",
+  "descripcion": "Producto de ejemplo para la vista de prueba. No es real.",
+  "compat": [
+   [
+    "Toyota",
+    "Hilux",
+    2016,
+    null,
+    "Delantera"
+   ]
+  ],
+  "calidades": [
+   {
+    "marca": "GTX GOLD CERAMIC",
+    "precio": 50500,
+    "foto": "",
+    "destacado": true
+   },
+   {
+    "marca": "GTX",
+    "precio": 36800,
+    "foto": "",
+    "destacado": false
+   },
+   {
+    "marca": "PM",
+    "precio": 37500,
+    "foto": "",
+    "destacado": false
+   }
+  ]
+ },
+ {
+  "cod": "EJ-152",
+  "categoria": "tambores",
+  "posicion": "Trasera",
+  "nombre": "Tambores de freno traseros (par)",
+  "medidas": "",
+  "dibujo": "",
+  "descripcion": "Producto de ejemplo para la vista de prueba. No es real.",
+  "compat": [
+   [
+    "Toyota",
+    "Hilux",
+    2016,
+    null,
+    "Trasera"
+   ]
+  ],
+  "calidades": [
+   {
+    "marca": "BREMBO",
+    "precio": 134300,
+    "foto": "",
+    "destacado": false
+   },
+   {
+    "marca": "PM",
+    "precio": 82800,
+    "foto": "",
+    "destacado": false
+   },
+   {
+    "marca": "GTX",
+    "precio": 110800,
+    "foto": "",
+    "destacado": false
+   }
+  ]
+ },
+ {
+  "cod": "EJ-153",
+  "categoria": "patines",
+  "posicion": "Trasera",
+  "nombre": "Patines de freno traseros",
+  "medidas": "",
+  "dibujo": "",
+  "descripcion": "Producto de ejemplo para la vista de prueba. No es real.",
+  "compat": [
+   [
+    "Toyota",
+    "Hilux",
+    2016,
+    null,
+    "Trasera"
+   ]
+  ],
+  "calidades": [
+   {
+    "marca": "GTX",
+    "precio": 28900,
+    "foto": "",
+    "destacado": false
+   },
+   {
+    "marca": "PM",
+    "precio": 26400,
+    "foto": "",
+    "destacado": false
+   }
+  ]
+ },
+ {
+  "cod": "EJ-154",
+  "categoria": "pastillas",
+  "posicion": "Delantera",
+  "nombre": "Pastillas de freno delanteras",
+  "medidas": "",
+  "dibujo": "",
+  "descripcion": "Producto de ejemplo para la vista de prueba. No es real.",
+  "compat": [
+   [
+    "Hyundai",
+    "Tucson",
+    2016,
+    2021,
+    "Delantera"
+   ]
+  ],
+  "calidades": [
+   {
+    "marca": "BREMBO",
+    "precio": 53600,
+    "foto": "",
+    "destacado": false
+   },
+   {
+    "marca": "GTX GOLD CERAMIC",
+    "precio": 53100,
+    "foto": "",
+    "destacado": false
+   },
+   {
+    "marca": "PM",
+    "precio": 33400,
+    "foto": "",
+    "destacado": false
+   }
+  ]
+ },
+ {
+  "cod": "EJ-155",
+  "categoria": "pastillas",
+  "posicion": "Trasera",
+  "nombre": "Pastillas de freno traseras",
+  "medidas": "",
+  "dibujo": "",
+  "descripcion": "Producto de ejemplo para la vista de prueba. No es real.",
+  "compat": [
+   [
+    "Hyundai",
+    "Tucson",
+    2016,
+    2021,
+    "Trasera"
+   ]
+  ],
+  "calidades": [
+   {
+    "marca": "GTX GOLD CERAMIC",
+    "precio": 41900,
+    "foto": "",
+    "destacado": false
+   },
+   {
+    "marca": "BREMBO",
+    "precio": 48300,
+    "foto": "",
+    "destacado": false
+   },
+   {
+    "marca": "GTX",
+    "precio": 37500,
+    "foto": "",
+    "destacado": false
+   },
+   {
+    "marca": "PM",
+    "precio": 32900,
+    "foto": "",
+    "destacado": false
+   }
+  ]
+ },
+ {
+  "cod": "EJ-156",
+  "categoria": "discos",
+  "posicion": "Delantera",
+  "nombre": "Discos de freno delanteros (par)",
+  "medidas": "",
+  "dibujo": "",
+  "descripcion": "Producto de ejemplo para la vista de prueba. No es real.",
+  "compat": [
+   [
+    "Hyundai",
+    "Tucson",
+    2016,
+    2021,
+    "Delantera"
+   ]
+  ],
+  "calidades": [
+   {
+    "marca": "PM",
+    "precio": 92200,
+    "foto": "",
+    "destacado": true
+   },
+   {
+    "marca": "GTX",
+    "precio": 138300,
+    "foto": "",
+    "destacado": false
+   }
+  ]
+ },
+ {
+  "cod": "EJ-157",
+  "categoria": "pastillas",
+  "posicion": "Delantera",
+  "nombre": "Pastillas de freno delanteras",
+  "medidas": "",
+  "dibujo": "",
+  "descripcion": "Producto de ejemplo para la vista de prueba. No es real.",
+  "compat": [
+   [
+    "Chevrolet",
+    "Spark",
+    2010,
+    2015,
+    "Delantera"
+   ]
+  ],
+  "calidades": [
+   {
+    "marca": "GTX",
+    "precio": 43300,
+    "foto": "",
+    "destacado": false
+   },
+   {
+    "marca": "PM",
+    "precio": 43300,
+    "foto": "",
+    "destacado": false
+   }
+  ]
+ },
+ {
+  "cod": "EJ-158",
+  "categoria": "tambores",
+  "posicion": "Trasera",
+  "nombre": "Tambores de freno traseros (par)",
+  "medidas": "",
+  "dibujo": "",
+  "descripcion": "Producto de ejemplo para la vista de prueba. No es real.",
+  "compat": [
+   [
+    "Chevrolet",
+    "Spark",
+    2010,
+    2015,
+    "Trasera"
+   ]
+  ],
+  "calidades": [
+   {
+    "marca": "BREMBO",
+    "precio": 140400,
+    "foto": "",
+    "destacado": false
+   },
+   {
+    "marca": "GTX",
+    "precio": 116100,
+    "foto": "",
+    "destacado": false
+   },
+   {
+    "marca": "PM",
+    "precio": 97200,
+    "foto": "",
+    "destacado": false
+   }
+  ]
+ },
+ {
+  "cod": "EJ-159",
+  "categoria": "patines",
+  "posicion": "Trasera",
+  "nombre": "Patines de freno traseros",
+  "medidas": "",
+  "dibujo": "",
+  "descripcion": "Producto de ejemplo para la vista de prueba. No es real.",
+  "compat": [
+   [
+    "Chevrolet",
+    "Spark",
+    2010,
+    2015,
+    "Trasera"
+   ]
+  ],
+  "calidades": [
+   {
+    "marca": "GTX",
+    "precio": 35400,
+    "foto": "",
+    "destacado": false
+   },
+   {
+    "marca": "PM",
+    "precio": 27600,
+    "foto": "",
+    "destacado": false
+   }
+  ]
+ },
+ {
+  "cod": "EJ-160",
+  "categoria": "pastillas",
+  "posicion": "Delantera",
+  "nombre": "Pastillas de freno delanteras",
+  "medidas": "",
+  "dibujo": "",
+  "descripcion": "Producto de ejemplo para la vista de prueba. No es real.",
+  "compat": [
+   [
+    "Mazda",
+    "3",
+    2014,
+    2019,
+    "Delantera"
+   ]
+  ],
+  "calidades": [
+   {
+    "marca": "GTX GOLD CERAMIC",
+    "precio": 48000,
+    "foto": "",
+    "destacado": true
+   },
+   {
+    "marca": "BREMBO",
+    "precio": 55500,
+    "foto": "",
+    "destacado": false
+   },
+   {
+    "marca": "GTX",
+    "precio": 50500,
+    "foto": "",
+    "destacado": false
+   },
+   {
+    "marca": "PM",
+    "precio": 33400,
+    "foto": "",
+    "destacado": false
+   }
+  ]
+ },
+ {
+  "cod": "EJ-161",
+  "categoria": "pastillas",
+  "posicion": "Trasera",
+  "nombre": "Pastillas de freno traseras",
+  "medidas": "",
+  "dibujo": "",
+  "descripcion": "Producto de ejemplo para la vista de prueba. No es real.",
+  "compat": [
+   [
+    "Mazda",
+    "3",
+    2014,
+    2019,
+    "Trasera"
+   ]
+  ],
+  "calidades": [
+   {
+    "marca": "GTX GOLD CERAMIC",
+    "precio": 36300,
+    "foto": "",
+    "destacado": false
+   },
+   {
+    "marca": "GTX",
+    "precio": 33300,
+    "foto": "",
+    "destacado": false
+   },
+   {
+    "marca": "PM",
+    "precio": 31500,
+    "foto": "",
+    "destacado": false
+   }
+  ]
+ },
+ {
+  "cod": "EJ-162",
+  "categoria": "discos",
+  "posicion": "Delantera",
+  "nombre": "Discos de freno delanteros (par)",
+  "medidas": "",
+  "dibujo": "",
+  "descripcion": "Producto de ejemplo para la vista de prueba. No es real.",
+  "compat": [
+   [
+    "Mazda",
+    "3",
+    2014,
+    2019,
+    "Delantera"
+   ]
+  ],
+  "calidades": [
+   {
+    "marca": "BREMBO",
+    "precio": 155100,
+    "foto": "",
+    "destacado": false
+   },
+   {
+    "marca": "PM",
+    "precio": 117700,
+    "foto": "",
+    "destacado": false
+   },
+   {
+    "marca": "GTX",
+    "precio": 123100,
+    "foto": "",
+    "destacado": false
+   }
+  ]
+ }
+]
