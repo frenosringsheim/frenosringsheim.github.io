@@ -440,7 +440,7 @@ function pwACot(id) {
     (gs[i.cod + '|' + i.marca] = gs[i.cod + '|' + i.marca] || { titulo: tit, tipo: i.categoria || 'otros', opciones: [] }).opciones.push({ nombre: (i.marca + (i.cant > 1 ? ' (x' + i.cant + ')' : '')).toUpperCase(), sku: s.sku || '', codigo: i.cod, descripcion: i.nombre, neto: (s.neto || Math.round(i.precio / (1 + IVA() / 100))) * i.cant, precio: i.precio * i.cant });
   }
   const v = String(p.vehiculo || '').toUpperCase().split(' ');
-  Q = { num: null, estado: 'Abierta', origen: 'web', pedidoWeb: p.id, vehiculo: { patente: p.patente, marca: v[0] || '', modelo: v.slice(1, -1).join(' ') || '', anio: /^\d{4}$/.test(v[v.length - 1]) ? v[v.length - 1] : '' }, grupos: Object.values(gs), cliente: p.nombre || '', telefono: '', descuento: 0, despacho: { direccion: p.comuna || '', valor: 0 }, carrito: '' };
+  Q = { num: null, estado: 'Abierta', origen: 'web', pedidoWeb: p.id, vehiculo: { patente: p.patente, marca: v[0] || '', modelo: v.slice(1, -1).join(' ') || '', anio: /^\d{4}$/.test(v[v.length - 1]) ? v[v.length - 1] : '' }, grupos: Object.values(gs), cliente: p.nombre || '', telefono: '', descuento: 0, despacho: envioWeb(p.comuna), carrito: '' };
   const ant = COTS().find(c => norm(c.vehiculo.patente) === norm(p.patente));
   if (ant) { Q.telefono = ant.telefono || ''; Q.cliente = Q.cliente || ant.cliente || ''; ['marca', 'modelo', 'anio'].forEach(k => { if (!Q.vehiculo[k]) Q.vehiculo[k] = ant.vehiculo[k] || '' }) }
   ir('editar'); toast(`Pedido ${p.id} listo para revisar. Agrega el teléfono del WhatsApp y el despacho, y presiona LISTO.`, 6000);
@@ -450,6 +450,8 @@ function pwMarcar(id, e, cot) {
   apiT('marcarPedidoWeb', id, e, cot || '').catch(err => toast('No se pudo marcar en la planilla: ' + err.message, 5000));
   if (['inicio', 'lista'].includes(VISTA)) PINTA[VISTA]();
 }
+// La tienda manda la comuna así: "Maipú · Punto Blue Express · envío $2.990". El valor pasa al despacho de la cotización.
+function envioWeb(c) { c = String(c || ''); const m = c.match(/envío \$([\d.]+)/i); return { direccion: c.replace(/\s*·\s*envío .*$/i, ''), valor: m ? +m[1].replace(/\./g, '') : 0 } }
 // Inicio: el aviso solo aparece si hay pedidos nuevos.
 { const _ini = PINTA.inicio; PINTA.inicio = () => { _ini(); const N = PWNUEVOS(); if (!N.length) return; const big = document.querySelector('#view .big'); if (!big) return;
   big.insertAdjacentHTML('afterend', `<div class="ban" style="background:#e8f7ee;border-color:#a8dcbb;color:#14643a;cursor:pointer" onclick="FILTRO='Web';ir('lista')"><b>${N.length} pedido${N.length > 1 ? 's' : ''} web nuevo${N.length > 1 ? 's' : ''}</b> · de tu tienda online, toca "Pasar a cotización"</div>` + N.slice(0, 3).map(pwTarjeta).join('')) } }
@@ -506,6 +508,42 @@ async function guardaDto() {
 { const _aj = PINTA.ajustes; PINTA.ajustes = () => { _aj(); DE = DE0 = null; const lab = [...document.querySelectorAll('#view .lab')].find(x => x.textContent === 'Respaldo');
   if (lab) lab.insertAdjacentHTML('beforebegin', '<p class="lab">Tienda web</p><div id="dtobox"></div>'); pintaDto() } }
 { const _bt = bajarTienda; bajarTienda = async function () { await _bt(); if (VISTA === 'ajustes' && $('dtobox') && (!DE || JSON.stringify(DE) === DE0)) { DE = DE0 = null; pintaDto() } } }
+
+// ---------- Envío (Ajustes) ----------
+// Precios que el carro de la tienda usa para el envío: Blue Express por zona, punto Blue Express y contra entrega (solo comunas marcadas).
+// Se guardan en la planilla (pestaña "Envío") y la web los toma sola.
+const ENV_ZONAS = ['Región Metropolitana', 'Valparaíso, O’Higgins y Maule', 'Coquimbo, Ñuble, Biobío y Araucanía', 'Atacama, Los Ríos y Los Lagos', 'Arica, Tarapacá y Antofagasta', 'Aysén y Magallanes'];
+const ENV_RM = ["Santiago", "Cerrillos", "Cerro Navia", "Conchalí", "El Bosque", "Estación Central", "Huechuraba", "Independencia", "La Cisterna", "La Florida", "La Granja", "La Pintana", "La Reina", "Las Condes", "Lo Barnechea", "Lo Espejo", "Lo Prado", "Macul", "Maipú", "Ñuñoa", "Pedro Aguirre Cerda", "Peñalolén", "Providencia", "Pudahuel", "Quilicura", "Quinta Normal", "Recoleta", "Renca", "San Joaquín", "San Miguel", "San Ramón", "Vitacura", "Puente Alto", "Pirque", "San José de Maipo", "Colina", "Lampa", "Tiltil", "San Bernardo", "Buin", "Calera de Tango", "Paine", "Melipilla", "Alhué", "Curacaví", "María Pinto", "San Pedro", "Talagante", "El Monte", "Isla de Maipo", "Padre Hurtado", "Peñaflor"];
+const ENV_BASE = { domicilio: [3990, 5990, 6990, 7990, 8990, 9990], PUNTO: 1000, contra: [], contraValor: 0 };
+let EE = null, EE0 = null; // borrador de Ajustes
+const ENVC = () => JSON.parse(JSON.stringify(Object.assign({}, ENV_BASE, TW.envio || {})));
+function pintaEnv() {
+  const el = $('envbox'); if (!el) return;
+  if (!EE) { EE = ENVC(); EE0 = JSON.stringify(EE) }
+  const E = EE, cel = (v, on) => `<input inputmode="numeric" value="${esc(v)}" oninput="${on}" style="text-align:right">`;
+  el.innerHTML = `<div class="dtsw" style="display:block"><b>Envío</b><small style="display:block">Lo que el carro de la tienda cobra según la comuna. Si Blue Express sube sus precios, cámbialos aquí y toca Guardar.</small></div>
+  <p class="lab">Blue Express a domicilio, por zona</p>
+  <table class="tb"><tbody>${ENV_ZONAS.map((z, i) => `<tr><td>${esc(z)}</td><td style="width:110px">${cel(fmt(E.domicilio[i]), `EE.domicilio[${i}]=num(this.value)`)}</td></tr>`).join('')}</tbody></table>
+  <div class="f" style="margin-top:8px"><small>Retiro en punto Blue Express: cuánto menos que a domicilio ($)</small><input inputmode="numeric" value="${esc(fmt(E.PUNTO))}" oninput="EE.PUNTO=num(this.value)"></div>
+  <p class="lab">Contra entrega (Santiago)</p>
+  <p class="hint" style="text-align:left;margin-top:0">${E.contra.length ? `Marcadas: <b>${E.contra.length}</b>. En esas comunas el carro ofrece "Contra entrega".` : 'Ninguna comuna marcada: el carro no ofrece contra entrega.'} Toca una comuna para marcarla o quitarla.</p>
+  <div class="chs">${ENV_RM.map((c, i) => `<button class="${E.contra.includes(c) ? 'on' : ''}" onclick="envTog(${i})">${esc(c)}</button>`).join('')}</div>
+  <div class="f" style="margin-top:8px"><small>Valor del despacho contra entrega ($, 0 = gratis)</small><input inputmode="numeric" value="${esc(fmt(E.contraValor || 0))}" oninput="EE.contraValor=num(this.value)"></div>
+  <p class="hint" style="text-align:left">Ejemplo: a Santiago, a domicilio cuesta ${fmt(E.domicilio[0])} y en punto Blue Express ${fmt(Math.max(0, E.domicilio[0] - E.PUNTO))}.${TW.envio && TW.envio.actualizado ? ` Última vez guardado: ${esc(TW.envio.actualizado)}.` : ''}</p>
+  <button class="btn red" id="env_g" onclick="guardaEnv()">GUARDAR PRECIOS DE ENVÍO</button>`;
+}
+function envTog(i) { const c = ENV_RM[i], a = EE.contra, k = a.indexOf(c); if (k >= 0) a.splice(k, 1); else a.push(c); pintaEnv() }
+async function guardaEnv() {
+  const E = EE;
+  if (E.domicilio.some(v => !(v > 0))) return toast('Revisa los precios por zona');
+  const b = $('env_g'); b.disabled = true; b.textContent = 'Guardando…';
+  try {
+    TW.envio = await apiT('guardarEnvioWeb', { domicilio: E.domicilio, PUNTO: E.PUNTO, contra: E.contra, contraValor: E.contraValor || 0 });
+    LS.set('rs-tw', TW); EE = EE0 = null; pintaEnv(); toast('Precios de envío guardados. El carro de la tienda los usa en unos minutos.', 5000);
+  } catch (e) { toast('No se pudo guardar: ' + e.message, 6000); b.disabled = false; b.textContent = 'GUARDAR PRECIOS DE ENVÍO' }
+}
+{ const _aj = PINTA.ajustes; PINTA.ajustes = () => { _aj(); EE = EE0 = null; const d = $('dtobox'); if (d) d.insertAdjacentHTML('afterend', '<div id="envbox" style="margin-top:14px"></div>'); pintaEnv() } }
+{ const _bt = bajarTienda; bajarTienda = async function () { await _bt(); if (VISTA === 'ajustes' && $('envbox') && (!EE || JSON.stringify(EE) === EE0)) { EE = EE0 = null; pintaEnv() } } }
 
 if (VISTA === 'inicio' || VISTA === 'inventario') PINTA[VISTA]();
 if (PIN) bajarTienda();
