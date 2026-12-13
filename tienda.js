@@ -440,7 +440,7 @@ function pwACot(id) {
     (gs[i.cod + '|' + i.marca] = gs[i.cod + '|' + i.marca] || { titulo: tit, tipo: i.categoria || 'otros', opciones: [] }).opciones.push({ nombre: (i.marca + (i.cant > 1 ? ' (x' + i.cant + ')' : '')).toUpperCase(), sku: s.sku || '', codigo: i.cod, descripcion: i.nombre, neto: (s.neto || Math.round(i.precio / (1 + IVA() / 100))) * i.cant, precio: i.precio * i.cant });
   }
   const v = String(p.vehiculo || '').toUpperCase().split(' ');
-  Q = { num: null, estado: 'Abierta', origen: 'web', pedidoWeb: p.id, vehiculo: { patente: p.patente, marca: v[0] || '', modelo: v.slice(1, -1).join(' ') || '', anio: /^\d{4}$/.test(v[v.length - 1]) ? v[v.length - 1] : '' }, grupos: Object.values(gs), cliente: p.nombre || '', telefono: '', descuento: 0, despacho: { direccion: p.comuna || '', valor: 0 }, carrito: '' };
+  Q = { num: null, estado: 'Abierta', origen: 'web', pedidoWeb: p.id, vehiculo: { patente: p.patente, marca: v[0] || '', modelo: v.slice(1, -1).join(' ') || '', anio: /^\d{4}$/.test(v[v.length - 1]) ? v[v.length - 1] : '' }, grupos: Object.values(gs), cliente: p.nombre || '', telefono: '', descuento: 0, despacho: envioWeb(p.comuna), carrito: '' };
   const ant = COTS().find(c => norm(c.vehiculo.patente) === norm(p.patente));
   if (ant) { Q.telefono = ant.telefono || ''; Q.cliente = Q.cliente || ant.cliente || ''; ['marca', 'modelo', 'anio'].forEach(k => { if (!Q.vehiculo[k]) Q.vehiculo[k] = ant.vehiculo[k] || '' }) }
   ir('editar'); toast(`Pedido ${p.id} listo para revisar. Agrega el teléfono del WhatsApp y el despacho, y presiona LISTO.`, 6000);
@@ -450,6 +450,8 @@ function pwMarcar(id, e, cot) {
   apiT('marcarPedidoWeb', id, e, cot || '').catch(err => toast('No se pudo marcar en la planilla: ' + err.message, 5000));
   if (['inicio', 'lista'].includes(VISTA)) PINTA[VISTA]();
 }
+// La tienda manda la comuna así: "Maipú · Punto Blue Express · envío $2.990". El valor pasa al despacho de la cotización.
+function envioWeb(c) { c = String(c || ''); const m = c.match(/envío \$([\d.]+)/i); return { direccion: c.replace(/\s*·\s*envío .*$/i, ''), valor: m ? +m[1].replace(/\./g, '') : 0 } }
 // Inicio: el aviso solo aparece si hay pedidos nuevos.
 { const _ini = PINTA.inicio; PINTA.inicio = () => { _ini(); const N = PWNUEVOS(); if (!N.length) return; const big = document.querySelector('#view .big'); if (!big) return;
   big.insertAdjacentHTML('afterend', `<div class="ban" style="background:#e8f7ee;border-color:#a8dcbb;color:#14643a;cursor:pointer" onclick="FILTRO='Web';ir('lista')"><b>${N.length} pedido${N.length > 1 ? 's' : ''} web nuevo${N.length > 1 ? 's' : ''}</b> · de tu tienda online, toca "Pasar a cotización"</div>` + N.slice(0, 3).map(pwTarjeta).join('')) } }
