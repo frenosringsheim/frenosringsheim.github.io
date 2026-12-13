@@ -16,6 +16,7 @@ document.head.insertAdjacentHTML('beforeend', `<style>
 .ph2{display:grid;grid-template-columns:1fr 1fr;gap:8px}.ph2>div{border:1.5px dashed #cfd2d6;border-radius:10px;padding:8px;text-align:center;font-size:12.5px;color:#55595f;background:#fff}
 .ph2 img,.ph2 .up{width:100%;aspect-ratio:1;object-fit:cover;border-radius:7px;display:block;margin-bottom:6px;background:#f4f5f6}.ph2 .up{display:grid;place-items:center;color:#9a9ea4;font-weight:700}
 .ph2 label{display:block;border:1px solid #d5d8dc;border-radius:9px;padding:7px;margin-top:6px;font-weight:700;color:#1c1e21;cursor:pointer;background:linear-gradient(180deg,#fff,#eceef0)}.ph2 input{display:none}
+.sw.dt{background:#fde3e5;color:#b3121f}.dtsw{display:flex;align-items:center;justify-content:space-between;gap:10px;border:1.5px solid #d5d8dc;border-radius:12px;padding:12px;background:#fff;margin-top:8px}.dtsw b{font-size:16px}.dtsw small{display:block;color:#55595f;font-size:12.5px;font-weight:400}.tog{width:54px;height:30px;border-radius:99px;border:0;background:#cfd2d6;position:relative;cursor:pointer;flex:none}.tog::after{content:'';position:absolute;top:3px;left:3px;width:24px;height:24px;border-radius:50%;background:#fff;transition:left .15s}.tog.on{background:#1f8f4e}.tog.on::after{left:27px}.chs{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}.chs button{border:1.5px solid #d5d8dc;background:#fff;border-radius:99px;padding:6px 11px;font:600 13.5px Barlow,sans-serif;cursor:pointer}.chs button.on{border-color:var(--rojo);background:rgba(200,16,46,.07);color:var(--rojo)}
 .calf{display:grid;grid-template-columns:52px 1fr;gap:8px;align-items:center}.calf img{width:52px;height:52px;border-radius:7px;object-fit:cover;background:#eee}
 </style>`);
 
@@ -65,11 +66,11 @@ function INVU() {
   const cods = {}; (TW.codigos || []).forEach(c => cods[c.cod] = c);
   const comp = {}; (TW.compat || []).forEach(c => (comp[c[0]] = comp[c[0]] || []).push(c.slice(1)));
   const g = {};
-  Object.values(filas).forEach(f => { const k = String(f.codigo || 'SIN CÓDIGO').toUpperCase(); const t = ti[f.sku] || { en: false, dest: false, foto: '' };
+  Object.values(filas).forEach(f => { const k = String(f.codigo || 'SIN CÓDIGO').toUpperCase(); const t = ti[f.sku] || { en: false, dest: false, foto: '', dto: false };
     const c = g[k] = g[k] || Object.assign({ cod: String(f.codigo || 'SIN CÓDIGO').trim(), tipo: '', pos: '', medidas: '', dibujo: '', nombre: '', desc: '' }, cods[k] || {}, { cod: String(f.codigo || 'SIN CÓDIGO').trim(), cal: [], comp: comp[k] || [], vehCot: new Set() });
     if (!c.tipo && f.tipo) c.tipo = f.tipo; if (!c.pos) c.pos = /TRAS/i.test(f.descripcion) ? 'Trasera' : /DELANT/i.test(f.descripcion) ? 'Delantera' : '';
     (f.vehCot || []).forEach(v => c.vehCot.add(v));
-    c.cal.push(Object.assign({}, f, { en: !!t.en, dest: !!t.dest, foto: t.foto || '' })) });
+    c.cal.push(Object.assign({}, f, { en: !!t.en, dest: !!t.dest, foto: t.foto || '', dto: !!t.dto })) });
   return Object.values(g).sort((a, b) => a.cod.localeCompare(b.cod));
 }
 let IBUS2 = '', ICOD = null;
@@ -88,7 +89,7 @@ function pintaInvU() {
     const autos = c.comp.length ? c.comp.map(x => `${x[0]} ${x[1]}${x[2] ? ' ' + x[2] + (x[3] ? '-' + x[3] : '+') : ''}`) : [...c.vehCot];
     return `<div class="card inv" onclick="ICOD='${esc(c.cod)}';ir('tprod')" style="cursor:pointer"><div class="ch" style="display:flex;gap:10px;align-items:center">${img ? `<img src="${esc(img)}" alt="" style="width:46px;height:46px;border-radius:7px;object-fit:cover">` : ''}<div style="flex:1"><b style="font:800 16px 'Barlow Condensed';color:var(--rojo);letter-spacing:.04em">${esc(c.cod)}</b><small style="display:block;color:#55595f;font-size:12px">${esc(c.nombre || tipoTxt(c.tipo, c.pos))}${c.medidas ? ' · ' + esc(c.medidas) : ''}</small></div><span style="color:var(--rojo);font-weight:700;font-size:13px">Editar ›</span></div>
     <div class="sr"><div class="hd">MARCA · SKU</div><span class="hd">NETO PROV.</span><span class="hd">VENTA</span><span class="hd">ÚLT. COSTO</span></div>
-    ${c.cal.map(x => `<div class="sr"><div><b>${esc(x.marca)}</b><small>${esc(x.sku)} · <span class="sw ${x.en ? 'si' : 'no'}">${x.en ? 'En tienda' : 'Oculto en web'}</span></small></div><span>${x.neto ? fmt(x.neto) : '—'}</span><span>${x.precio ? fmt(x.precio) : '—'}</span><span>${x.costo ? fmt(x.costo) + `<small>${dmy(x.fechaCosto)}</small>` : '—'}</span></div>`).join('')}
+    ${c.cal.map(x => `<div class="sr"><div><b>${esc(x.marca)}</b><small>${esc(x.sku)} · <span class="sw ${x.en ? 'si' : 'no'}">${x.en ? 'En tienda' : 'Oculto en web'}</span>${dtoAplica(x, c.tipo) ? ` <span class="sw dt">-${DTO().pct}%</span>` : ''}</small></div><span>${x.neto ? fmt(x.neto) : '—'}</span><span>${x.precio ? fmt(x.precio) : '—'}</span><span>${x.costo ? fmt(x.costo) + `<small>${dmy(x.fechaCosto)}</small>` : '—'}</span></div>`).join('')}
     ${autos.length ? `<div class="cp">Compatible: ${esc(autos.join(' · '))}</div>` : ''}</div>` }).join('')
     : `<p class="empty">${b ? 'Sin coincidencias' : 'Aún no hay productos. Carga tu lista de precios o guarda cotizaciones.'}</p>`;
 }
@@ -98,7 +99,7 @@ let FC = null;
 PINTA.tprod = () => {
   if (!FC || FC._cod !== ICOD) { const c = ICOD && INVU().find(x => x.cod === ICOD);
     FC = c ? { _cod: ICOD, cod: c.cod, tipo: (['pastillas','discos','tambores','patines','liquido'].find(v => String(c.tipo || '').toLowerCase().startsWith(v.slice(0, 5))) || 'pastillas'), pos: c.pos, medidas: c.medidas, dibujo: c.dibujo, nombre: c.nombre, desc: c.desc,
-      calidades: c.cal.map(x => ({ sku: x.sku, marca: x.marca, neto: x.neto, precio: x.precio, costo: x.costo, fechaCosto: x.fechaCosto, en: x.en, dest: x.dest, foto: x.foto })),
+      calidades: c.cal.map(x => ({ sku: x.sku, marca: x.marca, neto: x.neto, precio: x.precio, costo: x.costo, fechaCosto: x.fechaCosto, en: x.en, dest: x.dest, foto: x.foto, dto: x.dto })),
       compat: c.comp.length ? c.comp.map(x => x.slice()) : [...c.vehCot].map(v => { const p = v.split(' '); return [p[0] || '', p.slice(1, -1).join(' ') || p[1] || '', /^\d{4}$/.test(p[p.length - 1]) ? p[p.length - 1] : '', '', ''] }) }
       : { _cod: null, cod: '', tipo: 'pastillas', pos: 'Delantera', medidas: '', dibujo: '', nombre: '', desc: '', calidades: [{ sku: '', marca: '', neto: 0, precio: 0, en: true, dest: false, foto: '' }], compat: [['', '', '', '', '']] } }
   const p = FC;
@@ -124,6 +125,7 @@ PINTA.tprod = () => {
    <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:6px;font-size:13px">
     <button class="sw ${c.en ? 'si' : 'no'}" onclick="FC.calidades[${i}].en=!FC.calidades[${i}].en;PINTA.tprod()">${c.en ? 'En tienda: Sí' : 'En tienda: No'}</button>
     <button class="sw ${c.dest ? 'si' : 'no'}" onclick="FC.calidades[${i}].dest=!FC.calidades[${i}].dest;PINTA.tprod()">${c.dest ? 'Destacado: Sí' : 'Destacado: No'}</button>
+    ${p.tipo === 'liquido' ? '' : `<button class="sw ${c.dto ? 'dt' : 'no'}" onclick="FC.calidades[${i}].dto=!FC.calidades[${i}].dto;PINTA.tprod()">${c.dto ? 'En descuento: Sí' : 'En descuento: No'}</button>`}
     <span style="color:#55595f">Últ. costo: <b>${c.costo ? fmt(c.costo) + ' (' + dmy(c.fechaCosto) + ')' : '—'}</b></span>
     ${c.foto ? `<button class="sw no" onclick="FC.calidades[${i}].foto='';PINTA.tprod()">Quitar foto real</button>` : ''}
     ${!c.sku || !p._cod ? `<button class="sw no" onclick="FC.calidades.splice(${i},1);PINTA.tprod()">Quitar</button>` : ''}</div></div>`).join('')}
@@ -144,7 +146,7 @@ async function guardaCod() {
   const b = $('gcod'); b.disabled = true; b.textContent = 'Guardando…';
   try {
     TW = await apiT('guardarCodigoWeb', { cod: p.cod, tipo: p.tipo, pos: p.pos, medidas: p.medidas, dibujo: p.dibujo, nombre: p.nombre, desc: p.desc,
-      calidades: p.calidades.filter(c => c.sku).map(c => ({ sku: c.sku, marca: c.marca, neto: c.neto, precio: c.precio, en: c.en, dest: c.dest, foto: c.foto })),
+      calidades: p.calidades.filter(c => c.sku).map(c => ({ sku: c.sku, marca: c.marca, neto: c.neto, precio: c.precio, en: c.en, dest: c.dest, foto: c.foto, dto: !!c.dto })),
       compat: p.compat.filter(c => c[0] && c[1]) });
     LS.set('rs-tw', TW); FC = null; ICOD = p.cod; toast('Guardado. La tienda se actualiza en unos minutos.'); ir('inventario');
   } catch (e) { toast('No se pudo guardar: ' + e.message, 6000); b.disabled = false; b.textContent = 'GUARDAR' }
@@ -447,6 +449,52 @@ function pwMarcar(id, e, cot) {
   $('ll').innerHTML = ps.length ? `<p class="lab">Pedidos de la tienda</p>` + ps.map(pwTarjeta).join('') : `<p class="empty">Aún no llegan pedidos de la tienda</p>` } }
 // Al guardar una cotización que vino de la web, el pedido queda "Cotizado".
 { const _g = guardarQ; guardarQ = function () { _g(); if (Q && Q.pedidoWeb && Q.num) { const p = PW.find(x => x.id === Q.pedidoWeb); if (p && p.estado === 'Nuevo') pwMarcar(p.id, 'Cotizado', Q.num) } } }
+
+// ---------- Descuento en la tienda (Ajustes) ----------
+// Se guarda en la planilla (pestaña "Descuento" y columna "Descuento" de Tienda) y la web lo toma en unos minutos.
+// Toda la tienda = todo menos el líquido de frenos (ya tiene su propio -10% llevando pastillas).
+const DTO = () => Object.assign({ activo: false, pct: 10, modo: 'todo', cats: [], marcas: [], skus: [] }, TW.descuento || {});
+const DTO_CATS = [['pastillas', 'Pastillas'], ['discos', 'Discos'], ['tambores', 'Tambores'], ['patines', 'Patines']];
+function dtoAplica(x, tipo, D) {
+  D = D || DTO(); const t = String(tipo || x.tipo || '').toLowerCase();
+  if (!D.activo || !(D.pct > 0) || t.startsWith('liqu')) return false;
+  if (D.modo === 'todo') return true;
+  return !!x.dto || D.cats.includes(t) || D.marcas.includes(String(x.marca || '').toLowerCase());
+}
+let DE = null, DE0 = null, DTO_M = []; // borrador de Ajustes (DE0 = cómo estaba al abrir)
+function pintaDto() {
+  const el = $('dtobox'); if (!el) return;
+  if (!DE) DE = JSON.parse(JSON.stringify(DTO()));
+  const D = DE, inv = INVU();
+  if (!DE0) DE0 = JSON.stringify(DE);
+  const marcas = [...new Set(inv.filter(c => !String(c.tipo).toLowerCase().startsWith('liqu')).flatMap(c => c.cal.map(x => String(x.marca || '').trim())).filter(Boolean))].sort((a, b) => a.localeCompare(b));
+  DTO_M = marcas.map(m => m.toLowerCase());
+  const n = inv.reduce((s, c) => s + c.cal.filter(x => x.en && x.precio && dtoAplica(x, c.tipo, Object.assign({}, D, { activo: true }))).length, 0);
+  const marcados = inv.reduce((s, c) => s + c.cal.filter(x => x.dto).length, 0);
+  const ej = inv.flatMap(c => c.cal.filter(x => x.en && x.precio && dtoAplica(x, c.tipo, Object.assign({}, D, { activo: true }))).map(x => x.precio))[0];
+  el.innerHTML = `<div class="dtsw"><div><b>Descuento en tienda</b><small>${D.activo ? 'Activo: la web muestra el precio rebajado' : 'Apagado: la web muestra precios normales'}</small></div><button class="tog ${D.activo ? 'on' : ''}" aria-label="Activar descuento" onclick="DE.activo=!DE.activo;pintaDto()"></button></div>
+  <div class="f" style="margin-top:8px"><small>Porcentaje de descuento (%)</small><input id="dto_pct" inputmode="numeric" value="${esc(D.pct || '')}" oninput="DE.pct=Math.round(num(this.value))||0;$('dto_ej').textContent=dtoEj()"></div>
+  <p class="lab">Aplicar a</p><div class="opt"><button class="${D.modo === 'todo' ? 'on' : ''}" onclick="DE.modo='todo';pintaDto()">Toda la tienda<br><small style="font-weight:400">menos líquido de frenos</small></button><button class="${D.modo === 'sel' ? 'on' : ''}" onclick="DE.modo='sel';pintaDto()">Seleccionados<br><small style="font-weight:400">categoría, marca o producto</small></button></div>
+  ${D.modo === 'sel' ? `<p class="lab">Categorías completas</p><div class="chs">${DTO_CATS.map(([k, t]) => `<button class="${D.cats.includes(k) ? 'on' : ''}" onclick="dtoTog('cats','${k}')">${t}</button>`).join('')}</div>
+  <p class="lab">Marcas completas</p><div class="chs">${marcas.map((m, i) => `<button class="${D.marcas.includes(m.toLowerCase()) ? 'on' : ''}" onclick="dtoTog('marcas',DTO_M[${i}])">${esc(m)}</button>`).join('') || '<small>Sin marcas todavía</small>'}</div>
+  <p class="hint" style="text-align:left">Productos sueltos: ${marcados ? `tienes <b>${marcados}</b> marcado(s).` : 'ninguno marcado.'} Para marcar uno, entra a Inventario, abre el producto y toca «En descuento».</p>` : ''}
+  <p class="hint" style="text-align:left">Entran <b>${n}</b> producto(s) de la tienda. El líquido de frenos nunca entra. <span id="dto_ej">${dtoEj(ej)}</span></p>
+  <button class="btn red" id="dto_g" onclick="guardaDto()">GUARDAR DESCUENTO</button>`;
+}
+function dtoEj(ej) { const p = DE && DE.pct; ej = ej || 25000; return p > 0 && p < 90 ? `Ejemplo: ${fmt(ej)} queda en ${fmt(Math.round(ej * (1 - p / 100) / 10) * 10)}.` : 'Escribe un porcentaje entre 1 y 89.' }
+function dtoTog(k, v) { const a = DE[k]; const i = a.indexOf(v); if (i >= 0) a.splice(i, 1); else a.push(v); pintaDto() }
+async function guardaDto() {
+  const D = DE; if (D.activo && !(D.pct >= 1 && D.pct <= 89)) return toast('El porcentaje debe ser entre 1 y 89');
+  if (D.activo && D.modo === 'sel' && !D.cats.length && !D.marcas.length && !INVU().some(c => c.cal.some(x => x.dto))) return toast('Elige una categoría, una marca o marca productos en Inventario');
+  const b = $('dto_g'); b.disabled = true; b.textContent = 'Guardando…';
+  try {
+    TW.descuento = await apiT('guardarDescuentoWeb', { activo: D.activo, pct: D.pct, modo: D.modo, cats: D.cats, marcas: D.marcas });
+    LS.set('rs-tw', TW); DE = DE0 = null; pintaDto(); toast(D.activo ? 'Descuento guardado. La web lo muestra en unos minutos.' : 'Descuento apagado. La web vuelve a precios normales en unos minutos.', 5000);
+  } catch (e) { toast('No se pudo guardar: ' + e.message, 6000); b.disabled = false; b.textContent = 'GUARDAR DESCUENTO' }
+}
+{ const _aj = PINTA.ajustes; PINTA.ajustes = () => { _aj(); DE = DE0 = null; const lab = [...document.querySelectorAll('#view .lab')].find(x => x.textContent === 'Respaldo');
+  if (lab) lab.insertAdjacentHTML('beforebegin', '<p class="lab">Tienda web</p><div id="dtobox"></div>'); pintaDto() } }
+{ const _bt = bajarTienda; bajarTienda = async function () { await _bt(); if (VISTA === 'ajustes' && $('dtobox') && (!DE || JSON.stringify(DE) === DE0)) { DE = DE0 = null; pintaDto() } } }
 
 if (VISTA === 'inicio' || VISTA === 'inventario') PINTA[VISTA]();
 if (PIN) bajarTienda();
