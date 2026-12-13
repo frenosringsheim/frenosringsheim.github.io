@@ -325,10 +325,21 @@ PINTA.tpdf = () => {
   <div id="pres">${c && c.res ? '' : '<p class="hint">El PDF se lee en este equipo. Solo se usan los códigos que ya tienes en tu inventario; el resto del catálogo se deja afuera. No se crean productos nuevos.</p>'}</div></div>`;
   if (c && c.res) pintaPDF();
 };
+// Copia del PDF del proveedor en Drive (carpeta "PDF proveedores"). Corre aparte: si falla, la lectura sigue igual.
+async function guardaPdfDrive(f) {
+  try {
+    if (!/^https:\/\/script\.google\.com\//.test(TIENDA_URL) || f.size > 35 * 1024 * 1024) return;
+    const b64 = await new Promise((ok, mal) => { const r = new FileReader(); r.onload = () => ok(String(r.result).split(',')[1]); r.onerror = mal; r.readAsDataURL(f) });
+    const ctl = new AbortController(); const to = setTimeout(() => ctl.abort(), 180000);
+    let j; try { const r = await fetch(TIENDA_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ pin: PIN, fn: 'subirPdfWeb', args: [f.name, b64] }), credentials: 'omit', redirect: 'follow', cache: 'no-store', signal: ctl.signal }); j = await r.json() } finally { clearTimeout(to) }
+    if (j && j.ok && j.data && !j.data.ya) toast('PDF guardado en Drive (PDF proveedores)', 4000);
+  } catch (e) {}
+}
 async function leePDF(inp) {
   const f = inp.files && inp.files[0]; if (!f) return;
   const marcaArch = MARCAS_PDF.find(m => norm(f.name).includes(norm(m))) || '';
   CPDF = { archivo: f.name, marca: ($('pmarca') && $('pmarca').value.trim()) || marcaArch, res: null };
+  guardaPdfDrive(f);
   $('pmarca').value = CPDF.marca;
   const el = $('pres'); el.innerHTML = '<p class="hint">Abriendo el PDF…</p>';
   try {
