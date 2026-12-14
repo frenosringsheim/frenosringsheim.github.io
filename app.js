@@ -32,7 +32,7 @@ const AJ=()=>{const a=Object.assign({},AJ_BASE,DB.r.aj||{});a.iva=Number(a.iva)|
 const COTS=()=>Object.keys(DB.r).filter(k=>k.startsWith('cot/')).map(k=>DB.r[k]).filter(c=>!c.borrado).sort((a,b)=>b.num-a.num);
 const GASTOS=()=>Object.keys(DB.r).filter(k=>k.startsWith('gas/')).map(k=>DB.r[k]).filter(g=>!g.borrado);
 function guardar(k,v){v.upd=Math.max(Date.now(),Number(v.upd||0)+1);DB.r[k]=v;PEND[k]=v;LS.set('rs-datos',DB.r);LS.set('rs-pend',PEND);subir()}
-function sigCot(){return Math.max(AJ().primeraCot,Number(AJ().siguiente)||0,...COTS().map(c=>c.num+1))}
+function sigCot(){return Math.max(AJ().primeraCot,Number(AJ().siguiente)||0,...Object.keys(DB.r).filter(k=>k.startsWith('cot/')).map(k=>Number(k.slice(4))+1))}
 function sigOrden(){return Math.max(AJ().primeraOrden,Number(AJ().siguienteOrden)||0,...COTS().filter(c=>c.venta&&c.venta.orden).map(c=>c.venta.orden+1))}
 
 // Al estrenar esta versión se vuelve a bajar todo desde la planilla (lo pendiente de subir se conserva).
@@ -421,7 +421,8 @@ function pintaL(){
   <div class="acts"><button class="rd" onclick="abrir(${c.num})">Abrir</button><button onclick="dupNum(${c.num})">Duplicar</button>
   ${e==='Vendida'?`<button class="rd" onclick="abrirNum(${c.num});abrirVenta()">Orden de venta</button>`:`<button class="rd" onclick="abrirNum(${c.num});abrirVenta()">Pasar a venta</button>`}
   ${e==='Perdida'?`<button onclick="marcar(${c.num},'Abierta')">Reabrir</button>`:e!=='Vendida'?`<button onclick="marcar(${c.num},'Perdida')">Perdida</button>`:''}
-  ${c.telefono&&e==='Abierta'&&sinResp(c)?`<button class="rd" onclick="recordar(${c.num})">Recordar por WhatsApp</button>`:''}</div></div>`}).join(''):`<p class="empty">${COTS().length?'No hay coincidencias':'Aún no hay cotizaciones'}</p>`;
+  ${c.telefono&&e==='Abierta'&&sinResp(c)?`<button class="rd" onclick="recordar(${c.num})">Recordar por WhatsApp</button>`:''}
+  <button class="del" onclick="eliminarCot(${c.num})" aria-label="Eliminar">Eliminar</button></div></div>`}).join(''):`<p class="empty">${COTS().length?'No hay coincidencias':'Aún no hay cotizaciones'}</p>`;
 }
 const sinResp=c=>c.estado==='Abierta'&&Math.floor((new Date(hoyISO())-new Date(String(c.fecha||hoyISO()).slice(0,10)))/864e5)>3;
 const buscar=n=>copia(DB.r['cot/'+n]);
@@ -429,6 +430,10 @@ function abrirNum(n){Q=buscar(n)}
 function abrir(n){Q=buscar(n);ir('vista')}
 function dupNum(n){duplicar(buscar(n))}
 function duplicar(q){Q=copia(q);Q.num=null;Q.estado='Abierta';delete Q.fecha;delete Q.valida;delete Q.venta;delete Q.upd;ir('editar');toast('Copia lista. Cambia lo que necesites y presiona LISTO.',4000)}
+function eliminarCot(n){const c=buscar(n);if(!c)return;
+ if(c.estado==='Vendida'||(c.venta&&c.venta.orden)){alert('La N° '+n+' ya está vendida'+(c.venta&&c.venta.orden?' (orden '+c.venta.orden+')':'')+'.\n\nPara eliminarla, primero abre la Orden de venta y toca "Anular esta venta". Después podrás eliminarla.');return}
+ if(!confirm('¿Eliminar la cotización N° '+n+(vehTxt(c.vehiculo)?' · '+vehTxt(c.vehiculo):'')+'?\n\nYa no aparecerá en la app. El número no se vuelve a usar.'))return;
+ c.borrado=true;c.estado='Borrada';guardar('cot/'+n,c);PINTA[VISTA]();toast('N° '+n+' eliminada')}
 function marcar(n,e){const c=buscar(n);c.estado=e;guardar('cot/'+n,c);PINTA[VISTA]();toast('N° '+n+' marcada como '+e)}
 function recordar(n){const c=buscar(n);const nom=(c.cliente||'').trim().split(' ')[0];
  const tipos=[...new Set(c.grupos.map(g=>({pastillas:'pastillas',discos:'discos',tambores:'tambores',zapatas:'zapatas',liquido:'líquido de frenos'}[g.tipo]||g.titulo.toLowerCase())))];
