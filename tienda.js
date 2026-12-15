@@ -35,7 +35,10 @@ async function apiT(fn, ...args) {
 // ---------- Datos de la tienda (guardados también en el equipo) ----------
 let TW = LS.get('rs-tw', { inventario: [], tienda: [], codigos: [], compat: [] });
 let PW = LS.get('rs-pw', []);
-const PWNUEVOS = () => PW.filter(p => p.estado === 'Nuevo');
+// Pedidos eliminados: se marcan "Eliminado" en la planilla y además se recuerdan en este equipo.
+const PWDEL = new Set(LS.get('rs-pw-del', []));
+const PWV = () => PW.filter(p => p.estado !== 'Eliminado' && !PWDEL.has(p.id));
+const PWNUEVOS = () => PWV().filter(p => p.estado === 'Nuevo');
 async function bajarTienda() {
   if (!PIN || !/^https:/.test(TIENDA_URL)) return;
   try {
@@ -427,7 +430,7 @@ function pwTarjeta(p) {
   return `<div class="res" style="border-left:4px solid #1faa59"><b>${esc(p.id)} · Patente ${esc(p.patente)}</b><span class="chip cW">WEB · ${esc(p.estado)}</span>
   <small>${esc([p.nombre, p.comuna, p.vehiculo, dmy(p.fecha) + ' ' + (p.hora || ''), fmt(p.total)].filter(Boolean).join(' · '))}</small>
   <div style="font-size:13px;color:#33373c;margin-top:4px">${(p.items || []).map(i => `${i.cant} x ${esc(i.nombre)} ${esc(i.marca)} <span style="color:#7a7e84">(${esc(i.cod)})</span>`).join('<br>')}</div>
-  <div class="acts">${p.estado === 'Nuevo' ? `<button class="rd" onclick="pwACot('${esc(p.id)}')">Pasar a cotización</button><button onclick="pwMarcar('${esc(p.id)}','Descartado')">Descartar</button>` : p.cot ? `<button class="rd" onclick="abrir(${Number(p.cot)})">Ver cotización N° ${Number(p.cot)}</button>` : p.estado === 'Descartado' ? `<button onclick="pwMarcar('${esc(p.id)}','Nuevo')">Reabrir</button>` : ''}</div></div>`;
+  <div class="acts">${p.estado === 'Nuevo' ? `<button class="rd" onclick="pwACot('${esc(p.id)}')">Pasar a cotización</button><button onclick="pwMarcar('${esc(p.id)}','Descartado')">Descartar</button>` : p.cot ? `<button class="rd" onclick="abrir(${Number(p.cot)})">Ver cotización N° ${Number(p.cot)}</button>` : p.estado === 'Descartado' ? `<button onclick="pwMarcar('${esc(p.id)}','Nuevo')">Reabrir</button>` : ''}<button class="del" onclick="pwEliminar('${esc(p.id)}')">Eliminar</button></div></div>`;
 }
 function pwACot(id) {
   const p = PW.find(x => x.id === id); if (!p) return;
@@ -445,6 +448,11 @@ function pwACot(id) {
   if (ant) { if (ant.contacto && ant.contacto.correo) Q.correoAnt = ant.contacto.correo; Q.telefono = ant.telefono || ''; Q.cliente = Q.cliente || ant.cliente || ''; ['marca', 'modelo', 'anio'].forEach(k => { if (!Q.vehiculo[k]) Q.vehiculo[k] = ant.vehiculo[k] || '' }) }
   ir('editar'); toast(`Pedido ${p.id} listo para revisar. Completa los datos de contacto y la dirección de despacho, y presiona LISTO.`, 6000);
 }
+function pwEliminar(id) {
+  const p = PW.find(x => x.id === id); if (!p) return;
+  if (!confirm('¿Eliminar el pedido web ' + id + '?\n\nYa no aparecerá en la app.' + (p.cot ? ' La cotización N° ' + p.cot + ' no se borra.' : ''))) return;
+  PWDEL.add(id); LS.set('rs-pw-del', [...PWDEL]); pwMarcar(id, 'Eliminado', p.cot || ''); toast('Pedido ' + id + ' eliminado');
+}
 function pwMarcar(id, e, cot) {
   const p = PW.find(x => x.id === id); if (!p) return; p.estado = e; if (cot) p.cot = cot; LS.set('rs-pw', PW);
   apiT('marcarPedidoWeb', id, e, cot || '').catch(err => toast('No se pudo marcar en la planilla: ' + err.message, 5000));
@@ -460,7 +468,7 @@ function envioWeb(c) { c = String(c || ''); const m = c.match(/envío \$([\d.]+)
 // Cotizaciones: filtro "Web".
 { const _lista = PINTA.lista; PINTA.lista = () => { _lista(); const o = document.querySelector('#view .opt'); if (o) o.insertAdjacentHTML('beforeend', `<button style="min-width:0;padding:7px 4px;font-size:13px" class="${FILTRO === 'Web' ? 'on' : ''}" onclick="FILTRO='Web';PINTA.lista()">Web${PWNUEVOS().length ? ' (' + PWNUEVOS().length + ')' : ''}</button>`); if (FILTRO === 'Web') pintaL() } }
 { const _pintaL = pintaL; pintaL = function () { if (FILTRO !== 'Web') return _pintaL();
-  const b = norm(BUSCA.trim()); const ps = PW.filter(p => !b || norm([p.id, p.patente, p.nombre].join(' ')).includes(b));
+  const b = norm(BUSCA.trim()); const ps = PWV().filter(p => !b || norm([p.id, p.patente, p.nombre].join(' ')).includes(b));
   $('ll').innerHTML = ps.length ? `<p class="lab">Pedidos de la tienda</p>` + ps.map(pwTarjeta).join('') : `<p class="empty">Aún no llegan pedidos de la tienda</p>` } }
 // Al guardar una cotización que vino de la web, el pedido queda "Cotizado".
 { const _g = guardarQ; guardarQ = function () { _g(); if (Q && Q.pedidoWeb && Q.num) { const p = PW.find(x => x.id === Q.pedidoWeb); if (p && p.estado === 'Nuevo') pwMarcar(p.id, 'Cotizado', Q.num) } } }
