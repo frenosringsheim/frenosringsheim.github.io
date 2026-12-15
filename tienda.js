@@ -35,9 +35,10 @@ async function apiT(fn, ...args) {
 // ---------- Datos de la tienda (guardados también en el equipo) ----------
 let TW = LS.get('rs-tw', { inventario: [], tienda: [], codigos: [], compat: [] });
 let PW = LS.get('rs-pw', []);
-// Pedidos eliminados: se marcan "Eliminado" en la planilla y además se recuerdan en este equipo.
+// Pedidos eliminados: la lista se guarda en Ajustes de la planilla (pwEliminados) y en este equipo.
 const PWDEL = new Set(LS.get('rs-pw-del', []));
-const PWV = () => PW.filter(p => p.estado !== 'Eliminado' && !PWDEL.has(p.id));
+const pwDelSrv = () => { try { return JSON.parse((DB.r.aj && DB.r.aj.pwEliminados) || '[]') } catch (e) { return [] } };
+const PWV = () => { const srv = new Set(pwDelSrv()); return PW.filter(p => !PWDEL.has(p.id) && !srv.has(p.id)) };
 const PWNUEVOS = () => PWV().filter(p => p.estado === 'Nuevo');
 async function bajarTienda() {
   if (!PIN || !/^https:/.test(TIENDA_URL)) return;
@@ -451,7 +452,9 @@ function pwACot(id) {
 function pwEliminar(id) {
   const p = PW.find(x => x.id === id); if (!p) return;
   if (!confirm('¿Eliminar el pedido web ' + id + '?\n\nYa no aparecerá en la app.' + (p.cot ? ' La cotización N° ' + p.cot + ' no se borra.' : ''))) return;
-  PWDEL.add(id); LS.set('rs-pw-del', [...PWDEL]); pwMarcar(id, 'Eliminado', p.cot || ''); toast('Pedido ' + id + ' eliminado');
+  PWDEL.add(id); LS.set('rs-pw-del', [...PWDEL]); toast('Pedido ' + id + ' eliminado'); if (['inicio', 'lista'].includes(VISTA)) PINTA[VISTA]();
+  const todos = [...new Set([...pwDelSrv(), ...PWDEL])];
+  api('guardarAjustes', { pwEliminados: JSON.stringify(todos) }).then(a => { DB.r.aj = limpiaAj(a); LS.set('rs-datos', DB.r) }).catch(err => { if (err.message !== 'PIN') toast('Eliminado en este equipo. No se pudo avisar a la planilla: ' + err.message.replace('SERV:', ''), 5000) });
 }
 function pwMarcar(id, e, cot) {
   const p = PW.find(x => x.id === id); if (!p) return; p.estado = e; if (cot) p.cot = cot; LS.set('rs-pw', PW);
