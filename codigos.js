@@ -302,8 +302,19 @@ function bqAgregar() {
 { const _ed = PINTA.editar; PINTA.editar = () => {
   _ed();
   const add = [...document.querySelectorAll('#view .add')].find(b => /otro producto/i.test(b.textContent)); if (!add) return;
-  add.insertAdjacentHTML('afterend', `<div class="card" style="padding:0 0 10px"><div class="ch"><span style="font:800 15px 'Barlow Condensed';color:var(--rojo);letter-spacing:.04em;flex:1">AGREGAR POR CÓDIGO O VEHÍCULO</span></div>
+  // Cotización a mano (vacía): el buscador va arriba de los productos para empezar por ahí.
+  const vacia = Q.grupos.every(g => g.opciones.every(o => !o.nombre && !o.precio));
+  const ref = vacia ? (document.querySelector('#view .dsc') || add) : add;
+  ref.insertAdjacentHTML('afterend', `<div class="card" style="padding:0 0 10px"><div class="ch"><span style="font:800 15px 'Barlow Condensed';color:var(--rojo);letter-spacing:.04em;flex:1">AGREGAR POR CÓDIGO O VEHÍCULO</span></div>
    <div style="padding:8px 10px 0"><div class="f"><small>Código o vehículo</small><input id="eCod" autocomplete="off" value="${esc(BQS.e && BQS.e.q || '')}" oninput="bqBuscar('e',this.value)" onkeydown="if(event.key==='Enter'){event.preventDefault();bqBuscar('e',this.value,1)}"></div></div>
    <div id="bq_e" style="padding:0 10px"></div><div style="padding:0 10px"><button class="btn red" id="bAgregar" style="display:none" onclick="bqAgregar()"></button></div></div>`);
   if (BQS.e && BQS.e.R) bqPinta('e');
+  // Si escribes un código en "Marca / calidad", te muestra sus calidades para elegir.
+  document.querySelectorAll('#view .er input.n').forEach(el => el.addEventListener('change', () => {
+    const v = el.value.trim(), m = /Q\.grupos\[(\d+)\]\.opciones\[(\d+)\]/.exec(el.getAttribute('oninput') || ''); if (!v || !m) return;
+    if (!bqCatalogo().cods[bqCK(v)]) return;
+    const o = Q.grupos[+m[1]].opciones[+m[2]]; o.nombre = ''; el.value = '';
+    const e = $('eCod'); if (e) { e.value = v.toUpperCase(); bqBuscar('e', e.value, true); e.closest('.card').scrollIntoView({ behavior: 'smooth', block: 'start' }) }
+  }));
+  if (vacia && !(BQS.e && BQS.e.q)) { const e = $('eCod'); if (e && matchMedia('(pointer:fine)').matches) e.focus() }
 } }
