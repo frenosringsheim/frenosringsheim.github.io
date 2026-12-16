@@ -225,7 +225,7 @@ PINTA.cotizar=()=>{
  titulo('NUEVA COTIZACIÓN','N° '+sigCot()+' · '+dmy(hoyISO()));
  $('view').innerHTML=`<div class="bd">
   <div class="vg"><div class="f"><small>Patente (opcional)</small><input id="pPat" autocapitalize="characters" onchange="buscaPat()"></div><div class="f"><small>Cliente (opcional)</small><input id="pCli"></div></div>
-  <div class="f" style="margin-top:6px"><small>Teléfono WhatsApp (opcional)</small><input id="pTel" inputmode="tel" placeholder="9 1234 5678"></div>
+  <div class="f" style="margin-top:6px"><small>Teléfono WhatsApp (opcional)</small><input id="pTel" inputmode="tel"></div>
   <p class="lab">Pega aquí el carrito del proveedor</p>
   <textarea id="pTxt" class="ta" placeholder="Copia todo el carrito de la página del proveedor y pégalo aquí"></textarea>
   <button class="btn red" onclick="armar()">ARMAR COTIZACIÓN</button>

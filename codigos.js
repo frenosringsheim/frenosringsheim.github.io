@@ -182,7 +182,7 @@ function bqResultados(txt) {
       if (!n) R.avisos.push(`Para ${vehTx} no encontré ${que} en tu inventario.`);
       else if (n < 0) R.avisos.push(`Ningún código de tu inventario dice el año ${P.anios[0]} para ${bqTc(P.veh.marca + ' ' + P.veh.modelo)}. Te muestro los de ese modelo: revisa los años antes de elegir.`);
     }
-    else if (P.marcaEscrita && !P.faltan.length) R.avisos.push(`Entendí la marca ${bqTc(P.marcaEscrita)}, pero no el modelo. Escríbelo como aparece en tu inventario (ej. ${bqTc(P.marcaEscrita)} ${bqTc((K.filas.find(f => f.marca === P.marcaEscrita) || { base: '' }).base)}).`);
+    else if (P.marcaEscrita && !P.faltan.length) R.avisos.push(`Entendí la marca ${bqTc(P.marcaEscrita)}, pero no el modelo. Escríbelo como aparece en tu inventario.`);
   }
   if (L.faltan.length) R.avisos.unshift(`No tengo ${[...new Set(L.faltan)].join(', ')} en tu inventario.`);
   return R;
@@ -265,9 +265,9 @@ function bqCambio(ya) { const t = $('pTxt').value; if (bqEsCarrito(t)) { BQS.c =
 { const _cot = PINTA.cotizar; PINTA.cotizar = () => {
   _cot(); BQS.c = { user: {} };
   const ta = $('pTxt'), lab = ta && ta.previousElementSibling; if (!ta) return;
-  ta.placeholder = 'Carrito del proveedor, mensaje de WhatsApp del cliente, o escribe por ejemplo:\nkia mornin 14 pastillas delanteras\nP1162 P0776';
+  ta.placeholder = '';
   ta.style.minHeight = '150px'; ta.setAttribute('oninput', 'bqCambio()');
-  ta.insertAdjacentHTML('beforebegin', `<p class="lab">Código del producto</p><div class="f"><small>Uno o varios, ej. P1406 P1052 · también sirve la caja de abajo</small><input id="pCod" autocapitalize="characters" autocomplete="off" oninput="bqCambio()" onkeydown="if(event.key==='Enter'){event.preventDefault();bqCambio(1)}" style="text-transform:uppercase"></div><p class="lab">O pega el carrito del proveedor o el mensaje del cliente</p>`);
+  ta.insertAdjacentHTML('beforebegin', `<p class="lab">Código del producto</p><div class="f"><small>Código</small><input id="pCod" autocapitalize="characters" autocomplete="off" oninput="bqCambio()" onkeydown="if(event.key==='Enter'){event.preventDefault();bqCambio(1)}" style="text-transform:uppercase"></div><p class="lab">Carrito del proveedor o mensaje del cliente</p>`);
   if (lab && lab.classList.contains('lab')) lab.remove();
   const btn = ta.nextElementSibling; if (btn) { btn.id = 'bArmar'; btn.insertAdjacentHTML('beforebegin', '<div id="bq_c"></div>') }
   const h = document.querySelector('#view .hint'); if (h) h.textContent = 'Con el carrito: suma el IVA, redondea hacia arriba y pasa discos y tambores a precio por par. Con código o mensaje: usa los precios de tu inventario.';
@@ -279,7 +279,7 @@ function bqCambio(ya) { const t = $('pTxt').value; if (bqEsCarrito(t)) { BQS.c =
   if (!bqTexto().trim()) return toast('Escribe un código, pega el mensaje del cliente o el carrito del proveedor', 4500);
   bqBuscar('c', bqTexto(), true);
   const gs = bqGrupos('c');
-  if (!gs.length) { const R = BQS.c.R; return toast(R && R.lista.length ? 'Marca al menos una calidad para la cotización' : 'No encontré productos para ese texto. Prueba con el código (ej. P1406) o marca y modelo del auto', 5000) }
+  if (!gs.length) { const R = BQS.c.R; return toast(R && R.lista.length ? 'Marca al menos una calidad para la cotización' : 'No encontré productos para ese texto. Prueba con el código o con marca y modelo del auto', 5000) }
   const R = BQS.c.R, V = R.veh || {};
   const pat = ($('pPat').value.trim() || R.patente || '').toUpperCase();
   if (!$('pTel').value.trim() && R.tel) $('pTel').value = R.tel;
@@ -303,7 +303,7 @@ function bqAgregar() {
   _ed();
   const add = [...document.querySelectorAll('#view .add')].find(b => /otro producto/i.test(b.textContent)); if (!add) return;
   add.insertAdjacentHTML('afterend', `<div class="card" style="padding:0 0 10px"><div class="ch"><span style="font:800 15px 'Barlow Condensed';color:var(--rojo);letter-spacing:.04em;flex:1">AGREGAR POR CÓDIGO O VEHÍCULO</span></div>
-   <div style="padding:8px 10px 0"><div class="f"><small>Ej. P1406, o "pastillas traseras swift 2019"</small><input id="eCod" autocomplete="off" value="${esc(BQS.e && BQS.e.q || '')}" oninput="bqBuscar('e',this.value)" onkeydown="if(event.key==='Enter'){event.preventDefault();bqBuscar('e',this.value,1)}"></div></div>
+   <div style="padding:8px 10px 0"><div class="f"><small>Código o vehículo</small><input id="eCod" autocomplete="off" value="${esc(BQS.e && BQS.e.q || '')}" oninput="bqBuscar('e',this.value)" onkeydown="if(event.key==='Enter'){event.preventDefault();bqBuscar('e',this.value,1)}"></div></div>
    <div id="bq_e" style="padding:0 10px"></div><div style="padding:0 10px"><button class="btn red" id="bAgregar" style="display:none" onclick="bqAgregar()"></button></div></div>`);
   if (BQS.e && BQS.e.R) bqPinta('e');
 } }
