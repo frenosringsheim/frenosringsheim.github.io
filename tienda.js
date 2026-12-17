@@ -3,6 +3,7 @@
 // Frenos Ringsheim · Cotizador · Tienda online (archivo agregado)
 // - Inventario único: lo de siempre (cotizaciones y ventas) + lista de precios + datos de la web.
 // - Pedidos web: aviso en Inicio, filtro "Web" en Cotizaciones y "Pasar a cotización".
+// - Carros abandonados: clientes que dejaron su WhatsApp y no confirmaron en 2 horas (filtro "Carros").
 // No cambia ninguna función existente: las envuelve y agrega pantallas.
 // Habla con el puente "Frenos Ringsheim – Tienda" (Apps Script aparte) con tu mismo PIN.
 // =====================================================================
@@ -17,6 +18,7 @@ document.head.insertAdjacentHTML('beforeend', `<style>
 .ph2 img,.ph2 .up{width:100%;aspect-ratio:1;object-fit:cover;border-radius:7px;display:block;margin-bottom:6px;background:#f4f5f6}.ph2 .up{display:grid;place-items:center;color:#9a9ea4;font-weight:700}
 .ph2 label{display:block;border:1px solid #d5d8dc;border-radius:9px;padding:7px;margin-top:6px;font-weight:700;color:#1c1e21;cursor:pointer;background:linear-gradient(180deg,#fff,#eceef0)}.ph2 input{display:none}
 .sw.dt{background:#fde3e5;color:#b3121f}.dtsw{display:flex;align-items:center;justify-content:space-between;gap:10px;border:1.5px solid #d5d8dc;border-radius:12px;padding:12px;background:#fff;margin-top:8px}.dtsw b{font-size:16px}.dtsw small{display:block;color:#55595f;font-size:12.5px;font-weight:400}.tog{width:54px;height:30px;border-radius:99px;border:0;background:#cfd2d6;position:relative;cursor:pointer;flex:none}.tog::after{content:'';position:absolute;top:3px;left:3px;width:24px;height:24px;border-radius:50%;background:#fff;transition:left .15s}.tog.on{background:#1f8f4e}.tog.on::after{left:27px}.chs{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}.chs button{border:1.5px solid #d5d8dc;background:#fff;border-radius:99px;padding:6px 11px;font:600 13.5px Barlow,sans-serif;cursor:pointer}.chs button.on{border-color:var(--rojo);background:rgba(200,16,46,.07);color:var(--rojo)}
+.cwwa{background:#1faa59!important;color:#fff!important;border-color:#1a9a50!important}
 .calf{display:grid;grid-template-columns:52px 1fr;gap:8px;align-items:center}.calf img{width:52px;height:52px;border-radius:7px;object-fit:cover;background:#eee}
 </style>`);
 
@@ -40,11 +42,17 @@ const PWDEL = new Set(LS.get('rs-pw-del', []));
 const pwDelSrv = () => { try { return JSON.parse((DB.r.aj && DB.r.aj.pwEliminados) || '[]') } catch (e) { return [] } };
 const PWV = () => { const srv = new Set(pwDelSrv()); return PW.filter(p => !PWDEL.has(p.id) && !srv.has(p.id)) };
 const PWNUEVOS = () => PWV().filter(p => p.estado === 'Nuevo');
+// Carros abandonados (pestaña "Carros" de la planilla). Los descartados no se muestran.
+let CW = LS.get('rs-cw', []);
+const CWV = () => CW.filter(c => c.estado !== 'Descartado');
+const CWNUEVOS = () => CW.filter(c => c.estado === 'Abierto');
 async function bajarTienda() {
   if (!PIN || !/^https:/.test(TIENDA_URL)) return;
   try {
     const [inv, ped] = await Promise.all([apiT('inventarioWeb'), apiT('pedidosWeb')]);
     TW = inv; PW = ped; LS.set('rs-tw', TW); LS.set('rs-pw', PW);
+    // Si el puente todavía no tiene carros (versión anterior), se sigue igual.
+    try { CW = await apiT('carrosWeb', 120); LS.set('rs-cw', CW) } catch (e) { console.warn('Carros:', e.message) }
     if (['inicio', 'lista', 'inventario'].includes(VISTA)) PINTA[VISTA]();
   } catch (e) { console.warn('Tienda:', e.message) }
 }
@@ -429,12 +437,17 @@ async function guardaPDF() {
 const TIT_PW = { pastillas: 'Pastillas de freno', discos: 'Discos de freno', tambores: 'Tambores de freno', patines: 'Patines de freno', liquido: 'Líquido de frenos' };
 function pwTarjeta(p) {
   return `<div class="res" style="border-left:4px solid #1faa59"><b>${esc(p.id)} · Patente ${esc(p.patente)}</b><span class="chip cW">WEB · ${esc(p.estado)}</span>
-  <small>${esc([p.nombre, p.comuna, p.vehiculo, dmy(p.fecha) + ' ' + (p.hora || ''), fmt(p.total)].filter(Boolean).join(' · '))}</small>
+  <small>${esc([p.nombre, p.wa ? waBonito(p.wa) : '', p.comuna, p.vehiculo, dmy(p.fecha) + ' ' + (p.hora || ''), fmt(p.total)].filter(Boolean).join(' · '))}</small>
   <div style="font-size:13px;color:#33373c;margin-top:4px">${(p.items || []).map(i => `${i.cant} x ${esc(i.nombre)} ${esc(i.marca)} <span style="color:#7a7e84">(${esc(i.cod)})</span>`).join('<br>')}</div>
-  <div class="acts">${p.estado === 'Nuevo' ? `<button class="rd" onclick="pwACot('${esc(p.id)}')">Pasar a cotización</button><button onclick="pwMarcar('${esc(p.id)}','Descartado')">Descartar</button>` : p.cot ? `<button class="rd" onclick="abrir(${Number(p.cot)})">Ver cotización N° ${Number(p.cot)}</button>` : p.estado === 'Descartado' ? `<button onclick="pwMarcar('${esc(p.id)}','Nuevo')">Reabrir</button>` : ''}<button class="del" onclick="pwEliminar('${esc(p.id)}')">Eliminar</button></div></div>`;
+  <div class="acts">${p.estado === 'Nuevo' ? `<button class="rd" onclick="pwACot('${esc(p.id)}')">Pasar a cotización</button><button onclick="pwMarcar('${esc(p.id)}','Descartado')">Descartar</button>${p.wa ? `<button class="cwwa" onclick="pwEscribir('${esc(p.id)}')">WhatsApp</button>` : ''}` : p.cot ? `<button class="rd" onclick="abrir(${Number(p.cot)})">Ver cotización N° ${Number(p.cot)}</button>` : p.estado === 'Descartado' ? `<button onclick="pwMarcar('${esc(p.id)}','Nuevo')">Reabrir</button>` : ''}<button class="del" onclick="pwEliminar('${esc(p.id)}')">Eliminar</button></div></div>`;
 }
 function pwACot(id) {
   const p = PW.find(x => x.id === id); if (!p) return;
+  pedidoACot(p, { pedidoWeb: p.id });
+  ir('editar'); toast(`Pedido ${p.id} listo para revisar. Completa los datos de contacto y la dirección de despacho, y presiona LISTO.`, 6000);
+}
+// Arma la cotización con los productos de un pedido web o de un carro abandonado.
+function pedidoACot(p, extra) {
   const skuDe = {}; INVU().forEach(c => c.cal.forEach(x => skuDe[c.cod + '|' + String(x.marca).toLowerCase()] = x));
   const gs = {}; // cada producto del pedido es un producto aparte (no son calidades alternativas)
   for (const i of p.items || []) {
@@ -444,10 +457,9 @@ function pwACot(id) {
     (gs[i.cod + '|' + i.marca] = gs[i.cod + '|' + i.marca] || { titulo: tit, tipo: i.categoria || 'otros', opciones: [] }).opciones.push({ nombre: (i.marca + (i.cant > 1 ? ' (x' + i.cant + ')' : '')).toUpperCase(), sku: s.sku || '', codigo: i.cod, descripcion: i.nombre, neto: (s.neto || Math.round(i.precio / (1 + IVA() / 100))) * i.cant, precio: i.precio * i.cant });
   }
   const v = String(p.vehiculo || '').toUpperCase().split(' ');
-  Q = { num: null, estado: 'Abierta', origen: 'web', pedidoWeb: p.id, vehiculo: { patente: p.patente, marca: v[0] || '', modelo: v.slice(1, -1).join(' ') || '', anio: /^\d{4}$/.test(v[v.length - 1]) ? v[v.length - 1] : '' }, grupos: Object.values(gs), cliente: p.nombre || '', telefono: '', descuento: 0, despacho: envioWeb(p.comuna), carrito: '' };
-  const ant = COTS().find(c => norm(c.vehiculo.patente) === norm(p.patente));
-  if (ant) { if (ant.contacto && ant.contacto.correo) Q.correoAnt = ant.contacto.correo; Q.telefono = ant.telefono || ''; Q.cliente = Q.cliente || ant.cliente || ''; ['marca', 'modelo', 'anio'].forEach(k => { if (!Q.vehiculo[k]) Q.vehiculo[k] = ant.vehiculo[k] || '' }) }
-  ir('editar'); toast(`Pedido ${p.id} listo para revisar. Completa los datos de contacto y la dirección de despacho, y presiona LISTO.`, 6000);
+  Q = Object.assign({ num: null, estado: 'Abierta', origen: 'web', vehiculo: { patente: p.patente, marca: v[0] || '', modelo: v.slice(1, -1).join(' ') || '', anio: /^\d{4}$/.test(v[v.length - 1]) ? v[v.length - 1] : '' }, grupos: Object.values(gs), cliente: p.nombre || '', telefono: p.wa || '', descuento: 0, despacho: envioWeb(p.comuna), carrito: '' }, extra);
+  const ant = p.patente && norm(p.patente) !== norm('por confirmar') ? COTS().find(c => norm(c.vehiculo.patente) === norm(p.patente)) : null;
+  if (ant) { if (ant.contacto && ant.contacto.correo) Q.correoAnt = ant.contacto.correo; Q.telefono = Q.telefono || ant.telefono || ''; Q.cliente = Q.cliente || ant.cliente || ''; ['marca', 'modelo', 'anio'].forEach(k => { if (!Q.vehiculo[k]) Q.vehiculo[k] = ant.vehiculo[k] || '' }) }
 }
 function pwEliminar(id) {
   const p = PW.find(x => x.id === id); if (!p) return;
@@ -461,20 +473,57 @@ function pwMarcar(id, e, cot) {
   apiT('marcarPedidoWeb', id, e, cot || '').catch(err => toast('No se pudo marcar en la planilla: ' + err.message, 5000));
   if (['inicio', 'lista'].includes(VISTA)) PINTA[VISTA]();
 }
+
+// ---------- Carros abandonados ----------
+const waBonito = w => { const d = String(w || '').replace(/\D/g, '').replace(/^56/, ''); return d.length === 9 ? `+56 ${d[0]} ${d.slice(1, 5)} ${d.slice(5)}` : String(w || '') };
+const abreWA = (tel, txt) => { const u = 'https://wa.me/' + String(tel).replace(/\D/g, '') + '?text=' + encodeURIComponent(txt); if (!window.open(u, '_blank')) location.href = u };
+const nombreCorto = n => String(n || '').trim().split(/\s+/)[0] || '';
+function msgCarro(c) {
+  const its = (c.items || []).map(i => `• ${i.cant > 1 ? i.cant + ' x ' : ''}${i.nombre}${i.vehiculo && !String(i.nombre).includes(i.vehiculo) ? ' para ' + i.vehiculo : ''} (${i.marca})`).join('\n');
+  return `Hola${c.nombre ? ' ' + nombreCorto(c.nombre) : ''}, te escribe Frenos Ringsheim. Vimos que dejaste esto en el carro de nuestra tienda:\n${its}\nTotal: ${fmt(c.total)} IVA incluido.\n¿Te ayudo a terminar el pedido o tienes alguna duda?`;
+}
+function cwTarjeta(c) {
+  const id = esc(c.wa);
+  return `<div class="res" style="border-left:4px solid #e08a00"><b>${esc(c.nombre || 'Cliente sin nombre')} · ${esc(waBonito(c.wa))}</b><span class="chip cA">CARRO · ${esc(c.estado === 'Escrito' ? 'Ya le escribiste' : c.estado === 'Cotizado' ? 'Cotizado' : 'Sin confirmar')}</span>
+  <small>${esc([c.comuna, c.patente ? 'Patente ' + c.patente : '', c.vehiculo, 'Última vez ' + dmy(c.fecha) + ' ' + (c.hora || ''), fmt(c.total)].filter(Boolean).join(' · '))}</small>
+  <div style="font-size:13px;color:#33373c;margin-top:4px">${(c.items || []).map(i => `${i.cant} x ${esc(i.nombre)} ${esc(i.marca)} <span style="color:#7a7e84">(${esc(i.cod)})</span>`).join('<br>')}</div>
+  <div class="acts"><button class="cwwa" onclick="cwEscribir('${id}')">Escribir por WhatsApp</button>${c.cot ? `<button class="rd" onclick="abrir(${Number(c.cot)})">Ver cotización N° ${Number(c.cot)}</button>` : `<button class="rd" onclick="cwACot('${id}')">Pasar a cotización</button>`}<button onclick="cwMarcar('${id}','Descartado')">Descartar</button></div></div>`;
+}
+function cwMarcar(wa, e, cot) {
+  const c = CW.find(x => x.wa === wa); if (!c) return; c.estado = e; if (cot) c.cot = cot; LS.set('rs-cw', CW);
+  apiT('marcarCarro', wa, e, cot || '').catch(err => toast('No se pudo marcar en la planilla: ' + err.message, 5000));
+  if (e === 'Descartado') toast('Carro descartado');
+  if (['inicio', 'lista'].includes(VISTA)) PINTA[VISTA]();
+}
+function cwEscribir(wa) { const c = CW.find(x => x.wa === wa); if (!c) return; abreWA(c.wa, msgCarro(c)); if (c.estado === 'Abierto') cwMarcar(wa, 'Escrito') }
+function pwEscribir(id) { const p = PW.find(x => x.id === id); if (!p || !p.wa) return; abreWA(p.wa, `Hola${p.nombre ? ' ' + nombreCorto(p.nombre) : ''}, te escribe Frenos Ringsheim por tu pedido ${p.id} de nuestra tienda. ¿Me confirmas tu patente y dirección para enviarte la cotización formal?`) }
+function cwACot(wa) {
+  const c = CW.find(x => x.wa === wa); if (!c) return;
+  pedidoACot(c, { carroWeb: c.wa });
+  ir('editar'); toast('Carro de ' + (c.nombre || waBonito(c.wa)) + ' listo para revisar. Completa los datos y presiona LISTO.', 6000);
+}
 // La tienda manda la comuna así: "Maipú · Punto Blue Express · envío $2.990". El valor pasa al despacho de la cotización.
 function envioWeb(c) { c = String(c || ''); const m = c.match(/envío \$([\d.]+)/i); const p = c.replace(/\s*·\s*envío .*$/i, '').split('·').map(x => x.trim());
   const tipo = /punto/i.test(p[1] || '') ? 'Punto Blue Express' : /contra/i.test(p[1] || '') ? 'Contra entrega' : p[1] ? 'A domicilio' : '';
   return { tipo, calle: '', comuna: p[0] || '', ciudad: '', direccion: p[0] || '', valor: m ? +m[1].replace(/\./g, '') : 0 } }
 // Inicio: el aviso solo aparece si hay pedidos nuevos.
-{ const _ini = PINTA.inicio; PINTA.inicio = () => { _ini(); const N = PWNUEVOS(); if (!N.length) return; const big = document.querySelector('#view .big'); if (!big) return;
-  big.insertAdjacentHTML('afterend', `<div class="ban" style="background:#e8f7ee;border-color:#a8dcbb;color:#14643a;cursor:pointer" onclick="FILTRO='Web';ir('lista')"><b>${N.length} pedido${N.length > 1 ? 's' : ''} web nuevo${N.length > 1 ? 's' : ''}</b> · de tu tienda online, toca "Pasar a cotización"</div>` + N.slice(0, 3).map(pwTarjeta).join('')) } }
+{ const _ini = PINTA.inicio; PINTA.inicio = () => { _ini(); const N = PWNUEVOS(), C = CWNUEVOS(); if (!N.length && !C.length) return; const big = document.querySelector('#view .big'); if (!big) return;
+  // Carros abandonados: solo el aviso (las tarjetas están en Cotizaciones > Carros).
+  if (C.length) big.insertAdjacentHTML('afterend', `<div class="ban" style="background:#fff4d6;border-color:#f0d58a;color:#7a5400;cursor:pointer" onclick="FILTRO='Carros';ir('lista')"><b>${C.length} carro${C.length > 1 ? 's' : ''} abandonado${C.length > 1 ? 's' : ''}</b> · clientes que dejaron su WhatsApp y no confirmaron, toca para verlos</div>`);
+  if (N.length) big.insertAdjacentHTML('afterend', `<div class="ban" style="background:#e8f7ee;border-color:#a8dcbb;color:#14643a;cursor:pointer" onclick="FILTRO='Web';ir('lista')"><b>${N.length} pedido${N.length > 1 ? 's' : ''} web nuevo${N.length > 1 ? 's' : ''}</b> · de tu tienda online, toca "Pasar a cotización"</div>` + N.slice(0, 3).map(pwTarjeta).join('')) } }
 // Cotizaciones: filtro "Web".
-{ const _lista = PINTA.lista; PINTA.lista = () => { _lista(); const o = document.querySelector('#view .opt'); if (o) o.insertAdjacentHTML('beforeend', `<button style="min-width:0;padding:7px 4px;font-size:13px" class="${FILTRO === 'Web' ? 'on' : ''}" onclick="FILTRO='Web';PINTA.lista()">Web${PWNUEVOS().length ? ' (' + PWNUEVOS().length + ')' : ''}</button>`); if (FILTRO === 'Web') pintaL() } }
-{ const _pintaL = pintaL; pintaL = function () { if (FILTRO !== 'Web') return _pintaL();
+{ const _lista = PINTA.lista; PINTA.lista = () => { _lista(); const o = document.querySelector('#view .opt'); if (o) o.insertAdjacentHTML('beforeend', `<button style="min-width:0;padding:7px 4px;font-size:13px" class="${FILTRO === 'Web' ? 'on' : ''}" onclick="FILTRO='Web';PINTA.lista()">Web${PWNUEVOS().length ? ' (' + PWNUEVOS().length + ')' : ''}</button><button style="min-width:0;padding:7px 4px;font-size:13px" class="${FILTRO === 'Carros' ? 'on' : ''}" onclick="FILTRO='Carros';PINTA.lista()">Carros${CWNUEVOS().length ? ' (' + CWNUEVOS().length + ')' : ''}</button>`);
+  // Con Web y Carros ya no caben en una fila del celular: los botones pasan a dos filas sin cortarse.
+  if (o) o.querySelectorAll('button').forEach(x => { x.style.flex = '1 0 auto'; x.style.padding = '7px 10px' }); if (FILTRO === 'Web' || FILTRO === 'Carros') pintaL() } }
+{ const _pintaL = pintaL; pintaL = function () {
+  if (FILTRO === 'Carros') { const b = norm(BUSCA.trim()); const cs = CWV().filter(c => !b || norm([c.wa, c.nombre, c.patente, c.comuna].join(' ')).includes(b));
+    $('ll').innerHTML = cs.length ? `<p class="lab">Carros abandonados</p><p style="font-size:12.5px;color:#7a7e84;margin:0 0 4px">Clientes que dejaron su WhatsApp y no confirmaron el pedido en 2 horas. Escríbeles una sola vez. Si confirman, el carro se borra solo.</p>` + cs.map(cwTarjeta).join('') : `<p class="empty">No hay carros abandonados</p>`; return }
+  if (FILTRO !== 'Web') return _pintaL();
   const b = norm(BUSCA.trim()); const ps = PWV().filter(p => !b || norm([p.id, p.patente, p.nombre].join(' ')).includes(b));
   $('ll').innerHTML = ps.length ? `<p class="lab">Pedidos de la tienda</p>` + ps.map(pwTarjeta).join('') : `<p class="empty">Aún no llegan pedidos de la tienda</p>` } }
 // Al guardar una cotización que vino de la web, el pedido queda "Cotizado".
-{ const _g = guardarQ; guardarQ = function () { _g(); if (Q && Q.pedidoWeb && Q.num) { const p = PW.find(x => x.id === Q.pedidoWeb); if (p && p.estado === 'Nuevo') pwMarcar(p.id, 'Cotizado', Q.num) } } }
+{ const _g = guardarQ; guardarQ = function () { _g(); if (Q && Q.pedidoWeb && Q.num) { const p = PW.find(x => x.id === Q.pedidoWeb); if (p && p.estado === 'Nuevo') pwMarcar(p.id, 'Cotizado', Q.num) }
+  if (Q && Q.carroWeb && Q.num) { const c = CW.find(x => x.wa === Q.carroWeb); if (c && !c.cot) cwMarcar(c.wa, 'Cotizado', Q.num) } } }
 
 // ---------- Descuento en la tienda (Ajustes) ----------
 // Se guarda en la planilla (pestaña "Descuento" y columna "Descuento" de Tienda) y la web lo toma en unos minutos.
