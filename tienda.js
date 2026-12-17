@@ -3,7 +3,7 @@
 // Frenos Ringsheim · Cotizador · Tienda online (archivo agregado)
 // - Inventario único: lo de siempre (cotizaciones y ventas) + lista de precios + datos de la web.
 // - Pedidos web: aviso en Inicio, filtro "Web" en Cotizaciones y "Pasar a cotización".
-// - Carros abandonados: clientes que dejaron su WhatsApp y no confirmaron en 2 horas (filtro "Carros").
+// - Carros abandonados: clientes que dejaron su WhatsApp y no confirmaron en 30 minutos (filtro "Carros").
 // No cambia ninguna función existente: las envuelve y agrega pantallas.
 // Habla con el puente "Frenos Ringsheim – Tienda" (Apps Script aparte) con tu mismo PIN.
 // =====================================================================
@@ -52,7 +52,7 @@ async function bajarTienda() {
     const [inv, ped] = await Promise.all([apiT('inventarioWeb'), apiT('pedidosWeb')]);
     TW = inv; PW = ped; LS.set('rs-tw', TW); LS.set('rs-pw', PW);
     // Si el puente todavía no tiene carros (versión anterior), se sigue igual.
-    try { CW = await apiT('carrosWeb', 120); LS.set('rs-cw', CW) } catch (e) { console.warn('Carros:', e.message) }
+    try { CW = await apiT('carrosWeb', 30); LS.set('rs-cw', CW) } catch (e) { console.warn('Carros:', e.message) }
     if (['inicio', 'lista', 'inventario'].includes(VISTA)) PINTA[VISTA]();
   } catch (e) { console.warn('Tienda:', e.message) }
 }
@@ -517,7 +517,7 @@ function envioWeb(c) { c = String(c || ''); const m = c.match(/envío \$([\d.]+)
   if (o) o.querySelectorAll('button').forEach(x => { x.style.flex = '1 0 auto'; x.style.padding = '7px 10px' }); if (FILTRO === 'Web' || FILTRO === 'Carros') pintaL() } }
 { const _pintaL = pintaL; pintaL = function () {
   if (FILTRO === 'Carros') { const b = norm(BUSCA.trim()); const cs = CWV().filter(c => !b || norm([c.wa, c.nombre, c.patente, c.comuna].join(' ')).includes(b));
-    $('ll').innerHTML = cs.length ? `<p class="lab">Carros abandonados</p><p style="font-size:12.5px;color:#7a7e84;margin:0 0 4px">Clientes que dejaron su WhatsApp y no confirmaron el pedido en 2 horas. Escríbeles una sola vez. Si confirman, el carro se borra solo.</p>` + cs.map(cwTarjeta).join('') : `<p class="empty">No hay carros abandonados</p>`; return }
+    $('ll').innerHTML = cs.length ? `<p class="lab">Carros abandonados</p><p style="font-size:12.5px;color:#7a7e84;margin:0 0 4px">Clientes que dejaron su WhatsApp y no confirmaron el pedido en 30 minutos. Escríbeles una sola vez. Si confirman, el carro se borra solo.</p>` + cs.map(cwTarjeta).join('') : `<p class="empty">No hay carros abandonados</p>`; return }
   if (FILTRO !== 'Web') return _pintaL();
   const b = norm(BUSCA.trim()); const ps = PWV().filter(p => !b || norm([p.id, p.patente, p.nombre].join(' ')).includes(b));
   $('ll').innerHTML = ps.length ? `<p class="lab">Pedidos de la tienda</p>` + ps.map(pwTarjeta).join('') : `<p class="empty">Aún no llegan pedidos de la tienda</p>` } }

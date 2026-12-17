@@ -421,7 +421,7 @@ function pintaL(){
   <div class="acts"><button class="rd" onclick="abrir(${c.num})">Abrir</button><button onclick="dupNum(${c.num})">Duplicar</button>
   ${e==='Vendida'?`<button class="rd" onclick="abrirNum(${c.num});abrirVenta()">Orden de venta</button>`:`<button class="rd" onclick="abrirNum(${c.num});abrirVenta()">Pasar a venta</button>`}
   ${e==='Perdida'?`<button onclick="marcar(${c.num},'Abierta')">Reabrir</button>`:e!=='Vendida'?`<button onclick="marcar(${c.num},'Perdida')">Perdida</button>`:''}
-  ${c.telefono&&e==='Abierta'&&sinResp(c)?`<button class="rd" onclick="recordar(${c.num})">Recordar por WhatsApp</button>`:''}
+  ${c.telefono&&e==='Abierta'&&sinResp(c)?`<button class="rd" onclick="recordar(${c.num})">Recordar por WhatsApp</button>`:telCot(c)?`<button class="cwwa" onclick="escribir(${c.num})">Escribir por WhatsApp</button>`:''}
   <button class="del" onclick="eliminarCot(${c.num})" aria-label="Eliminar">Eliminar</button></div></div>`}).join(''):`<p class="empty">${COTS().length?'No hay coincidencias':'Aún no hay cotizaciones'}</p>`;
 }
 const sinResp=c=>c.estado==='Abierta'&&Math.floor((new Date(hoyISO())-new Date(String(c.fecha||hoyISO()).slice(0,10)))/864e5)>3;
@@ -435,10 +435,21 @@ function eliminarCot(n){const c=buscar(n);if(!c)return;
  if(!confirm('¿Eliminar la cotización N° '+n+(vehTxt(c.vehiculo)?' · '+vehTxt(c.vehiculo):'')+'?\n\nYa no aparecerá en la app. El número no se vuelve a usar.'))return;
  c.borrado=true;c.estado='Borrada';guardar('cot/'+n,c);PINTA[VISTA]();toast('N° '+n+' eliminada')}
 function marcar(n,e){const c=buscar(n);c.estado=e;guardar('cot/'+n,c);PINTA[VISTA]();toast('N° '+n+' marcada como '+e)}
-function recordar(n){const c=buscar(n);const nom=(c.cliente||'').trim().split(' ')[0];
- const tipos=[...new Set(c.grupos.map(g=>({pastillas:'pastillas',discos:'discos',tambores:'tambores',zapatas:'zapatas',liquido:'líquido de frenos'}[g.tipo]||g.titulo.toLowerCase())))];
+// Qué cotizó y para qué auto, en palabras: "pastillas y discos" + " para tu Swift".
+function queCot(c){const tipos=[...new Set(c.grupos.map(g=>({pastillas:'pastillas',discos:'discos',tambores:'tambores',zapatas:'zapatas',liquido:'líquido de frenos'}[g.tipo]||g.titulo.toLowerCase())))];
  const que=tipos.length>1?tipos.slice(0,-1).join(', ')+' y '+tipos.slice(-1):tipos[0]||'repuestos';
- const auto=String(c.vehiculo.modelo||'').split(' ')[0];const autoT=auto?' para tu '+(/\d/.test(auto)?auto:auto.charAt(0)+auto.slice(1).toLowerCase()):'';
+ const cap=w=>/\d/.test(w)?w:w.charAt(0)+w.slice(1).toLowerCase();const auto=String(c.vehiculo.modelo||'').split(' ')[0];const marca=String(c.vehiculo.marca||'').split(' ')[0];
+ // Modelos que son solo un número o una sigla corta (Mazda 2, Peugeot 208, BMW X3) van con la marca.
+ const autoT=auto?' para tu '+(auto.length<=4&&/\d/.test(auto)&&marca?cap(marca)+' ':'')+cap(auto):'';return{que,autoT}}
+const telCot=c=>c.telefono||(c.venta&&c.venta.tel)||'';
+// Escribir por WhatsApp desde cualquier cotización: abre el chat del cliente con un saludo según cómo está la cotización.
+function escribir(n){const c=buscar(n);const tel=telCot(c);if(!tel)return;const nom=(c.cliente||'').trim().split(' ')[0];const{que,autoT}=queCot(c);const e=estadoDe(c);
+ const t=e==='Vendida'?`Hola${nom?' '+nom:''}, te escribe Frenos Ringsheim por tu compra de ${que}${autoT}${c.venta&&c.venta.orden?' (orden N° '+c.venta.orden+')':''}. `
+  :e==='Abierta'?`Hola${nom?' '+nom:''}, te escribe Frenos Ringsheim por la cotización N° ${c.num} de ${que}${autoT}. ¿Tienes alguna duda o te ayudo a confirmarla?`
+  :`Hola${nom?' '+nom:''}, te escribe Frenos Ringsheim por la cotización N° ${c.num} de ${que}${autoT}. Si todavía la necesitas, te la actualizo con los precios de hoy.`;
+ enviarTexto(tel,t,true)}
+function recordar(n){const c=buscar(n);const nom=(c.cliente||'').trim().split(' ')[0];
+ const{que,autoT}=queCot(c);
  const vig=c.valida&&c.valida>=hoyISO()?` Sigue vigente hasta el ${c.valida.slice(8,10)}/${c.valida.slice(5,7)}.`:' Si quieres te la actualizo con los precios de hoy.';
  const t=`Hola${nom?' '+nom:''}, ¿pudiste revisar la cotización de ${que}${autoT}?${vig} Cualquier duda me cuentas. Saludos, Frenos Ringsheim.`;
  enviarTexto(c.telefono,t,true)}
