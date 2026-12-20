@@ -7,7 +7,7 @@ const PUENTE = 'https://script.google.com/macros/s/AKfycbziqdZ4u_LEWRFHC4aUmIlQ-
 const SITIO = 'https://ringsheim-cotizador.pages.dev';
 const TIENDA = 'https://www.frenosringsheim.cl';
 const ORIGENES = [TIENDA, 'https://frenosringsheim.cl', 'https://frenos-ringsheim.pages.dev'];
-const cors = req => { const o = req.headers.get('origin') || ''; return ORIGENES.includes(o) || /\.frenos-ringsheim\.pages\.dev$/.test(o) ? { 'access-control-allow-origin': o, 'access-control-allow-methods': 'POST, OPTIONS', 'access-control-allow-headers': 'content-type', vary: 'origin' } : {} };
+const cors = req => { const o = req.headers.get('origin') || ''; return ORIGENES.includes(o) || /\.frenos-ringsheim\.pages\.dev$/.test(o) ? { 'access-control-allow-origin': o, 'access-control-allow-methods': 'GET, POST, OPTIONS', 'access-control-allow-headers': 'content-type', vary: 'origin' } : {} };
 const json = (o, status = 200, h = {}) => new Response(JSON.stringify(o), { status, headers: Object.assign({ 'content-type': 'application/json', 'cache-control': 'no-store' }, h) });
 async function sha(t) { return [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(String(t))))].map(x => x.toString(16).padStart(2, '0')).join(''); }
 async function puente(env, fn, datos) {
@@ -51,6 +51,8 @@ async function preferencia(env, ref, items, payer, volver) {
       back_urls: { success: volver + 'pago=ok&ref=' + encodeURIComponent(ref), pending: volver + 'pago=pendiente&ref=' + encodeURIComponent(ref), failure: volver + 'pago=error&ref=' + encodeURIComponent(ref) }, auto_return: 'approved' }) });
   const d = await r.json(); if (!r.ok) throw new Error('Mercado Pago: ' + (d.message || r.status)); return d.init_point;
 }
+// GET /api/pago/estado → la tienda muestra el botón de pago solo si Mercado Pago está activo.
+export async function onRequestGet({ request, env, params }) { const h = Object.assign({ 'cache-control': 'max-age=60' }, cors(request)); return params.accion === 'estado' ? json({ activo: !!env.MP_TOKEN }, 200, h) : json({ error: 'No existe' }, 404, h); }
 export async function onRequestOptions({ request }) { return new Response(null, { status: 204, headers: cors(request) }); }
 export async function onRequestPost({ request, env, params }) {
   const h = cors(request); const a = params.accion;
