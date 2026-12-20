@@ -759,7 +759,7 @@ PINTA.ajustes=()=>{
   <button class="btn sl" onclick="respaldo()">Descargar respaldo</button>
   <p class="lab">Este equipo</p>
   <button class="btn sl" onclick="recargarTodo()">Volver a descargar todo desde la planilla</button>
-  <p class="hint" style="text-align:left">Versión 16 · En este equipo: ${COTS().length} cotización(es), ${COTS().filter(c=>c.venta&&c.venta.orden).length} venta(s)${Object.keys(PEND).length?' · '+Object.keys(PEND).length+' por subir':''} · Última descarga de la planilla: ${LS.get('rs-ult',0)?new Date(LS.get('rs-ult',0)).toLocaleString('es-CL'):'nunca'}</p>
+  <p class="hint" style="text-align:left">Versión 17 · En este equipo: ${COTS().length} cotización(es), ${COTS().filter(c=>c.venta&&c.venta.orden).length} venta(s)${Object.keys(PEND).length?' · '+Object.keys(PEND).length+' por subir':''} · Última descarga de la planilla: ${LS.get('rs-ult',0)?new Date(LS.get('rs-ult',0)).toLocaleString('es-CL'):'nunca'}</p>
   <button class="btn sl" onclick="if(confirm('¿Cerrar sesión en este equipo? Te pedirá el PIN de nuevo.')){LS.set('rs-pin','');location.reload()}">Cerrar sesión (pedir PIN)</button>
  </div>`;
 };
