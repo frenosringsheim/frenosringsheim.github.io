@@ -385,7 +385,7 @@ function cotHTML(q){
  const v=q.vehiculo||{};
  const veh=[['Patente',v.patente],['Marca',v.marca],['Modelo',v.modelo],['Año',v.anio]];
  const T=totales(q);
- return `<div class="q" id="qq"><div class="h"><img src="img/logo.png"><div class="t"><b>COTIZACIÓN</b><small>N° ${esc(q.num)} · ${dmy(q.fecha)}<br>válida hasta ${dmy(q.valida)}</small></div></div><div class="metal"></div>
+ return `<div class="q" id="qq"><div class="h"><div class="lg"><img src="img/logo.png"><small>www.frenosringsheim.cl · ${esc(AJ().instagram)}</small></div><div class="t"><b>COTIZACIÓN</b><small>N° ${esc(q.num)} · ${dmy(q.fecha)}<br>válida hasta ${dmy(q.valida)}</small></div></div><div class="metal"></div>
  ${(()=>{const k=q.contacto||{};const L=[['Cliente',q.cliente],['Teléfono',q.telefono],['Correo',k.correo]].filter(x=>String(x[1]||'').trim());return L.length?`<div class="lbl">DATOS CLIENTE</div><div class="card vgq">${L.map(([a,b])=>`<div${a==='Correo'&&L.length%2?' style="grid-column:1/-1"':''}><small>${a}</small><b style="word-break:break-word">${esc(b)}</b></div>`).join('')}</div>`:''})()}
  <div class="lbl">DATOS VEHÍCULO</div><div class="card vgq">${veh.map(([a,b])=>`<div><small>${a}</small><b>${esc(b||'—')}</b></div>`).join('')}</div>
  <div class="lbl">CALIDADES DISPONIBLES${q.descuento>0?`<span class="dto">${esc(q.descuento)}% DE DESCUENTO</span>`:''}</div>
@@ -487,10 +487,10 @@ PINTA.lista=()=>{
 function origenDe(c){const o=[];if(c.pedidoWeb)o.push('pedido web '+c.pedidoWeb);else if(c.carroWeb)o.push('carro de la tienda');else if(c.origen==='web')o.push('tienda web');
  if(c.venta&&c.venta.orden)o.unshift('viene de cotización N° '+c.num);return o.join(' · ')}
 const diaTxt=f=>{const h=hoyISO();return f===h?'Hoy':f===masDias(h,-1)?'Ayer':dmy(f)};
-function tarjetaVenta(c){const V=c.venta,T=totVenta(c);return `<div class="res vend"><b>Orden ${V.orden} · ${esc(V.nombre||c.cliente||'Cliente')}</b><span class="chip cV">${esc(V.pago||'Vendida')}</span>${T&&T.total?`<b style="float:right">${fmt(T.total)}</b>`:''}
+function tarjetaVenta(c){const V=c.venta,T=totVenta(c);return `<div class="res vend${pagado(c)?' pag':''}">${pagado(c)?'<span class="selloC">PAGADO</span>':''}<b>Orden ${V.orden} · ${esc(V.nombre||c.cliente||'Cliente')}</b><span class="chip cV">${esc(V.pago||'Vendida')}</span>${T&&T.total?`<b style="float:right">${fmt(T.total)}</b>`:''}
   <small>${esc([vehTxt(c.vehiculo),c.vehiculo.patente,V.entrega].filter(Boolean).join(' · '))}</small>
   <small class="orig">↳ ${esc(origenDe(c))}</small>
-  <div class="acts"><button class="rd" onclick="abrirNum(${c.num});ir('comprobante')">Comprobante</button><button onclick="abrirNum(${c.num});abrirVenta()">Orden de venta</button><button onclick="abrir(${c.num})">Cotización</button>${telCot(c)?`<button class="cwwa" onclick="escribir(${c.num})">Escribir por WhatsApp</button>`:''}</div></div>`}
+  <div class="acts"><button class="rd" onclick="abrirNum(${c.num});ir('comprobante')">Comprobante</button><button onclick="abrirNum(${c.num});abrirVenta()">Orden de venta</button><button onclick="abrir(${c.num})">Cotización</button>${V.entrega==='Envío a domicilio'?`<button onclick="etiqueta(${c.num})">Etiqueta</button>`:''}${telCot(c)?`<button class="cwwa" onclick="escribir(${c.num})">Escribir por WhatsApp</button>`:''}</div></div>`}
 function pintaL(){
  const b=norm(BUSCA.trim());
  const ok=c=>!b||norm([c.num,c.vehiculo.patente,vehTxt(c.vehiculo),c.cliente,c.venta&&c.venta.orden,c.venta&&c.venta.nombre].join(' ')).includes(b);
@@ -632,20 +632,20 @@ function cbHTML(q){
  const cli=[['Nombre',V.nombre],['Teléfono',V.tel]].concat(V.rut?[['RUT',V.rut]]:[]).concat(V.correo?[['Correo',V.correo]]:[]);
  const veh=[['Patente',v.patente],['Marca',v.marca],['Modelo',v.modelo],['Año',v.anio]];
  const grid=a=>`<div class="card vgq">${a.map(([x,y])=>`<div><small>${x}</small><b style="font-size:${String(y||'').length>18?16:20}px">${esc(y||'—')}</b></div>`).join('')}${a.length%2?'<div></div>':''}</div>`;
- return `<div class="q" id="qq"><div class="h"><img src="img/logo.png"><div class="t"><b style="font-size:19px">COMPROBANTE DE VENTA</b><small>Orden N° ${esc(V.orden)} · ${dmy(V.fecha)}<br>Cotización N° ${esc(q.num)}</small></div></div><div class="metal"></div>
+ return `<div class="q" id="qq"><div class="h"><div class="lg"><img src="img/logo.png"><small>www.frenosringsheim.cl · ${esc(AJ().instagram)}</small></div><div class="t"><b>ORDEN DE VENTA</b><small>Orden N° ${esc(V.orden)} · ${dmy(V.fecha)}<br>Cotización N° ${esc(q.num)}</small></div></div><div class="metal"></div>
  <div class="lbl">CLIENTE</div>${grid(cli)}
  <div class="lbl">DATOS VEHÍCULO</div>${grid(veh)}
  <div class="lbl">DETALLE</div><div class="card">${T.L.map(l=>`<div class="it"><span class="nm" style="white-space:normal"><small style="display:block;font:700 12px 'Barlow Condensed';letter-spacing:.06em;color:#c8102e;text-transform:uppercase">${esc(l.titulo)}</small>${esc(l.nombre)}</span><span class="ld"></span><b>${fmt(l.precio)}</b></div>`).join('')}
  ${T.env?`<div class="it"><span class="nm" style="white-space:normal"><small style="display:block;font:700 12px 'Barlow Condensed';letter-spacing:.06em;color:#c8102e">DESPACHO</small>${esc(V.direccion||'Envío a domicilio')}</span><span class="ld"></span><b>${fmt(T.env)}</b></div>`:gratis(V)?`<div class="it"><span class="nm" style="white-space:normal"><small style="display:block;font:700 12px 'Barlow Condensed';letter-spacing:.06em;color:#c8102e">DESPACHO</small>${esc(V.direccion||'Envío a domicilio')}</span><span class="ld"></span><b style="color:#1d8a4a">GRATIS</b></div>`:''}</div>
- <div class="tot"><div class="tr"><span>Neto</span><b>${fmt(T.neto)}</b></div><div class="tr"><span>IVA ${IVA()}%</span><b>${fmt(T.ivaM)}</b></div><div class="tt"><span>${V.pago==='Pendiente'?'TOTAL A PAGAR':'TOTAL PAGADO'}</span><b>${fmt(T.total)}</b></div></div>
+ <div class="tot"><div class="tr"><span>Neto</span><b>${fmt(T.neto)}</b></div><div class="tr"><span>IVA ${IVA()}%</span><b>${fmt(T.ivaM)}</b></div><div class="tt"><span>${pagado(q)?'TOTAL PAGADO':'TOTAL A PAGAR'}</span><b>${fmt(T.total)}</b></div></div>
  <div class="lbl">PAGO Y ENTREGA</div><div class="card vgq"><div><small>Forma de pago</small><b>${esc(V.pago)}</b></div><div><small>Entrega</small><b>${esc(V.entrega)}</b></div>${V.entrega==='Envío a domicilio'&&V.direccion?`<div style="grid-column:1/-1;border-right:0;border-top:1px solid rgba(225,227,230,.8)"><small>Dirección de despacho</small><b style="font-size:19px">${esc(V.direccion)}</b></div>`:''}</div>
  ${V.seguimiento?`<div class="card vgq" style="grid-template-columns:1fr"><div style="border-right:0"><small>N° de seguimiento Blue Express</small><b style="font-size:20px">${esc(V.seguimiento)}</b></div></div>`:''}${V.nota?`<div class="card vgq" style="grid-template-columns:1fr"><div style="border-right:0"><small>Nota</small><b style="font-size:18px">${esc(V.nota)}</b></div></div>`:''}
- ${pie('¡Gracias por tu compra!')}</div>`;
+ ${pie('¡Gracias por tu compra!')}${selloHTML(q)}</div>`;
 }
 function textoCB(q){const V=q.venta,T=totVenta(q),v=q.vehiculo||{};
  let t=`*FRENOS RINGSHEIM*\nComprobante de venta · Orden N° ${V.orden}\n${vehTxt(v)}${v.patente?' · '+v.patente:''}\n\n`;
  T.L.forEach(l=>t+=`• ${l.titulo}: ${l.nombre} ${fmt(l.precio)}\n`);if(T.env)t+=`• Despacho: ${fmt(T.env)}\n`;else if(gratis(V))t+=`• Despacho: GRATIS\n`;
- t+=`\n*${V.pago==='Pendiente'?'TOTAL A PAGAR':'TOTAL PAGADO'}: ${fmt(T.total)}*\nPago: ${V.pago} · Entrega: ${V.entrega}${V.entrega==='Envío a domicilio'&&V.direccion?'\n*Dirección de despacho:* '+V.direccion:''}${V.seguimiento?'\n*N° de seguimiento Blue Express:* '+V.seguimiento:''}${V.nota?'\n*Nota:* '+V.nota:''}\n\n¡Gracias por tu compra!\n${AJ().instagram}`;return t}
+ t+=`\n*${pagado(q)?'TOTAL PAGADO':'TOTAL A PAGAR'}: ${fmt(T.total)}*\nPago: ${V.pago} · Entrega: ${V.entrega}${V.entrega==='Envío a domicilio'&&V.direccion?'\n*Dirección de despacho:* '+V.direccion:''}${V.seguimiento?'\n*N° de seguimiento Blue Express:* '+V.seguimiento:''}${V.nota?'\n*Nota:* '+V.nota:''}\n\n¡Gracias por tu compra!\n${AJ().instagram}`;return t}
 function waCB(abrir){enviarTexto(Q.venta.tel||Q.telefono,textoCB(Q),abrir)}
 PINTA.comprobante=async()=>{
  titulo('VENTA N° '+Q.venta.orden,'Cotización N° '+Q.num+' · '+(vehTxt(Q.vehiculo)||''));ARCH={};
@@ -656,6 +656,7 @@ PINTA.comprobante=async()=>{
   <button class="btn gr" onclick="enviarSeguimiento()">Guardar y enviar seguimiento por WhatsApp</button>
   <p class="hint" style="text-align:left">También queda impreso en el comprobante.</p>`:''}
   ${botonesEnvio('waCB')}
+  ${Q.venta.entrega==='Envío a domicilio'?`<p class="lab">Etiqueta de despacho</p><button class="btn red" style="margin-top:0" onclick="etiqueta(${Q.num})">Etiqueta 10x15 cm (PDF)</button>`:''}
   <div class="g2" style="margin-top:12px"><button class="btn sl" onclick="ir('venta')">Editar venta</button><button class="btn sl" onclick="ir('ventas')">Ver ventas</button></div>
  </div></div></div>`;
  try{const url=await dibujar(cbHTML(Q),'Orden-'+Q.venta.orden+'-Cotizacion-'+Q.num);if($('pv'))$('pv').innerHTML=`<img src="${url}" alt="Comprobante">`}
@@ -708,7 +709,7 @@ PINTA.ventas=()=>{
   <p class="hint" style="margin:6px 0 0">El costo Blue de cada envío ya se descuenta en cada venta; no lo anotes aquí.</p>
  </div>
  <p class="lab">Ventas de ${mesTxt(m)}</p>
- ${r.V.length?r.V.sort((a,b)=>b.c.venta.orden-a.c.venta.orden).map(({c,T})=>`<div class="res vend"><b>Orden ${c.venta.orden} · ${esc(c.venta.nombre||c.cliente||'Cliente')}</b><span class="chip ${c.venta.pago==='Pendiente'?'cX':'cV'}">${esc(c.venta.pago)}</span>${T.com?`<span class="chip cX">Comisión ${fmt(T.com)}</span>`:''}${gratis(c.venta)?`<span class="chip cA">Envío gratis${c.venta.envioCosto!==''&&c.venta.envioCosto!=null?' · pagaste '+fmt(num(c.venta.envioCosto)):''}</span>`:''}
+ ${r.V.length?r.V.sort((a,b)=>b.c.venta.orden-a.c.venta.orden).map(({c,T})=>`<div class="res vend${pagado(c)?' pag':''}">${pagado(c)?'<span class="selloC">PAGADO</span>':''}<b>Orden ${c.venta.orden} · ${esc(c.venta.nombre||c.cliente||'Cliente')}</b><span class="chip ${c.venta.pago==='Pendiente'?'cX':'cV'}">${esc(c.venta.pago)}</span>${T.com?`<span class="chip cX">Comisión ${fmt(T.com)}</span>`:''}${gratis(c.venta)?`<span class="chip cA">Envío gratis${c.venta.envioCosto!==''&&c.venta.envioCosto!=null?' · pagaste '+fmt(num(c.venta.envioCosto)):''}</span>`:''}
   <small>${esc([dmy(c.venta.fecha),vehTxt(c.vehiculo),c.vehiculo.patente,'Cotización '+c.num].filter(Boolean).join(' · '))}</small>
   <small>Total <b style="color:var(--graf)">${fmt(T.total)}</b> · ${T.listo?`ganancia en caja <b style="color:var(--verde)">${fmt(T.caja)}</b>`:'<b style="color:#b30d29">faltan costos</b>'}</small>
   <div class="acts"><button class="rd" onclick="abrirNum(${c.num});ir('comprobante')">Comprobante</button><button onclick="abrirNum(${c.num});ir('venta')">Editar</button></div></div>`).join(''):'<p class="empty" style="padding:14px">Sin ventas este mes.</p>'}
@@ -759,7 +760,7 @@ PINTA.ajustes=()=>{
   <button class="btn sl" onclick="respaldo()">Descargar respaldo</button>
   <p class="lab">Este equipo</p>
   <button class="btn sl" onclick="recargarTodo()">Volver a descargar todo desde la planilla</button>
-  <p class="hint" style="text-align:left">Versión 17 · En este equipo: ${COTS().length} cotización(es), ${COTS().filter(c=>c.venta&&c.venta.orden).length} venta(s)${Object.keys(PEND).length?' · '+Object.keys(PEND).length+' por subir':''} · Última descarga de la planilla: ${LS.get('rs-ult',0)?new Date(LS.get('rs-ult',0)).toLocaleString('es-CL'):'nunca'}</p>
+  <p class="hint" style="text-align:left">Versión 18 · En este equipo: ${COTS().length} cotización(es), ${COTS().filter(c=>c.venta&&c.venta.orden).length} venta(s)${Object.keys(PEND).length?' · '+Object.keys(PEND).length+' por subir':''} · Última descarga de la planilla: ${LS.get('rs-ult',0)?new Date(LS.get('rs-ult',0)).toLocaleString('es-CL'):'nunca'}</p>
   <button class="btn sl" onclick="if(confirm('¿Cerrar sesión en este equipo? Te pedirá el PIN de nuevo.')){LS.set('rs-pin','');location.reload()}">Cerrar sesión (pedir PIN)</button>
  </div>`;
 };
