@@ -36,11 +36,17 @@ const ZONA_DE={'13':0,'05':1,'06':1,'07':1,'04':2,'16':2,'08':2,'09':2,'03':3,'1
 const norm = s => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase().trim().replace(/\s+/g, ' ').replace(/’/g, "'");
 const comunaDe = t => { const k = norm(t); for (const [r, l] of Object.entries(COMUNAS_CL)) for (const n of l.split('|')) if (norm(n) === k) return { n, r }; return null };
 // La tienda guarda la comuna así: "Maipú · Punto Blue Express · envío $2.990".
-async function envioDe(comuna) {
+// Tabla de envío del puente, guardada 10 minutos en Cloudflare para no esperar a Google en cada pago.
+async function tablaEnvio() {
+  const k = new Request(SITIO + '/_cache/envio'); const c = caches.default; const h = await c.match(k); if (h) return h.json();
+  const r = await fetch(PUENTE + '?f=envio', { redirect: 'follow' }); const E = (await r.json()).data || {};
+  await c.put(k, new Response(JSON.stringify(E), { headers: { 'content-type': 'application/json', 'cache-control': 'max-age=600' } })); return E;
+}
+async function envioDe(comuna, tabla) {
   const p = String(comuna || '').replace(/\s*·\s*envío .*$/i, '').split('·').map(x => x.trim());
   const c = comunaDe(p[0]); if (!c) return null;
   const tipo = /punto/i.test(p[1] || '') ? 'punto' : /contra/i.test(p[1] || '') ? 'contra' : 'domicilio';
-  const r = await fetch(PUENTE + '?f=envio', { redirect: 'follow' }); const E = (await r.json()).data || {};
+  const E = await (tabla || tablaEnvio());
   if (tipo === 'contra') return (E.contra || []).some(x => { const y = comunaDe(x); return y && y.n === c.n }) ? { valor: Number(E.contraValor) || 0, txt: 'Despacho contra entrega (' + c.n + ')' } : null;
   const dom = Number((E.domicilio || [])[ZONA_DE[c.r]]) || 0; if (!dom) return null;
   return { valor: Math.max(0, dom - (tipo === 'punto' ? Number(E.PUNTO) || 0 : 0)), txt: (tipo === 'punto' ? 'Envío a punto Blue Express (' : 'Envío Blue Express a domicilio (') + c.n + ')' };
@@ -53,6 +59,21 @@ async function preferencia(env, ref, items, payer, volver) {
 }
 // GET /api/pago/estado → la tienda muestra el botón de pago solo si Mercado Pago está activo.
 export async function onRequestGet({ request, env, params }) { const h = Object.assign({ 'cache-control': 'max-age=60' }, cors(request)); return params.accion === 'estado' ? json({ activo: !!env.MP_TOKEN }, 200, h) : json({ error: 'No existe' }, 404, h); }
+// Productos que están solo en la web (catalogo-extra.json de la tienda): su precio se fija aquí, nunca el que manda la página.
+const EXTRA = { 'ATE-SL6|ATE': 15500, 'ATE-SL|ATE': 10000 };
+async function cobroPedido(env, num, p, tabla) {
+  const L = (p.items || []).map(i => { const x = EXTRA[String(i.cod).toUpperCase() + '|' + String(i.marca).toUpperCase()];
+    if (!i.categoria && !x) throw new Error('Uno de los productos lo confirmamos por WhatsApp');
+    return x ? Object.assign({}, i, { categoria: 'liquido', precio: x }) : i });
+  if (!L.length) throw new Error('El carro está vacío');
+  const hayPast = L.some(i => i.categoria === 'pastillas');
+  const items = L.map(i => { const dsc = hayPast && i.categoria === 'liquido' && i.precio > 0; const pu = dsc ? Math.round(i.precio * 0.9) : Math.round(i.precio);
+    return { id: String(i.cod), title: (String(i.nombre) + ' ' + String(i.marca)).slice(0, 120), quantity: Math.max(1, Number(i.cant) || 1), unit_price: pu, currency_id: 'CLP' } });
+  const e = await envioDe(p.comuna, tabla); if (!e) throw new Error('El envío a tu comuna lo confirmamos por WhatsApp');
+  if (e.valor) items.push({ id: 'envio', title: e.txt, quantity: 1, unit_price: e.valor, currency_id: 'CLP' });
+  const url = await preferencia(env, num, items, p.nombre ? { name: String(p.nombre).slice(0, 60) } : undefined, TIENDA + '/?');
+  return { url, total: items.reduce((s, i) => s + i.quantity * i.unit_price, 0) };
+}
 export async function onRequestOptions({ request }) { return new Response(null, { status: 204, headers: cors(request) }); }
 export async function onRequestPost({ request, env, params }) {
   const h = cors(request); const a = params.accion;
@@ -62,14 +83,17 @@ export async function onRequestPost({ request, env, params }) {
     if (!env.MP_TOKEN) return json({ error: 'El pago con Mercado Pago aún no está activo' }, 503, h);
     if (a === 'pedido') {
       const num = String(b.num || ''); if (!/^W-\d{1,7}$/.test(num)) return json({ error: 'Pedido no válido' }, 400, h);
-      const p = await puente(env, 'pedidoPago', { num });
-      const hayPast = p.items.some(i => i.categoria === 'pastillas');
-      const items = p.items.map(i => { const dsc = hayPast && i.categoria === 'liquido' && i.precio > 0; const pu = dsc ? Math.round(i.precio * 0.9) : Math.round(i.precio);
-        return { id: String(i.cod), title: (String(i.nombre) + ' ' + String(i.marca)).slice(0, 120), quantity: Math.max(1, Number(i.cant) || 1), unit_price: pu, currency_id: 'CLP' } });
-      const e = await envioDe(p.comuna); if (!e) return json({ error: 'El envío a tu comuna lo confirmamos por WhatsApp' }, 409, h);
-      if (e.valor) items.push({ id: 'envio', title: e.txt, quantity: 1, unit_price: e.valor, currency_id: 'CLP' });
-      const url = await preferencia(env, num, items, p.nombre ? { name: String(p.nombre).slice(0, 60) } : undefined, TIENDA + '/?');
-      return json({ url, total: items.reduce((s, i) => s + i.quantity * i.unit_price, 0) }, 200, h);
+      const tabla = tablaEnvio(); const p = await puente(env, 'pedidoPago', { num });
+      return json(await cobroPedido(env, num, p, tabla), 200, h);
+    }
+    // Un solo paso (más rápido): guarda el pedido en la planilla y arma el pago con lo que la planilla devuelve.
+    if (a === 'crear') {
+      const tabla = tablaEnvio();
+      const r = await fetch(PUENTE, { method: 'POST', headers: { 'content-type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ fn: 'pedido', datos: b.datos || {} }), redirect: 'follow' });
+      const d = await r.json(); if (!d.ok) return json({ error: d.error || 'No se pudo guardar el pedido' }, 400, h);
+      if (!d.data.items) return json({ num: d.data.num, error: 'Falta actualizar la planilla' }, 409, h);
+      try { return json(Object.assign({ num: d.data.num }, await cobroPedido(env, d.data.num, d.data, tabla)), 200, h); }
+      catch (e) { return json({ num: d.data.num, error: String(e.message || e) }, 409, h); }
     }
     if (a === 'link') {
       if (!env.PIN_HASH || (await sha(b.pin || '')) !== env.PIN_HASH) return json({ error: 'PIN incorrecto' }, 401, h);
