@@ -490,7 +490,7 @@ const diaTxt=f=>{const h=hoyISO();return f===h?'Hoy':f===masDias(h,-1)?'Ayer':dm
 function tarjetaVenta(c){const V=c.venta,T=totVenta(c);return `<div class="res vend${pagado(c)?' pag':''}">${pagado(c)?'<span class="selloC">PAGADO</span>':''}<b>Orden ${V.orden} · ${esc(V.nombre||c.cliente||'Cliente')}</b><span class="chip cV">${esc(V.pago||'Vendida')}</span>${T&&T.total?`<b style="float:right">${fmt(T.total)}</b>`:''}
   <small>${esc([vehTxt(c.vehiculo),c.vehiculo.patente,V.entrega].filter(Boolean).join(' · '))}</small>
   <small class="orig">↳ ${esc(origenDe(c))}</small>
-  <div class="acts"><button class="rd" onclick="abrirNum(${c.num});ir('comprobante')">Comprobante</button><button onclick="abrirNum(${c.num});abrirVenta()">Orden de venta</button><button onclick="abrir(${c.num})">Cotización</button>${V.entrega==='Envío a domicilio'?`<button onclick="etiqueta(${c.num})">Etiqueta</button>`:''}${telCot(c)?`<button class="cwwa" onclick="escribir(${c.num})">Escribir por WhatsApp</button>`:''}</div></div>`}
+  <div class="acts"><button class="rd" onclick="abrirNum(${c.num});ir('comprobante')">Comprobante</button><button onclick="abrirNum(${c.num});abrirVenta()">Orden de venta</button><button onclick="abrir(${c.num})">Cotización</button>${V.entrega==='Envío a domicilio'?`<button onclick="etiqueta(${c.num})">Etiqueta</button>`:''}<button onclick="marcarPagado(${c.num})">${pagado(c)?'Quitar pagado':'Marcar pagado'}</button>${telCot(c)?`<button class="cwwa" onclick="escribir(${c.num})">Escribir por WhatsApp</button>`:''}</div></div>`}
 function pintaL(){
  const b=norm(BUSCA.trim());
  const ok=c=>!b||norm([c.num,c.vehiculo.patente,vehTxt(c.vehiculo),c.cliente,c.venta&&c.venta.orden,c.venta&&c.venta.nombre].join(' ')).includes(b);
@@ -712,7 +712,7 @@ PINTA.ventas=()=>{
  ${r.V.length?r.V.sort((a,b)=>b.c.venta.orden-a.c.venta.orden).map(({c,T})=>`<div class="res vend${pagado(c)?' pag':''}">${pagado(c)?'<span class="selloC">PAGADO</span>':''}<b>Orden ${c.venta.orden} · ${esc(c.venta.nombre||c.cliente||'Cliente')}</b><span class="chip ${c.venta.pago==='Pendiente'?'cX':'cV'}">${esc(c.venta.pago)}</span>${T.com?`<span class="chip cX">Comisión ${fmt(T.com)}</span>`:''}${gratis(c.venta)?`<span class="chip cA">Envío gratis${c.venta.envioCosto!==''&&c.venta.envioCosto!=null?' · pagaste '+fmt(num(c.venta.envioCosto)):''}</span>`:''}
   <small>${esc([dmy(c.venta.fecha),vehTxt(c.vehiculo),c.vehiculo.patente,'Cotización '+c.num].filter(Boolean).join(' · '))}</small>
   <small>Total <b style="color:var(--graf)">${fmt(T.total)}</b> · ${T.listo?`ganancia en caja <b style="color:var(--verde)">${fmt(T.caja)}</b>`:'<b style="color:#b30d29">faltan costos</b>'}</small>
-  <div class="acts"><button class="rd" onclick="abrirNum(${c.num});ir('comprobante')">Comprobante</button><button onclick="abrirNum(${c.num});ir('venta')">Editar</button></div></div>`).join(''):'<p class="empty" style="padding:14px">Sin ventas este mes.</p>'}
+  <div class="acts"><button class="rd" onclick="abrirNum(${c.num});ir('comprobante')">Comprobante</button><button onclick="abrirNum(${c.num});ir('venta')">Editar</button><button onclick="marcarPagado(${c.num})">${pagado(c)?'Quitar pagado':'Marcar pagado'}</button></div></div>`).join(''):'<p class="empty" style="padding:14px">Sin ventas este mes.</p>'}
  </div>`;
 };
 function cajaBox(r,link){return `<div class="tbox" style="display:block;margin-top:${link?'12px':'0'};${link?'cursor:pointer':''}" ${link?`onclick="RMES=null;ir('ventas')"`:''}>
@@ -760,7 +760,7 @@ PINTA.ajustes=()=>{
   <button class="btn sl" onclick="respaldo()">Descargar respaldo</button>
   <p class="lab">Este equipo</p>
   <button class="btn sl" onclick="recargarTodo()">Volver a descargar todo desde la planilla</button>
-  <p class="hint" style="text-align:left">Versión 18 · En este equipo: ${COTS().length} cotización(es), ${COTS().filter(c=>c.venta&&c.venta.orden).length} venta(s)${Object.keys(PEND).length?' · '+Object.keys(PEND).length+' por subir':''} · Última descarga de la planilla: ${LS.get('rs-ult',0)?new Date(LS.get('rs-ult',0)).toLocaleString('es-CL'):'nunca'}</p>
+  <p class="hint" style="text-align:left">Versión 19 · En este equipo: ${COTS().length} cotización(es), ${COTS().filter(c=>c.venta&&c.venta.orden).length} venta(s)${Object.keys(PEND).length?' · '+Object.keys(PEND).length+' por subir':''} · Última descarga de la planilla: ${LS.get('rs-ult',0)?new Date(LS.get('rs-ult',0)).toLocaleString('es-CL'):'nunca'}</p>
   <button class="btn sl" onclick="if(confirm('¿Cerrar sesión en este equipo? Te pedirá el PIN de nuevo.')){LS.set('rs-pin','');location.reload()}">Cerrar sesión (pedir PIN)</button>
  </div>`;
 };

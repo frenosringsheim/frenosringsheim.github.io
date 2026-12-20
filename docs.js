@@ -9,14 +9,16 @@ const TIENDA_WA = '+56 9 8746 2153';
 
 function pagoMPDe(q) { return typeof pagoRef === 'function' && typeof refVenta === 'function' ? pagoRef(refVenta(q)) : null }
 function pagado(q) {
-  const V = q && q.venta; if (!V || !V.orden || !V.pago || V.pago === 'Pendiente') return false;
+  const V = q && q.venta; if (!V || !V.orden) return false;
+  if (V.pagado === true) return true; if (V.pagado === false) return false; // marcado a mano
+  if (!V.pago || V.pago === 'Pendiente') return false;
   if (V.pago === 'Link de pago') return num(V.recibido) > 0 || !!pagoMPDe(q);
   return true;
 }
 function selloHTML(q) {
   if (!pagado(q)) return '';
   const V = q.venta, mp = pagoMPDe(q);
-  const f = mp && mp.fecha ? dmy(String(mp.fecha).slice(0, 10)) : dmy(V.fecha);
+  const f = mp && mp.fecha ? dmy(String(mp.fecha).slice(0, 10)) : V.pagadoFecha ? dmy(V.pagadoFecha) : dmy(V.fecha);
   const como = V.pago === 'Link de pago' ? 'Mercado Pago' : V.pago;
   return `<div class="sello"><b>PAGADO</b><small>${esc(f)} · ${esc(como)}</small></div>`;
 }
@@ -37,22 +39,42 @@ function etiquetaHTML(q) {
   const tipo = q.despacho && q.despacho.tipo === 'Punto Blue Express' ? 'RETIRO EN PUNTO BLUE EXPRESS' : q.despacho && q.despacho.tipo === 'Contra entrega' ? 'CONTRA ENTREGA' : 'DESPACHO A DOMICILIO';
   const cobrar = q.despacho && q.despacho.tipo === 'Contra entrega' && !pagado(q);
   const seg = String(V.seguimiento || '').trim();
+  const d = etqDatos(q), comp = V.nombre || q.cliente || '', otro = comp && norm(comp) !== norm(d.nombre);
   return `<div class="et" id="qq">
   <div class="eth"><img src="img/logo.png"><div><b>ORDEN N° ${esc(V.orden)}</b><small>${dmy(V.fecha)}${q.pedidoWeb ? ' · Pedido ' + esc(q.pedidoWeb) : ''}</small></div></div>
   <div class="etp">${tipo}</div>
   <div class="etd"><small>DESTINATARIO</small>
-   <b class="etn">${esc(V.nombre || q.cliente || 'Cliente')}</b>
-   <p class="edir">${esc(V.direccion || (q.despacho && q.despacho.direccion) || '')}</p>
-   <p class="etel">Tel. ${esc(V.tel || q.telefono || '—')}${V.rut ? ' · RUT ' + esc(V.rut) : ''}</p></div>
-  <div class="etg"><div><small>CONTENIDO</small><b>Repuestos de freno</b></div><div><small>BULTOS</small><b>1</b></div><div><small>${cobrar ? 'COBRAR AL ENTREGAR' : 'PAGO'}</small><b${cobrar ? ' style="color:#c8102e"' : ''}>${cobrar ? fmt(totVenta(q).total) : pagado(q) ? 'PAGADO' : 'Por confirmar'}</b></div></div>
+   <b class="etn">${esc(d.nombre || 'Cliente')}</b>
+   <p class="edir">${esc(d.dir)}</p>
+   <p class="etel">Tel. ${esc(d.tel || '—')}${!otro && V.rut ? ' · RUT ' + esc(V.rut) : ''}</p>
+   ${d.nota ? `<p class="etno">${esc(d.nota)}</p>` : ''}${otro ? `<p class="etco">Compró: ${esc(comp)}</p>` : ''}</div>
+  <div class="etg"><div><small>CONTENIDO</small><b>Repuestos de freno</b></div><div><small>BULTOS</small><b>${esc(d.bultos)}</b></div><div><small>${cobrar ? 'COBRAR AL ENTREGAR' : 'PAGO'}</small><b${cobrar ? ' style="color:#c8102e"' : ''}>${cobrar ? fmt(totVenta(q).total) : pagado(q) ? 'PAGADO' : 'Por confirmar'}</b></div></div>
   ${seg ? `<div class="etb"><small>N° DE SEGUIMIENTO BLUE EXPRESS</small>${barrasSVG(seg, 62)}<b>${esc(seg)}</b></div>` : `<div class="etb"><small>ORDEN</small>${barrasSVG('RS' + V.orden, 52)}<b>RS${esc(V.orden)}</b></div>`}
   <div class="etr"><small>REMITENTE</small><b>FRENOS RINGSHEIM</b><span>WhatsApp ${TIENDA_WA} · www.frenosringsheim.cl</span>${v.patente || vehTxt(v) ? `<span>Ref.: ${esc([vehTxt(v), v.patente].filter(Boolean).join(' · '))}</span>` : ''}</div>
  </div>`;
 }
 
 let ETQ = null;
-async function etiqueta(n) {
+function etqDatos(c) { const V = c.venta || {}, e = V.etq || {};
+  return { nombre: e.nombre != null ? e.nombre : (V.nombre || c.cliente || ''), tel: e.tel != null ? e.tel : (V.tel || c.telefono || ''), dir: e.dir != null ? e.dir : (V.direccion || (c.despacho && c.despacho.direccion) || ''), nota: e.nota || '', bultos: e.bultos || 1 } }
+function etiqueta(n) {
   const c = typeof abrirNum === 'function' ? (abrirNum(n), Q) : null; if (!c || !c.venta) return toast('No encontré la venta');
+  const d = etqDatos(c), comp = c.venta.nombre || c.cliente || '';
+  let m = $('etqm'); if (!m) { m = document.createElement('div'); m.id = 'etqm'; document.body.appendChild(m) }
+  m.innerHTML = `<div class="etqb"><p class="lab" style="margin-top:0">Etiqueta · Orden ${esc(c.venta.orden)}</p>
+   <p class="hint" style="text-align:left;margin:0 0 6px">Compró: <b>${esc(comp || '—')}</b>. Si recibe otra persona, cambia el nombre y su teléfono.</p>
+   <div class="f"><small>Quién recibe</small><input id="etN" value="${esc(d.nombre)}"></div>
+   <div class="f"><small>Teléfono de quien recibe</small><input id="etT" inputmode="tel" value="${esc(d.tel)}"></div>
+   <div class="f"><small>Dirección, número/depto y comuna</small><input id="etD" value="${esc(d.dir)}"></div>
+   <div class="f"><small>Nota para el despacho (opcional)</small><input id="etO" placeholder="Ej: dejar en conserjería, timbre 43" value="${esc(d.nota)}"></div>
+   <div class="f"><small>Bultos</small><input id="etB" inputmode="numeric" value="${esc(d.bultos)}"></div>
+   <button class="btn red" onclick="etqGenerar(${c.num})">Ver etiqueta</button>
+   <button class="btn sl" onclick="$('etqm').remove()">Cancelar</button></div>`;
+}
+async function etqGenerar(n) {
+  abrirNum(n); const c = Q; if (!c || !c.venta) return;
+  c.venta.etq = { nombre: $('etN').value.trim(), tel: $('etT').value.trim(), dir: $('etD').value.trim(), nota: $('etO').value.trim(), bultos: Math.max(1, parseInt($('etB').value, 10) || 1) };
+  guardarQ();
   toast('Preparando etiqueta…');
   try {
     $('qbox').innerHTML = etiquetaHTML(c);
@@ -72,7 +94,7 @@ function verEtiqueta(orden) {
   m.innerHTML = `<div class="etqb"><p class="lab" style="margin-top:0">Etiqueta 10 x 15 cm · Orden ${esc(orden)}</p><img src="${ETQ.img}" alt="Etiqueta">
    <div class="g2"><button class="btn red" onclick="etqAccion('compartir')">Compartir / Imprimir</button><button class="btn sl" onclick="etqAccion('bajar')">Descargar PDF</button></div>
    <p class="hint" style="text-align:left">Al imprimir, elige tamaño de papel 10 x 15 cm (4 x 6") y escala 100 %.</p>
-   <button class="btn sl" onclick="$('etqm').remove()">Cerrar</button></div>`;
+   <div class="g2"><button class="btn sl" onclick="etiqueta(${Q.num})">Editar datos</button><button class="btn sl" onclick="$('etqm').remove()">Cerrar</button></div></div>`;
 }
 async function etqAccion(a) {
   if (!ETQ) return;
@@ -80,4 +102,14 @@ async function etqAccion(a) {
   const u = URL.createObjectURL(ETQ.file);
   if (a === 'compartir') { window.open(u, '_blank'); return }
   const x = document.createElement('a'); x.href = u; x.download = ETQ.file.name; document.body.appendChild(x); x.click(); x.remove();
+}
+
+// Marcar o quitar "pagado" a mano (transferencias, o links de pago que Mercado Pago no avisó).
+function marcarPagado(n) {
+  abrirNum(n); if (!Q || !Q.venta) return toast('No encontré la venta');
+  const ya = pagado(Q);
+  if (ya && !confirm('¿Quitar el timbre PAGADO de la orden ' + Q.venta.orden + '?')) return;
+  Q.venta.pagado = !ya; if (!ya) Q.venta.pagadoFecha = hoyISO(); else delete Q.venta.pagadoFecha;
+  guardarQ(); toast(ya ? 'Orden ' + Q.venta.orden + ': ya no figura como pagada' : 'Orden ' + Q.venta.orden + ' marcada como PAGADA');
+  if ($('ll') && typeof pintaL === 'function') pintaL(); else if (PINTA.ventas) PINTA.ventas();
 }
