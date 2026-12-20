@@ -1,0 +1,94 @@
+// Frenos Ringsheim · Pagos con Mercado Pago (Checkout Pro).
+//   POST /api/pago/pedido  {num}              arma el pago de un pedido de la tienda (precio desde la planilla) → {url}
+//   POST /api/pago/link    {pin, ref, titulo, total, nombre}  link de pago para una venta del cotizador → {url}
+//   POST /api/pago/webhook                     Mercado Pago avisa un pago: se registra en la planilla (pestaña "Pagos MP") y llega el aviso al celular
+// Secretos en Cloudflare: MP_TOKEN, AVISO_KEY, PIN_HASH.
+const PUENTE = 'https://script.google.com/macros/s/AKfycbziqdZ4u_LEWRFHC4aUmIlQ-7cTntS5Fi8VFk29_wTizFRyyO_5jKgW3LkKOycGsqKF9g/exec';
+const SITIO = 'https://ringsheim-cotizador.pages.dev';
+const TIENDA = 'https://www.frenosringsheim.cl';
+const ORIGENES = [TIENDA, 'https://frenosringsheim.cl', 'https://frenos-ringsheim.pages.dev'];
+const cors = req => { const o = req.headers.get('origin') || ''; return ORIGENES.includes(o) || /\.frenos-ringsheim\.pages\.dev$/.test(o) ? { 'access-control-allow-origin': o, 'access-control-allow-methods': 'POST, OPTIONS', 'access-control-allow-headers': 'content-type', vary: 'origin' } : {} };
+const json = (o, status = 200, h = {}) => new Response(JSON.stringify(o), { status, headers: Object.assign({ 'content-type': 'application/json', 'cache-control': 'no-store' }, h) });
+async function sha(t) { return [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(String(t))))].map(x => x.toString(16).padStart(2, '0')).join(''); }
+async function puente(env, fn, datos) {
+  const r = await fetch(PUENTE, { method: 'POST', headers: { 'content-type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ fn, key: env.AVISO_KEY, datos }), redirect: 'follow' });
+  const d = await r.json(); if (!d.ok) throw new Error(d.error || 'Error de la planilla'); return d.data;
+}
+// ---------- Envío (mismos precios que el carro de la tienda) ----------
+const COMUNAS_CL={
+ '01':'Iquique|Alto Hospicio|Pozo Almonte|Camiña|Colchane|Huara|Pica',
+ '02':'Antofagasta|Mejillones|Sierra Gorda|Taltal|Calama|Ollagüe|San Pedro de Atacama|Tocopilla|María Elena',
+ '03':'Copiapó|Caldera|Tierra Amarilla|Chañaral|Diego de Almagro|Vallenar|Alto del Carmen|Freirina|Huasco',
+ '04':'La Serena|Coquimbo|Andacollo|La Higuera|Paiguano|Vicuña|Illapel|Canela|Los Vilos|Salamanca|Ovalle|Combarbalá|Monte Patria|Punitaqui|Río Hurtado',
+ '05':'Valparaíso|Casablanca|Concón|Juan Fernández|Puchuncaví|Quintero|Viña del Mar|Isla de Pascua|Los Andes|Calle Larga|Rinconada|San Esteban|La Ligua|Cabildo|Papudo|Petorca|Zapallar|Quillota|Calera|Hijuelas|La Cruz|Nogales|San Antonio|Algarrobo|Cartagena|El Quisco|El Tabo|Santo Domingo|San Felipe|Catemu|Llaillay|Panquehue|Putaendo|Santa María|Quilpué|Limache|Olmué|Villa Alemana',
+ '06':'Rancagua|Codegua|Coinco|Coltauco|Doñihue|Graneros|Las Cabras|Machalí|Malloa|Mostazal|Olivar|Peumo|Pichidegua|Quinta de Tilcoco|Rengo|Requínoa|San Vicente|Pichilemu|La Estrella|Litueche|Marchihue|Navidad|Paredones|San Fernando|Chépica|Chimbarongo|Lolol|Nancagua|Palmilla|Peralillo|Placilla|Pumanque|Santa Cruz',
+ '07':'Talca|Constitución|Curepto|Empedrado|Maule|Pelarco|Pencahue|Río Claro|San Clemente|San Rafael|Cauquenes|Chanco|Pelluhue|Curicó|Hualañé|Licantén|Molina|Rauco|Romeral|Sagrada Familia|Teno|Vichuquén|Linares|Colbún|Longaví|Parral|Retiro|San Javier|Villa Alegre|Yerbas Buenas',
+ '08':'Concepción|Coronel|Chiguayante|Florida|Hualqui|Lota|Penco|San Pedro de la Paz|Santa Juana|Talcahuano|Tomé|Hualpén|Lebu|Arauco|Cañete|Contulmo|Curanilahue|Los Alamos|Tirúa|Los Angeles|Antuco|Cabrero|Laja|Mulchén|Nacimiento|Negrete|Quilaco|Quilleco|San Rosendo|Santa Bárbara|Tucapel|Yumbel|Alto Biobío',
+ '09':'Temuco|Carahue|Cunco|Curarrehue|Freire|Galvarino|Gorbea|Lautaro|Loncoche|Melipeuco|Nueva Imperial|Padre Las Casas|Perquenco|Pitrufquén|Pucón|Saavedra|Teodoro Schmidt|Toltén|Vilcún|Villarrica|Cholchol|Angol|Collipulli|Curacautín|Ercilla|Lonquimay|Los Sauces|Lumaco|Purén|Renaico|Traiguén|Victoria',
+ '10':'Puerto Montt|Calbuco|Cochamó|Fresia|Frutillar|Los Muermos|Llanquihue|Maullín|Puerto Varas|Castro|Ancud|Chonchi|Curaco de Vélez|Dalcahue|Puqueldón|Queilén|Quellón|Quemchi|Quinchao|Osorno|Puerto Octay|Purranque|Puyehue|Río Negro|San Juan de la Costa|San Pablo|Chaitén|Futaleufú|Hualaihué|Palena',
+ '11':'Coyhaique|Lago Verde|Aysén|Cisnes|Guaitecas|Cochrane|O’Higgins|Tortel|Chile Chico|Río Ibáñez',
+ '12':'Punta Arenas|Laguna Blanca|Río Verde|San Gregorio|Cabo de Hornos|Antártica|Porvenir|Primavera|Timaukel|Natales|Torres del Paine',
+ '13':'Santiago|Cerrillos|Cerro Navia|Conchalí|El Bosque|Estación Central|Huechuraba|Independencia|La Cisterna|La Florida|La Granja|La Pintana|La Reina|Las Condes|Lo Barnechea|Lo Espejo|Lo Prado|Macul|Maipú|Ñuñoa|Pedro Aguirre Cerda|Peñalolén|Providencia|Pudahuel|Quilicura|Quinta Normal|Recoleta|Renca|San Joaquín|San Miguel|San Ramón|Vitacura|Puente Alto|Pirque|San José de Maipo|Colina|Lampa|Tiltil|San Bernardo|Buin|Calera de Tango|Paine|Melipilla|Alhué|Curacaví|María Pinto|San Pedro|Talagante|El Monte|Isla de Maipo|Padre Hurtado|Peñaflor',
+ '14':'Valdivia|Corral|Lanco|Los Lagos|Máfil|Mariquina|Paillaco|Panguipulli|La Unión|Futrono|Lago Ranco|Río Bueno',
+ '15':'Arica|Camarones|Putre|General Lagos',
+ '16':'Chillán|Bulnes|Chillán Viejo|El Carmen|Pemuco|Pinto|Quillón|San Ignacio|Yungay|Quirihue|Cobquecura|Coelemu|Ninhue|Portezuelo|Ranquil|Treguaco|San Carlos|Coihueco|Ñiquén|San Fabián|San Nicolás'};
+const ZONA_DE={'13':0,'05':1,'06':1,'07':1,'04':2,'16':2,'08':2,'09':2,'03':3,'14':3,'10':3,'15':4,'01':4,'02':4,'11':5,'12':5};
+const norm = s => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase().trim().replace(/\s+/g, ' ').replace(/’/g, "'");
+const comunaDe = t => { const k = norm(t); for (const [r, l] of Object.entries(COMUNAS_CL)) for (const n of l.split('|')) if (norm(n) === k) return { n, r }; return null };
+// La tienda guarda la comuna así: "Maipú · Punto Blue Express · envío $2.990".
+async function envioDe(comuna) {
+  const p = String(comuna || '').replace(/\s*·\s*envío .*$/i, '').split('·').map(x => x.trim());
+  const c = comunaDe(p[0]); if (!c) return null;
+  const tipo = /punto/i.test(p[1] || '') ? 'punto' : /contra/i.test(p[1] || '') ? 'contra' : 'domicilio';
+  const r = await fetch(PUENTE + '?f=envio', { redirect: 'follow' }); const E = (await r.json()).data || {};
+  if (tipo === 'contra') return (E.contra || []).some(x => { const y = comunaDe(x); return y && y.n === c.n }) ? { valor: Number(E.contraValor) || 0, txt: 'Despacho contra entrega (' + c.n + ')' } : null;
+  const dom = Number((E.domicilio || [])[ZONA_DE[c.r]]) || 0; if (!dom) return null;
+  return { valor: Math.max(0, dom - (tipo === 'punto' ? Number(E.PUNTO) || 0 : 0)), txt: (tipo === 'punto' ? 'Envío a punto Blue Express (' : 'Envío Blue Express a domicilio (') + c.n + ')' };
+}
+async function preferencia(env, ref, items, payer, volver) {
+  const r = await fetch('https://api.mercadopago.com/checkout/preferences', { method: 'POST', headers: { Authorization: 'Bearer ' + env.MP_TOKEN, 'content-type': 'application/json' },
+    body: JSON.stringify({ items, external_reference: ref, payer, statement_descriptor: 'FRENOS RINGSHEIM', notification_url: SITIO + '/api/pago/webhook',
+      back_urls: { success: volver + 'pago=ok&ref=' + encodeURIComponent(ref), pending: volver + 'pago=pendiente&ref=' + encodeURIComponent(ref), failure: volver + 'pago=error&ref=' + encodeURIComponent(ref) }, auto_return: 'approved' }) });
+  const d = await r.json(); if (!r.ok) throw new Error('Mercado Pago: ' + (d.message || r.status)); return d.init_point;
+}
+export async function onRequestOptions({ request }) { return new Response(null, { status: 204, headers: cors(request) }); }
+export async function onRequestPost({ request, env, params }) {
+  const h = cors(request); const a = params.accion;
+  try {
+    if (a === 'webhook') return await webhook(request, env);
+    let b; try { b = await request.json(); } catch (e) { return json({ error: 'Datos inválidos' }, 400, h); }
+    if (!env.MP_TOKEN) return json({ error: 'El pago con Mercado Pago aún no está activo' }, 503, h);
+    if (a === 'pedido') {
+      const num = String(b.num || ''); if (!/^W-\d{1,7}$/.test(num)) return json({ error: 'Pedido no válido' }, 400, h);
+      const p = await puente(env, 'pedidoPago', { num });
+      const hayPast = p.items.some(i => i.categoria === 'pastillas');
+      const items = p.items.map(i => { const dsc = hayPast && i.categoria === 'liquido' && i.precio > 0; const pu = dsc ? Math.round(i.precio * 0.9) : Math.round(i.precio);
+        return { id: String(i.cod), title: (String(i.nombre) + ' ' + String(i.marca)).slice(0, 120), quantity: Math.max(1, Number(i.cant) || 1), unit_price: pu, currency_id: 'CLP' } });
+      const e = await envioDe(p.comuna); if (!e) return json({ error: 'El envío a tu comuna lo confirmamos por WhatsApp' }, 409, h);
+      if (e.valor) items.push({ id: 'envio', title: e.txt, quantity: 1, unit_price: e.valor, currency_id: 'CLP' });
+      const url = await preferencia(env, num, items, p.nombre ? { name: String(p.nombre).slice(0, 60) } : undefined, TIENDA + '/?');
+      return json({ url, total: items.reduce((s, i) => s + i.quantity * i.unit_price, 0) }, 200, h);
+    }
+    if (a === 'link') {
+      if (!env.PIN_HASH || (await sha(b.pin || '')) !== env.PIN_HASH) return json({ error: 'PIN incorrecto' }, 401, h);
+      const total = Math.round(Number(b.total) || 0), ref = String(b.ref || ''); if (!total || !/^[A-Z]-\d{1,7}$/.test(ref)) return json({ error: 'Faltan datos' }, 400, h);
+      const url = await preferencia(env, ref, [{ id: ref, title: String(b.titulo || 'Repuestos de freno').slice(0, 120), quantity: 1, unit_price: total, currency_id: 'CLP' }], undefined, TIENDA + '/?');
+      return json({ url }, 200, h);
+    }
+    return json({ error: 'No existe' }, 404, h);
+  } catch (e) { return json({ error: String(e.message || e) }, 502, h); }
+}
+// Mercado Pago manda el id del pago; se pide el pago a Mercado Pago (así nadie puede inventarlo) y se registra.
+async function webhook(request, env) {
+  const u = new URL(request.url); let b = {}; try { b = await request.json(); } catch (e) {}
+  const tipo = b.type || b.topic || u.searchParams.get('type') || u.searchParams.get('topic');
+  const id = (b.data && b.data.id) || u.searchParams.get('data.id') || u.searchParams.get('id');
+  if (tipo !== 'payment' || !id || !env.MP_TOKEN) return json({ ok: true });
+  const r = await fetch('https://api.mercadopago.com/v1/payments/' + encodeURIComponent(id), { headers: { Authorization: 'Bearer ' + env.MP_TOKEN } });
+  if (!r.ok) return json({ ok: false }, 500);
+  const p = await r.json(); const td = p.transaction_details || {};
+  await puente(env, 'pagoMP', { id: String(p.id), ref: String(p.external_reference || ''), estado: String(p.status || ''), monto: Number(p.transaction_amount) || 0,
+    recibido: Number(td.net_received_amount) || 0, fecha: String(p.date_approved || p.date_created || ''), medio: String(p.payment_method_id || ''), cuotas: Number(p.installments) || 1,
+    pagador: [p.payer && p.payer.first_name, p.payer && p.payer.last_name].filter(Boolean).join(' ') || String((p.payer && p.payer.email) || '') });
+  return json({ ok: true });
+}
