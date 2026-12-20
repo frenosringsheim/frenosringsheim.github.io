@@ -583,7 +583,7 @@ PINTA.venta=()=>{
  <p class="lab">2 · Cliente</p>
  <div class="vg">${fv('Nombre','nombre')}${fv('Teléfono','tel','+56 9 ...','tel')}${fv('RUT (opcional)','rut')}${fv('Correo (opcional)','correo','','email')}</div>
  <p class="lab">3 · Pago</p>${opciones('pago',PAGOS,V.pago)}
- ${V.pago==='Link de pago'?`<div class="f" style="margin-top:8px"><small>Monto recibido (lo que te llegó de Mercado Pago, solo para ti)</small><input inputmode="numeric" placeholder="$0" value="${num(V.recibido)?fmt(V.recibido):''}" onchange="Q.venta.recibido=num(this.value)||'';this.value=Q.venta.recibido?fmt(Q.venta.recibido):'';pintaTV()"></div><p class="hint" style="text-align:left;margin:6px 0 0">La diferencia con el total es la comisión del link y se descuenta de tu ganancia.</p>`:''}
+ ${V.pago==='Link de pago'?`<div class="f" style="margin-top:8px"><small>Monto recibido (lo que te llegó de Mercado Pago, solo para ti)</small><input inputmode="numeric" placeholder="$0" value="${num(V.recibido)?fmt(V.recibido):''}" onchange="Q.venta.recibido=num(this.value)||'';this.value=Q.venta.recibido?fmt(Q.venta.recibido):'';pintaTV()"></div><p class="hint" style="text-align:left;margin:6px 0 0">La diferencia con el total es la comisión del link y se descuenta de tu ganancia. <a href="#" id="mpb" onclick="mpTraer();return false" style="color:var(--rojo);font-weight:700">Traer de Mercado Pago</a></p>`:''}
  <p class="lab">4 · Entrega</p>${opciones('entrega',ENTREGAS,V.entrega)}
  ${V.entrega==='Envío a domicilio'?`<div class="f" style="margin-top:8px"><small>Dirección, número/depto y comuna</small><input value="${esc(V.direccion)}" oninput="Q.venta.direccion=this.value"></div>
   <div class="opt" style="margin-top:8px"><button class="${gratis(V)?'on':''}" onclick="Q.venta.envioCobro=gratis(Q.venta)?(Q.despacho&&Q.despacho.valor||0):0;PINTA.venta()">${gratis(V)?'✓ ':''}Envío gratis (lo pago yo)</button></div>
@@ -600,6 +600,16 @@ function elegir(i,oi){const V=Q.venta;V.sel[i]=oi;if(oi>=0){const o=Q.grupos[i].
 function cajaHTML(T){return `<div style="display:block;border-top:1px solid #d9dcdf;margin-top:6px;padding-top:8px">
  <div style="display:flex;justify-content:space-between;align-items:baseline;color:var(--verde);font:800 21px 'Barlow Condensed';letter-spacing:.03em"><span>GANANCIA EN CAJA</span><span>${fmt(T.caja)}</span></div>
  <p style="margin:4px 0 0;font-size:12.5px;line-height:1.45;color:#6d7177;text-align:left">Cobras ${fmt(T.total)} y pagas ${fmt(Math.round(T.costo*(1+IVA()/100)))} al proveedor${T.genv!=null&&T.env-T.genv>0?` y ${fmt(T.env-T.genv)} de envío`:''}${T.com?` y ${fmt(T.com)} de comisión del link`:''}. Ojo: aparta <b style="color:#b30d29">${fmt(T.ivaSII)}</b> de IVA para el SII.</p></div>`}
+// Busca en Mercado Pago el pago aprobado por el total de la venta y llena "Monto recibido".
+async function mpTraer(){const b=$('mpb');const T=totVenta(Q);if(!T.total)return toast('Primero elige los productos de la venta');
+ if(b)b.textContent='Buscando en Mercado Pago…';
+ try{const r=await fetch('/api/mp',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({pin:PIN,monto:T.total,fecha:Q.venta.fecha||hoyISO()})});
+  if(r.status===404||r.status===405)throw new Error('esto funciona en la dirección nueva del cotizador (ringsheim-cotizador.pages.dev)');
+  const d=await r.json();if(!r.ok)throw new Error(d.error||r.status);
+  if(!d.pagos.length)throw new Error('no encontré un pago aprobado por '+fmt(T.total)+' cerca de esa fecha');
+  const p=d.pagos[0];Q.venta.recibido=Math.round(Number(p.recibido)||0);Q.venta.mpId=p.id;PINTA.venta();
+  toast(`Mercado Pago: te llegaron ${fmt(Q.venta.recibido)} de ${fmt(p.monto)}${p.pagador?' ('+p.pagador+')':''}${d.pagos.length>1?`. Había ${d.pagos.length} pagos de ese monto: usé el más reciente, revísalo`:''}`,7000)}
+ catch(e){toast('No se pudo: '+e.message,7000);if(b)b.textContent='Traer de Mercado Pago'}}
 function pintaTV(){const el=$('tv');if(!el)return;const T=totVenta(Q);
  el.innerHTML=`<div><span>Productos</span><b>${fmt(T.prod)}</b></div>${T.env?`<div><span>Despacho</span><b>${fmt(T.env)}</b></div>`:gratis(Q.venta)?`<div><span>Despacho</span><b style="color:var(--verde)">GRATIS</b></div>`:''}<div class="g"><span>TOTAL</span><span>${fmt(T.total)}</span></div>
  <div style="font-size:12.5px;color:var(--gris)"><span>Neto ${fmt(T.neto)} + IVA ${fmt(T.ivaM)}</span></div>
