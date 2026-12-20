@@ -89,7 +89,7 @@ export async function onRequestPost({ request, env, params }) {
     // Un solo paso (más rápido): guarda el pedido en la planilla y arma el pago con lo que la planilla devuelve.
     if (a === 'crear') {
       const tabla = tablaEnvio();
-      const r = await fetch(PUENTE, { method: 'POST', headers: { 'content-type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ fn: 'pedido', datos: b.datos || {} }), redirect: 'follow' });
+      const r = await fetch(PUENTE, { method: 'POST', headers: { 'content-type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ fn: 'pedido', datos: Object.assign({}, b.datos || {}, { pago: 'mp' }) }), redirect: 'follow' });
       const d = await r.json(); if (!d.ok) return json({ error: d.error || 'No se pudo guardar el pedido' }, 400, h);
       if (!d.data.items) return json({ num: d.data.num, error: 'Falta actualizar la planilla' }, 409, h);
       try { return json(Object.assign({ num: d.data.num }, await cobroPedido(env, d.data.num, d.data, tabla)), 200, h); }
