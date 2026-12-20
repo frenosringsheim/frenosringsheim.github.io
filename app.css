@@ -128,3 +128,8 @@ body.inicio .top{display:none}
 .tref.gira svg{animation:gira .8s linear infinite}@keyframes gira{to{transform:rotate(360deg)}}
 .cst{display:grid;grid-template-columns:minmax(0,260px) 1fr;gap:8px;align-items:center;padding:6px 10px 2px}.cst .f{padding:2px 8px}.cst .f input{font-size:15px}.gl{font-size:12.5px;line-height:1.35}
 @media(max-width:600px){.cst{grid-template-columns:1fr}}
+.tback{border:1.5px solid #d5d8dc;background:#fff;border-radius:99px;padding:5px 12px;font:700 13.5px Barlow,sans-serif;color:#33363a;cursor:pointer;white-space:nowrap;flex:none}
+.nb{display:inline-block;min-width:18px;padding:0 5px;border-radius:99px;background:var(--rojo);color:#fff;font-size:11px;line-height:18px}
+.opt button.on .nb{background:#fff;color:var(--rojo)}
+.res small.orig{display:inline-block;margin-top:5px;background:#f1f2f4;color:#55595f;border-radius:7px;padding:2px 8px;font-weight:600}
+.seg{display:inline-block;margin-top:6px;background:#fff6e0;border:1px solid #f0d58a;color:#7a5400;border-radius:8px;padding:3px 9px;font-size:12.5px;font-weight:700}.seg a{color:var(--rojo);cursor:pointer;margin-left:6px;border-left:1px solid #f0d58a;padding-left:8px}

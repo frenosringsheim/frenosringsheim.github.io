@@ -519,8 +519,10 @@ function envioWeb(c) { c = String(c || ''); const m = c.match(/envío \$([\d.]+)
   if (FILTRO === 'Carros') { const b = norm(BUSCA.trim()); const cs = CWV().filter(c => !b || norm([c.wa, c.nombre, c.patente, c.comuna].join(' ')).includes(b));
     $('ll').innerHTML = cs.length ? `<p class="lab">Carros abandonados</p><p style="font-size:12.5px;color:#7a7e84;margin:0 0 4px">Clientes que dejaron su WhatsApp y no confirmaron el pedido en 30 minutos. Escríbeles una sola vez. Si confirman, el carro se borra solo.</p>` + cs.map(cwTarjeta).join('') : `<p class="empty">No hay carros abandonados</p>`; return }
   if (FILTRO !== 'Web') return _pintaL();
-  const b = norm(BUSCA.trim()); const ps = PWV().filter(p => !b || norm([p.id, p.patente, p.nombre].join(' ')).includes(b));
-  $('ll').innerHTML = ps.length ? `<p class="lab">Pedidos de la tienda</p>` + ps.map(pwTarjeta).join('') : `<p class="empty">Aún no llegan pedidos de la tienda</p>` } }
+  const b = norm(BUSCA.trim()); const ps = PWV().filter(p => p.estado !== 'Cotizado' && (!b || norm([p.id, p.patente, p.nombre].join(' ')).includes(b)));
+  // Un pedido ya cotizado vive en su cotización (Pendientes o Vendidas): aquí no se repite.
+  const nc = PWV().filter(p => p.estado === 'Cotizado').length;
+  $('ll').innerHTML = (ps.length ? `<p class="lab">Pedidos de la tienda</p>` + ps.map(pwTarjeta).join('') : `<p class="empty">No hay pedidos web por revisar</p>`) + (nc ? `<p class="hint">${nc} pedido${nc > 1 ? 's' : ''} ya pasado${nc > 1 ? 's' : ''} a cotización: búscalo${nc > 1 ? 's' : ''} en Pendientes o Vendidas.</p>` : '') } }
 // Al guardar una cotización que vino de la web, el pedido queda "Cotizado".
 { const _g = guardarQ; guardarQ = function () { _g(); if (Q && Q.pedidoWeb && Q.num) { const p = PW.find(x => x.id === Q.pedidoWeb); if (p && p.estado === 'Nuevo') pwMarcar(p.id, 'Cotizado', Q.num) }
   if (Q && Q.carroWeb && Q.num) { const c = CW.find(x => x.wa === Q.carroWeb); if (c && !c.cot) cwMarcar(c.wa, 'Cotizado', Q.num) } } }
