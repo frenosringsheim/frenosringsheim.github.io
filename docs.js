@@ -58,10 +58,10 @@ async function etiqueta(n) {
     $('qbox').innerHTML = etiquetaHTML(c);
     await Promise.all([cargarLibs(), ...[...$('qbox').querySelectorAll('img')].map(i => i.complete ? 1 : new Promise(r => { i.onload = i.onerror = r }))]);
     if (document.fonts) await Promise.all(["800 30px 'Barlow Condensed'", "700 20px 'Barlow Condensed'", "600 16px Barlow", "400 13px Barlow"].map(f => document.fonts.load(f).catch(() => {})));
-    const cv = await html2canvas($('qq'), { scale: 4, backgroundColor: '#ffffff', logging: false });
+    const cv = await html2canvas($('qq'), { scale: 3, backgroundColor: '#ffffff', logging: false });
     $('qbox').innerHTML = '';
     const { jsPDF } = window.jspdf; const pdf = new jsPDF({ unit: 'mm', format: [100, 150], orientation: 'portrait' });
-    pdf.addImage(cv.toDataURL('image/png'), 'PNG', 0, 0, 100, 150);
+    pdf.addImage(cv.toDataURL('image/jpeg', 0.92), 'JPEG', 0, 0, 100, 150);
     const nom = 'Etiqueta-Orden-' + c.venta.orden + '.pdf';
     ETQ = { file: new File([pdf.output('blob')], nom, { type: 'application/pdf' }), img: cv.toDataURL('image/jpeg', 0.9) };
     verEtiqueta(c.venta.orden);
