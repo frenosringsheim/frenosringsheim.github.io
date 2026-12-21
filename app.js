@@ -393,7 +393,7 @@ function cotHTML(q){
  <div class="sec"><span>Calidades disponibles</span>${q.descuento>0?`<span class="dto">${esc(q.descuento)}% DE DESCUENTO</span>`:''}</div>
  ${q.grupos.map(g=>{const d=dtoQ(q,g);return `<div class="gh"><span>${esc(g.titulo)}${d&&d!=q.descuento?`<span class="dto">-${d}%</span>`:''}</span><em>${d?'Precio con descuento':'Precio'}</em></div>${g.opciones.map(o=>`<div class="it"><span class="nm">${esc(o.nombre)}</span>${d?`<s>${fmt(o.precio)}</s>`:''}<b>${fmt(conDto(o.precio,d))}</b></div>`).join('')}`}).join('')}
  ${D&&(D.valor||D.direccion||D.tipo)?`<div class="gh"><span>${D.tipo==='Punto Blue Express'?'Envío a punto Blue Express':D.tipo==='Contra entrega'?'Despacho contra entrega':'Despacho a domicilio'}</span></div><div class="it"><span class="nm">${esc(D.direccion||D.tipo||'Envío a domicilio')}</span><b>${D.valor?fmt(D.valor):'Por confirmar'}</b></div>`:''}
- ${T.hay&&(T.desp||q.grupos.length>1)?`${T.desp?`<div class="re"><div class="su"><div><span>Productos${T.unico?'':' (más económicos)'}</span><b>${fmt(T.prod)}</b></div><div><span>Despacho</span><b>${fmt(T.desp)}</b></div></div></div>`:''}<div class="tt"><span>${T.unico?'TOTAL A PAGAR<small>IVA incluido</small>':'TOTAL DESDE<small>IVA incluido · según la calidad que elijas</small>'}</span><b>${fmt(T.total)}</b></div>`:''}
+ ${T.hay&&(T.desp||q.grupos.length>1)?`${T.desp&&T.unico?`<div class="re"><div class="su"><div><span>Productos</span><b>${fmt(T.prod)}</b></div><div><span>Despacho</span><b>${fmt(T.desp)}</b></div></div></div>`:''}<div class="tt"><span>${T.unico?'TOTAL A PAGAR<small>IVA incluido</small>':`TOTAL DESDE<small>${T.desp?'IVA y despacho incluidos':'IVA incluido'} · según la calidad que elijas</small>`}</span><b>${fmt(T.total)}</b></div>`:''}
  ${pie('Precios con<br>IVA incluido')}</div>`;
 }
 let LIBS=null;
@@ -639,7 +639,7 @@ function cbHTML(q){
  <div class="sec"><span>Detalle de la compra</span></div>
  ${T.L.map(l=>`<div class="it"><span class="nm"><small>${esc(l.titulo)}</small>${esc(l.nombre)}</span><b>${fmt(l.precio)}</b></div>`).join('')}
  ${envio?`<div class="it"><span class="nm"><small>Despacho</small>Envío a domicilio</span><b${T.env?'':' style="color:#1d8a4a"'}>${T.env?fmt(T.env):'GRATIS'}</b></div>`:''}
- ${V.factura||pagado(q)?`<div class="re${pagado(q)?' pg':''}${V.factura?'':' solo'}">${selloHTML(q)}${V.factura?`<div class="su"><div><span>Neto</span><b>${fmt(T.neto)}</b></div><div><span>IVA ${IVA()}%</span><b>${fmt(T.ivaM)}</b></div></div>`:''}</div>`:''}
+ ${V.factura||pagado(q)?`<div class="re${pagado(q)?' pg':''}">${selloHTML(q)}${V.factura?`<div class="su"><div><span>Neto</span><b>${fmt(T.neto)}</b></div><div><span>IVA ${IVA()}%</span><b>${fmt(T.ivaM)}</b></div></div>`:''}</div>`:''}
  <div class="tt"><span>${pagado(q)?'TOTAL PAGADO':'TOTAL A PAGAR'}<small>IVA incluido</small></span><b>${fmt(T.total)}</b></div>
  <div class="dos">${docDato('Forma de pago',V.pago,[])}${docDato('Entrega',V.entrega,[envio?V.direccion:'',V.seguimiento?'Seguimiento Blue Express: '+V.seguimiento:''])}</div>
  ${V.nota?`<div class="nota"><span class="lb">Nota</span>${esc(V.nota)}</div>`:''}
