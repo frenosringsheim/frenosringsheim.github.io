@@ -380,19 +380,21 @@ function listo(){
 }
 
 // ---------- Imagen de la cotización (diseño aprobado) ----------
-function pie(der){return `<div class="ft"><div><b>FRENOS RINGSHEIM</b><br>Tienda online de repuestos de freno · ${esc(AJ().instagram)}</div><div style="text-align:right">${der}</div></div>`}
+// Piezas que comparten la cotización y la orden de venta.
+function docCab(tit,num,izq,der){return `<div class="h"><img src="img/logo.png"><div class="t"><b>${tit}</b><span>N° ${esc(num)}</span></div></div><div class="fe"><span>${izq}</span><span>${der}</span></div>`}
+function docDato(tit,fuerte,lineas){return `<div><span class="lb">${tit}</span><b>${esc(fuerte||'—')}</b>${lineas.filter(x=>String(x||'').trim()).map(x=>`<p>${esc(x)}</p>`).join('')}</div>`}
+function docVeh(v){return docDato('Vehículo',vehTxt(v),[v.patente?'Patente '+v.patente:''])}
+function pie(der){return `<div class="fin"></div><div class="ft"><div><b>FRENOS RINGSHEIM</b>WhatsApp ${TIENDA_WA}<br>www.frenosringsheim.cl · ${esc(AJ().instagram)}</div><div>${der}</div></div>`}
 function cotHTML(q){
- const v=q.vehiculo||{};
- const veh=[['Patente',v.patente],['Marca',v.marca],['Modelo',v.modelo],['Año',v.anio]];
- const T=totales(q);
- return `<div class="q" id="qq"><div class="h"><div class="lg"><img src="img/logo.png"><small>www.frenosringsheim.cl · ${esc(AJ().instagram)}</small></div><div class="t"><b>COTIZACIÓN</b><small>N° ${esc(q.num)} · ${dmy(q.fecha)}<br>válida hasta ${dmy(q.valida)}</small></div></div><div class="metal"></div>
- ${(()=>{const k=q.contacto||{};const L=[['Cliente',q.cliente],['Teléfono',q.telefono],['Correo',k.correo]].filter(x=>String(x[1]||'').trim());return L.length?`<div class="lbl">DATOS CLIENTE</div><div class="card vgq">${L.map(([a,b])=>`<div${a==='Correo'&&L.length%2?' style="grid-column:1/-1"':''}><small>${a}</small><b style="word-break:break-word">${esc(b)}</b></div>`).join('')}</div>`:''})()}
- <div class="lbl">DATOS VEHÍCULO</div><div class="card vgq">${veh.map(([a,b])=>`<div><small>${a}</small><b>${esc(b||'—')}</b></div>`).join('')}</div>
- <div class="lbl">CALIDADES DISPONIBLES${q.descuento>0?`<span class="dto">${esc(q.descuento)}% DE DESCUENTO</span>`:''}</div>
- ${q.grupos.map(g=>{const d=dtoQ(q,g);return `<div class="card"><div class="ch"><span>${esc(g.titulo)}${d&&d!=q.descuento?`<span class="dto">-${d}%</span>`:''}</span><em>${d?'Precio con dcto.':'Precio'}</em></div>${g.opciones.map(o=>`<div class="it"><span class="nm">${esc(o.nombre)}</span><span class="ld"></span>${d?`<s>${fmt(o.precio)}</s>`:''}<b>${fmt(conDto(o.precio,d))}</b></div>`).join('')}</div>`}).join('')}
- ${q.despacho&&(q.despacho.valor||q.despacho.direccion||q.despacho.tipo)?`<div class="lbl">${q.despacho.tipo==='Punto Blue Express'?'ENVÍO A PUNTO BLUE EXPRESS':q.despacho.tipo==='Contra entrega'?'DESPACHO CONTRA ENTREGA':'DESPACHO A DOMICILIO'}</div><div class="card"><div class="it"><span class="nm" style="white-space:normal">${esc(q.despacho.direccion||q.despacho.tipo||'Envío a domicilio')}</span><span class="ld"></span><b>${q.despacho.valor?fmt(q.despacho.valor):'Por confirmar'}</b></div></div>`:''}
- ${T.hay&&(T.desp||q.grupos.length>1)?`<div class="lbl">${T.unico?'TOTAL':'TOTAL DESDE'}</div><div class="tot">${T.desp?`<div class="tr"><span>Productos${T.unico?'':' (opción más económica)'}</span><b>${fmt(T.prod)}</b></div><div class="tr"><span>Despacho</span><b>${fmt(T.desp)}</b></div>`:''}<div class="tt"><span>${T.unico?'TOTAL A PAGAR':'TOTAL DESDE'}${T.unico?'':'<small>Según la calidad que elijas</small>'}</span><b>${fmt(T.total)}</b></div></div>`:''}
- ${pie('Precios con IVA incluido')}</div>`;
+ const v=q.vehiculo||{},k=q.contacto||{},D=q.despacho,T=totales(q);
+ const cli=[q.cliente,q.telefono,k.correo].filter(x=>String(x||'').trim());
+ return `<div class="q" id="qq">${docCab('COTIZACIÓN',q.num,`Fecha <b>${dmy(q.fecha)}</b>`,`Válida hasta <b>${dmy(q.valida)}</b>`)}
+ <div class="dos">${cli.length?docDato('Cliente',cli[0],cli.slice(1)):''}${docVeh(v)}</div>
+ <div class="sec"><span>Calidades disponibles</span>${q.descuento>0?`<span class="dto">${esc(q.descuento)}% DE DESCUENTO</span>`:''}</div>
+ ${q.grupos.map(g=>{const d=dtoQ(q,g);return `<div class="gh"><span>${esc(g.titulo)}${d&&d!=q.descuento?`<span class="dto">-${d}%</span>`:''}</span><em>${d?'Precio con descuento':'Precio'}</em></div>${g.opciones.map(o=>`<div class="it"><span class="nm">${esc(o.nombre)}</span>${d?`<s>${fmt(o.precio)}</s>`:''}<b>${fmt(conDto(o.precio,d))}</b></div>`).join('')}`}).join('')}
+ ${D&&(D.valor||D.direccion||D.tipo)?`<div class="gh"><span>${D.tipo==='Punto Blue Express'?'Envío a punto Blue Express':D.tipo==='Contra entrega'?'Despacho contra entrega':'Despacho a domicilio'}</span></div><div class="it"><span class="nm">${esc(D.direccion||D.tipo||'Envío a domicilio')}</span><b>${D.valor?fmt(D.valor):'Por confirmar'}</b></div>`:''}
+ ${T.hay&&(T.desp||q.grupos.length>1)?`${T.desp?`<div class="re"><div class="su"><div><span>Productos${T.unico?'':' (más económicos)'}</span><b>${fmt(T.prod)}</b></div><div><span>Despacho</span><b>${fmt(T.desp)}</b></div></div></div>`:''}<div class="tt"><span>${T.unico?'TOTAL A PAGAR':'TOTAL DESDE<small>Según la calidad que elijas</small>'}</span><b>${fmt(T.total)}</b></div>`:''}
+ ${pie('Precios con<br>IVA incluido')}</div>`;
 }
 let LIBS=null;
 function cargarLibs(){if(window.html2canvas&&window.jspdf)return Promise.resolve();if(LIBS)return LIBS;
@@ -403,7 +405,8 @@ async function dibujar(html,base){
  await Promise.all([cargarLibs(),...[...$('qbox').querySelectorAll('img')].map(i=>i.complete?1:new Promise(r=>{i.onload=i.onerror=r}))]);
  if(document.fonts)await Promise.all(["800 17px 'Barlow Condensed'","700 20px 'Barlow Condensed'","600 15px 'Barlow Condensed'","600 16px Barlow","500 13px Barlow","400 13px Barlow"].map(f=>document.fonts.load(f).catch(()=>{})));
  const bg=new Image();bg.src='img/marca.jpg';if(bg.decode)await bg.decode().catch(()=>{});
- const cv=await html2canvas($('qq'),{scale:3,backgroundColor:'#ffffff',logging:false});
+ const hoja=$('qq');hoja.style.height=Math.ceil(hoja.getBoundingClientRect().height)+'px'; // alto entero: sin línea blanca al final
+ const cv=await html2canvas(hoja,{scale:3,backgroundColor:'#ffffff',logging:false});
  $('qbox').innerHTML='';
  // Archivos listos de antemano: así "Compartir" funciona en iPhone al primer toque.
  const png=await new Promise(r=>cv.toBlob(r,'image/png'));
@@ -628,19 +631,17 @@ function guardarVenta(){
 }
 function anularVenta(){if(!confirm('¿Anular la orden N° '+Q.venta.orden+'? La cotización vuelve a quedar abierta.'))return;delete Q.venta;Q.estado='Abierta';guardarQ();toast('Venta anulada');ir('lista')}
 function cbHTML(q){
- const V=q.venta,v=q.vehiculo||{},T=totVenta(q);
- const cli=[['Nombre',V.nombre],['Teléfono',V.tel]].concat(V.rut?[['RUT',V.rut]]:[]).concat(V.correo?[['Correo',V.correo]]:[]);
- const veh=[['Patente',v.patente],['Marca',v.marca],['Modelo',v.modelo],['Año',v.anio]];
- const grid=a=>`<div class="card vgq">${a.map(([x,y])=>`<div><small>${x}</small><b style="font-size:${String(y||'').length>18?16:20}px">${esc(y||'—')}</b></div>`).join('')}${a.length%2?'<div></div>':''}</div>`;
- return `<div class="q" id="qq"><div class="h"><div class="lg"><img src="img/logo.png"><small>www.frenosringsheim.cl · ${esc(AJ().instagram)}</small></div><div class="t"><b>ORDEN DE VENTA</b><small>Orden N° ${esc(V.orden)} · ${dmy(V.fecha)}<br>Cotización N° ${esc(q.num)}</small></div></div><div class="metal"></div>
- <div class="lbl">CLIENTE</div>${grid(cli)}
- <div class="lbl">DATOS VEHÍCULO</div>${grid(veh)}
- <div class="lbl">DETALLE</div><div class="card">${T.L.map(l=>`<div class="it"><span class="nm" style="white-space:normal"><small style="display:block;font:700 12px 'Barlow Condensed';letter-spacing:.06em;color:#c8102e;text-transform:uppercase">${esc(l.titulo)}</small>${esc(l.nombre)}</span><span class="ld"></span><b>${fmt(l.precio)}</b></div>`).join('')}
- ${T.env?`<div class="it"><span class="nm" style="white-space:normal"><small style="display:block;font:700 12px 'Barlow Condensed';letter-spacing:.06em;color:#c8102e">DESPACHO</small>${esc(V.direccion||'Envío a domicilio')}</span><span class="ld"></span><b>${fmt(T.env)}</b></div>`:gratis(V)?`<div class="it"><span class="nm" style="white-space:normal"><small style="display:block;font:700 12px 'Barlow Condensed';letter-spacing:.06em;color:#c8102e">DESPACHO</small>${esc(V.direccion||'Envío a domicilio')}</span><span class="ld"></span><b style="color:#1d8a4a">GRATIS</b></div>`:''}</div>
- <div class="tot"><div class="tr"><span>Neto</span><b>${fmt(T.neto)}</b></div><div class="tr"><span>IVA ${IVA()}%</span><b>${fmt(T.ivaM)}</b></div><div class="tt"><span>${pagado(q)?'TOTAL PAGADO':'TOTAL A PAGAR'}</span><b>${fmt(T.total)}</b></div></div>
- <div class="lbl">PAGO Y ENTREGA</div><div class="card vgq"><div><small>Forma de pago</small><b>${esc(V.pago)}</b></div><div><small>Entrega</small><b>${esc(V.entrega)}</b></div>${V.entrega==='Envío a domicilio'&&V.direccion?`<div style="grid-column:1/-1;border-right:0;border-top:1px solid rgba(225,227,230,.8)"><small>Dirección de despacho</small><b style="font-size:19px">${esc(V.direccion)}</b></div>`:''}</div>
- ${V.seguimiento?`<div class="card vgq" style="grid-template-columns:1fr"><div style="border-right:0"><small>N° de seguimiento Blue Express</small><b style="font-size:20px">${esc(V.seguimiento)}</b></div></div>`:''}${V.nota?`<div class="card vgq" style="grid-template-columns:1fr"><div style="border-right:0"><small>Nota</small><b style="font-size:18px">${esc(V.nota)}</b></div></div>`:''}
- ${pie('¡Gracias por tu compra!')}${selloHTML(q)}</div>`;
+ const V=q.venta,v=q.vehiculo||{},T=totVenta(q),envio=V.entrega==='Envío a domicilio';
+ return `<div class="q" id="qq">${docCab('ORDEN DE VENTA',V.orden,`Fecha <b>${dmy(V.fecha)}</b>`,`Cotización <b>N° ${esc(q.num)}</b>`)}
+ <div class="dos">${docDato('Cliente',V.nombre,[V.tel,V.rut?'RUT '+V.rut:'',V.correo])}${docVeh(v)}</div>
+ <div class="sec"><span>Detalle de la compra</span></div>
+ ${T.L.map(l=>`<div class="it"><span class="nm"><small>${esc(l.titulo)}</small>${esc(l.nombre)}</span><b>${fmt(l.precio)}</b></div>`).join('')}
+ ${envio?`<div class="it"><span class="nm"><small>Despacho</small>Envío a domicilio</span><b${T.env?'':' style="color:#1d8a4a"'}>${T.env?fmt(T.env):'GRATIS'}</b></div>`:''}
+ <div class="re${pagado(q)?' pg':''}">${selloHTML(q)}<div class="su"><div><span>Neto</span><b>${fmt(T.neto)}</b></div><div><span>IVA ${IVA()}%</span><b>${fmt(T.ivaM)}</b></div></div></div>
+ <div class="tt"><span>${pagado(q)?'TOTAL PAGADO':'TOTAL A PAGAR'}</span><b>${fmt(T.total)}</b></div>
+ <div class="dos">${docDato('Forma de pago',V.pago,[])}${docDato('Entrega',V.entrega,[envio?V.direccion:'',V.seguimiento?'Seguimiento Blue Express: '+V.seguimiento:''])}</div>
+ ${V.nota?`<div class="nota"><span class="lb">Nota</span>${esc(V.nota)}</div>`:''}
+ ${pie('¡Gracias por<br>tu compra!')}</div>`;
 }
 function textoCB(q){const V=q.venta,T=totVenta(q),v=q.vehiculo||{};
  let t=`*FRENOS RINGSHEIM*\nComprobante de venta · Orden N° ${V.orden}\n${vehTxt(v)}${v.patente?' · '+v.patente:''}\n\n`;

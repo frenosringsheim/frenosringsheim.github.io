@@ -2,7 +2,7 @@
 // =====================================================================
 // Frenos Ringsheim · Cotizador · Documentos (archivo agregado)
 // - pagado(q): la venta está pagada (transferencia/efectivo, o link de pago con el pago de Mercado Pago recibido).
-// - selloHTML(q): timbre "PAGADO" tipo marca de agua en la orden de venta.
+// - selloHTML(q): timbre "PAGADO" al lado de los totales de la orden de venta.
 // - etiqueta(n): etiqueta de despacho 10 x 15 cm (la medida de Blue Express) en PDF, para imprimir y pegar en la caja.
 // =====================================================================
 const TIENDA_WA = '+56 9 8746 2153';
