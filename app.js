@@ -393,7 +393,7 @@ function cotHTML(q){
  <div class="sec"><span>Calidades disponibles</span>${q.descuento>0?`<span class="dto">${esc(q.descuento)}% DE DESCUENTO</span>`:''}</div>
  ${q.grupos.map(g=>{const d=dtoQ(q,g);return `<div class="gh"><span>${esc(g.titulo)}${d&&d!=q.descuento?`<span class="dto">-${d}%</span>`:''}</span><em>${d?'Precio con descuento':'Precio'}</em></div>${g.opciones.map(o=>`<div class="it"><span class="nm">${esc(o.nombre)}</span>${d?`<s>${fmt(o.precio)}</s>`:''}<b>${fmt(conDto(o.precio,d))}</b></div>`).join('')}`}).join('')}
  ${D&&(D.valor||D.direccion||D.tipo)?`<div class="gh"><span>${D.tipo==='Punto Blue Express'?'Envío a punto Blue Express':D.tipo==='Contra entrega'?'Despacho contra entrega':'Despacho a domicilio'}</span></div><div class="it"><span class="nm">${esc(D.direccion||D.tipo||'Envío a domicilio')}</span><b>${D.valor?fmt(D.valor):'Por confirmar'}</b></div>`:''}
- ${T.hay&&(T.desp||q.grupos.length>1)?`${T.desp?`<div class="re"><div class="su"><div><span>Productos${T.unico?'':' (más económicos)'}</span><b>${fmt(T.prod)}</b></div><div><span>Despacho</span><b>${fmt(T.desp)}</b></div></div></div>`:''}<div class="tt"><span>${T.unico?'TOTAL A PAGAR':'TOTAL DESDE<small>Según la calidad que elijas</small>'}</span><b>${fmt(T.total)}</b></div>`:''}
+ ${T.hay&&(T.desp||q.grupos.length>1)?`${T.desp?`<div class="re"><div class="su"><div><span>Productos${T.unico?'':' (más económicos)'}</span><b>${fmt(T.prod)}</b></div><div><span>Despacho</span><b>${fmt(T.desp)}</b></div></div></div>`:''}<div class="tt"><span>${T.unico?'TOTAL A PAGAR<small>IVA incluido</small>':'TOTAL DESDE<small>IVA incluido · según la calidad que elijas</small>'}</span><b>${fmt(T.total)}</b></div>`:''}
  ${pie('Precios con<br>IVA incluido')}</div>`;
 }
 let LIBS=null;
@@ -592,6 +592,8 @@ PINTA.venta=()=>{
   <div class="opt" style="margin-top:8px"><button class="${gratis(V)?'on':''}" onclick="Q.venta.envioCobro=gratis(Q.venta)?(Q.despacho&&Q.despacho.valor||0):0;PINTA.venta()">${gratis(V)?'✓ ':''}Envío gratis (lo pago yo)</button></div>
   ${gratis(V)?`<p class="hint" style="text-align:left;margin:6px 0 0">El cliente no paga despacho. Anota abajo lo que pagas a Blue Express: se descuenta de la ganancia de esta venta.</p>`:''}
   <div class="vg" style="margin-top:6px"><div class="f"><small>Cobro al cliente</small><input inputmode="numeric" value="${V.envioCobro?fmt(V.envioCobro):''}" onchange="Q.venta.envioCobro=num(this.value);this.value=fmt(Q.venta.envioCobro);pintaTV()"></div><div class="f"><small>Costo Blue Express (solo para ti)</small><input inputmode="numeric" value="${V.envioCosto!==''&&V.envioCosto!=null?fmt(V.envioCosto):''}" onchange="Q.venta.envioCosto=this.value.trim()===''?'':num(this.value);this.value=Q.venta.envioCosto!==''?fmt(Q.venta.envioCosto):'';pintaTV()"></div></div>`:''}
+ <p class="lab">Documento</p><div class="opt"><button class="${V.factura?'on':''}" onclick="Q.venta.factura=!Q.venta.factura;PINTA.venta()">${V.factura?'✓ ':''}Pide factura (mostrar neto e IVA)</button></div>
+ <p class="hint" style="text-align:left;margin:6px 0 0">${V.factura?'La orden mostrará el neto y el IVA por separado.':'La orden muestra solo el total, con IVA incluido.'}</p>
  <div class="f" style="margin-top:8px"><small>Nota en el comprobante (opcional)</small><input value="${esc(V.nota)}" oninput="Q.venta.nota=this.value"></div>
  <div class="tbox" id="tv"></div>
  <button class="btn red" onclick="guardarVenta()">${V.orden?'GUARDAR Y VER COMPROBANTE':'CONFIRMAR VENTA Y CREAR COMPROBANTE'}</button>
@@ -637,8 +639,8 @@ function cbHTML(q){
  <div class="sec"><span>Detalle de la compra</span></div>
  ${T.L.map(l=>`<div class="it"><span class="nm"><small>${esc(l.titulo)}</small>${esc(l.nombre)}</span><b>${fmt(l.precio)}</b></div>`).join('')}
  ${envio?`<div class="it"><span class="nm"><small>Despacho</small>Envío a domicilio</span><b${T.env?'':' style="color:#1d8a4a"'}>${T.env?fmt(T.env):'GRATIS'}</b></div>`:''}
- <div class="re${pagado(q)?' pg':''}">${selloHTML(q)}<div class="su"><div><span>Neto</span><b>${fmt(T.neto)}</b></div><div><span>IVA ${IVA()}%</span><b>${fmt(T.ivaM)}</b></div></div></div>
- <div class="tt"><span>${pagado(q)?'TOTAL PAGADO':'TOTAL A PAGAR'}</span><b>${fmt(T.total)}</b></div>
+ ${V.factura||pagado(q)?`<div class="re${pagado(q)?' pg':''}${V.factura?'':' solo'}">${selloHTML(q)}${V.factura?`<div class="su"><div><span>Neto</span><b>${fmt(T.neto)}</b></div><div><span>IVA ${IVA()}%</span><b>${fmt(T.ivaM)}</b></div></div>`:''}</div>`:''}
+ <div class="tt"><span>${pagado(q)?'TOTAL PAGADO':'TOTAL A PAGAR'}<small>IVA incluido</small></span><b>${fmt(T.total)}</b></div>
  <div class="dos">${docDato('Forma de pago',V.pago,[])}${docDato('Entrega',V.entrega,[envio?V.direccion:'',V.seguimiento?'Seguimiento Blue Express: '+V.seguimiento:''])}</div>
  ${V.nota?`<div class="nota"><span class="lb">Nota</span>${esc(V.nota)}</div>`:''}
  ${pie('¡Gracias por<br>tu compra!')}</div>`;
