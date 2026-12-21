@@ -1,6 +1,8 @@
 // Frenos Ringsheim · Pagos con Mercado Pago (Checkout Pro).
 //   POST /api/pago/pedido  {num}              arma el pago de un pedido de la tienda (precio desde la planilla) → {url}
 //   POST /api/pago/link    {pin, ref, titulo, total, nombre}  link de pago para una venta del cotizador → {url}
+//   POST /api/pago/cotizacion {tk}             datos públicos de una cotización con link de pago (página /pagar)
+//   POST /api/pago/cotizar {tk, sel, tipo, comuna, dir, nombre, tel, total}  cobro de esa cotización con lo que eligió el cliente → {url}
 //   POST /api/pago/webhook                     Mercado Pago avisa un pago: se registra en la planilla (pestaña "Pagos MP") y llega el aviso al celular
 // Secretos en Cloudflare: MP_TOKEN, AVISO_KEY, PIN_HASH.
 const PUENTE = 'https://script.google.com/macros/s/AKfycbziqdZ4u_LEWRFHC4aUmIlQ-7cTntS5Fi8VFk29_wTizFRyyO_5jKgW3LkKOycGsqKF9g/exec';
@@ -51,9 +53,9 @@ async function envioDe(comuna, tabla) {
   const dom = Number((E.domicilio || [])[ZONA_DE[c.r]]) || 0; if (!dom) return null;
   return { valor: Math.max(0, dom - (tipo === 'punto' ? Number(E.PUNTO) || 0 : 0)), txt: (tipo === 'punto' ? 'Envío a punto Blue Express (' : 'Envío Blue Express a domicilio (') + c.n + ')' };
 }
-async function preferencia(env, ref, items, payer, volver) {
+async function preferencia(env, ref, items, payer, volver, extra) {
   const r = await fetch('https://api.mercadopago.com/checkout/preferences', { method: 'POST', headers: { Authorization: 'Bearer ' + env.MP_TOKEN, 'content-type': 'application/json' },
-    body: JSON.stringify({ items, external_reference: ref, payer, statement_descriptor: 'FRENOS RINGSHEIM', notification_url: SITIO + '/api/pago/webhook',
+    body: JSON.stringify({ ...(extra || {}), items, external_reference: ref, payer, statement_descriptor: 'FRENOS RINGSHEIM', notification_url: SITIO + '/api/pago/webhook',
       back_urls: { success: volver + 'pago=ok&ref=' + encodeURIComponent(ref), pending: volver + 'pago=pendiente&ref=' + encodeURIComponent(ref), failure: volver + 'pago=error&ref=' + encodeURIComponent(ref) }, auto_return: 'approved' }) });
   const d = await r.json(); if (!r.ok) throw new Error('Mercado Pago: ' + (d.message || r.status)); return d.init_point;
 }
@@ -73,6 +75,40 @@ async function cobroPedido(env, num, p, tabla) {
   if (e.valor) items.push({ id: 'envio', title: e.txt, quantity: 1, unit_price: e.valor, currency_id: 'CLP' });
   const url = await preferencia(env, num, items, p.nombre ? { name: String(p.nombre).slice(0, 60) } : undefined, TIENDA + '/?');
   return { url, total: items.reduce((s, i) => s + i.quantity * i.unit_price, 0) };
+}
+// ---------- Cotización con link de pago ----------
+const txt = (v, n) => String(v == null ? '' : v).replace(/[\u0000-\u001f<>]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, n);
+const TK = /^[a-z0-9]{10,20}$/;
+// Envío: si el cliente deja la misma comuna y forma que Charlie cotizó, se respeta el valor cotizado; si no, la tabla de la planilla.
+async function envioCot(q, tipo, comuna, tabla) {
+  const c = comunaDe(comuna); if (!c || !/^(domicilio|punto)$/.test(tipo)) return null;
+  const d = q.despacho || {}, dc = comunaDe(d.comuna);
+  const e = await envioDe(c.n + ' · ' + tipo, tabla); if (!e) return null;
+  if (dc && dc.n === c.n && d.tipo === tipo && d.valor > 0) e.valor = d.valor;
+  return { ...e, comuna: c.n };
+}
+async function cobroCotizacion(env, b) {
+  const tabla = tablaEnvio(); const q = await puente(env, 'cotPago', { tk: b.tk });
+  if (q.estado !== 'lista') throw new Error(q.estado === 'pagada' ? 'Esta cotización ya está pagada' : q.estado === 'vencida' ? 'Esta cotización venció. Escríbenos y te la actualizamos' : 'Este link ya no está disponible');
+  const sel = Array.isArray(b.sel) ? b.sel : []; const items = [], elegido = [];
+  q.grupos.forEach((g, i) => {
+    if (sel[i] === -1 && q.grupos.length > 1) return elegido.push(null);
+    const o = g.opciones.find(x => x.i === sel[i]); if (!o) throw new Error('Elige una opción en ' + g.titulo);
+    elegido.push([o.i, o.nombre, o.precio]);
+    items.push({ id: 'C-' + q.num + '-' + (i + 1), title: (g.titulo + ' ' + o.nombre).slice(0, 120), quantity: 1, unit_price: o.precio, currency_id: 'CLP' });
+  });
+  if (!items.length) throw new Error('Elige al menos un producto');
+  const e = await envioCot(q, b.tipo, b.comuna, tabla); if (!e) throw new Error('Elige tu comuna');
+  const dir = txt(b.dir, 120), nom = txt(b.nombre, 60), tel = String(b.tel || '').replace(/\D/g, '').replace(/^56(?=9\d{8}$)/, '');
+  if (dir.length < 4) throw new Error('Escribe tu dirección'); if (nom.length < 2) throw new Error('Escribe el nombre de quien recibe');
+  if (!/^9\d{8}$/.test(tel)) throw new Error('Revisa el teléfono: son 9 números y empieza con 9');
+  if (e.valor) items.push({ id: 'envio', title: e.txt, quantity: 1, unit_price: e.valor, currency_id: 'CLP' });
+  const total = items.reduce((s, i) => s + i.unit_price, 0);
+  if (total !== Number(b.total)) throw new Error('El precio de la cotización cambió. Actualiza la página para ver el nuevo total');
+  const rs = JSON.stringify({ tk: b.tk, sel: elegido, env: e.valor, tipo: b.tipo, com: e.comuna, dir, nom, tel: '+56' + tel });
+  const url = await preferencia(env, 'C-' + q.num, items, { name: nom }, SITIO + '/pagar/' + q.num + '-' + b.tk + '?',
+    { metadata: { rs }, ...(q.valida ? { expires: true, expiration_date_to: q.valida + 'T23:59:59.000-03:00' } : {}) });
+  return { url, total };
 }
 export async function onRequestOptions({ request }) { return new Response(null, { status: 204, headers: cors(request) }); }
 export async function onRequestPost({ request, env, params }) {
@@ -95,6 +131,12 @@ export async function onRequestPost({ request, env, params }) {
       try { return json(Object.assign({ num: d.data.num }, await cobroPedido(env, d.data.num, d.data, tabla)), 200, h); }
       catch (e) { return json({ num: d.data.num, error: String(e.message || e) }, 409, h); }
     }
+    if (a === 'cotizacion' || a === 'cotizar') {
+      if (!TK.test(String(b.tk || ''))) return json({ error: 'Este link no es válido' }, 400, h);
+      if (a === 'cotizar') { try { return json(await cobroCotizacion(env, b), 200, h); } catch (e) { return json({ error: String(e.message || e) }, 409, h); } }
+      const tabla = tablaEnvio(); const q = await puente(env, 'cotPago', { tk: b.tk }); const E = await tabla;
+      return json({ ...q, envio: { domicilio: E.domicilio, PUNTO: E.PUNTO }, comunas: COMUNAS_CL, zonas: ZONA_DE }, 200, h);
+    }
     if (a === 'link') {
       if (!env.PIN_HASH || (await sha(b.pin || '')) !== env.PIN_HASH) return json({ error: 'PIN incorrecto' }, 401, h);
       const total = Math.round(Number(b.total) || 0), ref = String(b.ref || ''); if (!total || !/^[A-Z]-\d{1,7}$/.test(ref)) return json({ error: 'Faltan datos' }, 400, h);
@@ -115,6 +157,7 @@ async function webhook(request, env) {
   const p = await r.json(); const td = p.transaction_details || {};
   await puente(env, 'pagoMP', { id: String(p.id), ref: String(p.external_reference || ''), estado: String(p.status || ''), monto: Number(p.transaction_amount) || 0,
     recibido: Number(td.net_received_amount) || 0, fecha: String(p.date_approved || p.date_created || ''), medio: String(p.payment_method_id || ''), cuotas: Number(p.installments) || 1,
-    pagador: [p.payer && p.payer.first_name, p.payer && p.payer.last_name].filter(Boolean).join(' ') || String((p.payer && p.payer.email) || '') });
+    pagador: [p.payer && p.payer.first_name, p.payer && p.payer.last_name].filter(Boolean).join(' ') || String((p.payer && p.payer.email) || ''),
+    cot: String((p.metadata && p.metadata.rs) || '') });
   return json({ ok: true });
 }
