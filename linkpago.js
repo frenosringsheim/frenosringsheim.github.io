@@ -2,6 +2,7 @@
 // =====================================================================
 // Frenos Ringsheim · Cotizador · Link de pago en la cotización (archivo agregado)
 // - Interruptor "Incluir link de pago" (activado por defecto) al armar la cotización y antes de enviarla.
+// - "Enviar imagen y texto por WhatsApp": un solo envío con la imagen, el mensaje y el link.
 // - El link va al final del mensaje de WhatsApp. Abre /pagar: el cliente elige calidad, comuna y dirección, y paga en Mercado Pago.
 // - Cuando paga, la planilla deja la cotización como venta pagada (Tienda.gs, cotVendida_). Aquí se cuida de no pisarla.
 // =====================================================================
@@ -33,7 +34,40 @@ function linkCambia(donde) {
 }
 { const _e = PINTA.editar; PINTA.editar = () => { _e(); if (Q.venta && Q.venta.orden) return; const t = $('tbox'); if (t) t.insertAdjacentHTML('beforebegin', linkCaja('editar')) } }
 // Al elegir o quitar "Contra entrega" se repinta toda la pantalla, y con ella este interruptor.
-{ const _v = PINTA.vista; PINTA.vista = () => { const r = _v(); if (!(Q.venta && Q.venta.orden)) { const l = [...document.querySelectorAll('#view .side .lab')].find(x => x.textContent === 'Mensaje de WhatsApp'); if (l) l.insertAdjacentHTML('afterend', '<div style="margin-bottom:8px">' + linkCaja('vista') + '</div>') } return r } }
+{ const _v = PINTA.vista; PINTA.vista = () => { const r = _v(); const d = document.querySelector('#view .side');
+  if (d) d.insertAdjacentHTML('afterbegin', `<p class="lab" style="margin-top:0">Enviar al cliente</p>${Q.venta && Q.venta.orden ? '' : '<div style="margin-bottom:8px">' + linkCaja('vista') + '</div>'}
+   <button class="btn gr" style="margin-top:0" onclick="enviarTodo()">Enviar imagen y texto por WhatsApp</button>
+   <p class="hint" style="text-align:left;margin:6px 0 14px">${esMovil() ? 'Elige WhatsApp y al cliente. La imagen va con el mensaje debajo.' : 'Se abre el chat con el mensaje escrito. Pega la imagen con ' + teclaPegar() + ' y envía.'}</p>`);
+  return r } }
+
+// ---------- Imagen y texto en un solo envío ----------
+// Celular: menú Compartir con la imagen y el mensaje. Algunas versiones de WhatsApp botan el mensaje, por eso también queda copiado.
+// Computador: copia la imagen y abre el chat con el mensaje escrito (el navegador no puede adjuntar archivos en WhatsApp).
+const esMovil = () => /iPhone|iPad|Android/.test(navigator.userAgent) || (/Mac/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
+const teclaPegar = () => /Mac/.test(navigator.userAgent) ? 'Cmd + V' : 'Ctrl + V';
+// Bajo una imagen WhatsApp acepta cerca de 1.000 caracteres: si el mensaje es más largo va resumido, para que nunca se corte el link.
+function textoPie(q) {
+  const t = textoWA(q); if (t.length <= 1000) return t;
+  const T = totales(q), u = linkDe(q), v = q.vehiculo || {};
+  return `*FRENOS RINGSHEIM*\nCotización N° ${q.num}\n${[vehTxt(v), v.patente].filter(Boolean).join(' · ').slice(0, 120)}\n\n${T.unico ? `*TOTAL: ${fmt(T.total)}*\n` : ''}El detalle va en la imagen. Válida hasta ${dmy(q.valida)}.${u ? `\n\n*${T.unico ? 'Paga aquí con Mercado Pago' : 'Elige tu calidad y paga aquí'}:*\n${u}` : ''}`;
+}
+async function enviarTodo() {
+  if (!listoArch()) return;
+  const t = textoPie(Q), f = ARCH.png, tel = Q.telefono;
+  const falta = linkDe(Q) && PEND['cot/' + Q.num] ? ' Ojo: el link funciona cuando arriba diga "Guardado en tu planilla".' : '';
+  if (esMovil() && navigator.canShare && navigator.canShare({ files: [f], text: t })) {
+    // Copiar y compartir en el mismo toque, sin esperar: el iPhone rechaza el menú si pasa tiempo entre medio.
+    let copiado = Promise.resolve(false); try { copiado = navigator.clipboard.writeText(t).then(() => true, () => false) } catch (e) {}
+    let fallo = false;
+    try { const c = navigator.share({ files: [f], text: t }); copiado.then(ok => fallo || toast((ok ? 'Si el mensaje no aparece bajo la imagen, pégalo ahí: ya está copiado.' : 'Revisa que el mensaje aparezca bajo la imagen.') + falta, 9000)); await c }
+    catch (e) { fallo = true; if (e && e.name === 'AbortError') $('toast').classList.remove('on'); else toast('No se pudo abrir Compartir. Usa los botones de abajo: imagen y texto por separado.', 7000) }
+    return;
+  }
+  let ok = false; try { await navigator.clipboard.write([new ClipboardItem({ 'image/png': f })]); ok = true } catch (e) {}
+  if (!ok) descargar('png');
+  enviarTexto(tel, t, true);
+  toast((ok ? 'Imagen copiada. En el chat, pégala con ' + teclaPegar() + ' y envía.' : 'Este navegador no deja copiar la imagen: quedó en tus descargas. Adjúntala en el chat.') + falta, 9000);
+}
 
 // Si el cliente pagó mientras este equipo tenía una copia antigua, manda la venta de la planilla: nunca se pisa.
 { const _s = subirUno; subirUno = async function (k, v) {
