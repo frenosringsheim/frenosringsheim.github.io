@@ -22,14 +22,17 @@ const linkDe = q => q.num && q.tk && linkOn(q) && totales(q).hay && !(q.valida &
 
 function linkCaja(donde) {
   const p = linkPuede(Q), on = donde === 'vista' ? !!linkDe(Q) : linkOn(Q), u = donde === 'vista' ? linkDe(Q) : '';
-  const nota = !p ? (pagadaWeb(Q) ? 'El cliente ya pagó este pedido en la tienda.' : 'No va en contra entrega: el cliente paga al recibir.')
+  // Lo único que necesita el link es el precio de venta. El costo del proveedor se anota cuando llegue.
+  const sinPrecio = donde === 'vista' && !totales(Q).hay;
+  const nota = p && sinPrecio ? 'Falta el precio de venta: toca Editar y escríbelo. El costo del proveedor no es necesario.' : !p ? (pagadaWeb(Q) ? 'El cliente ya pagó este pedido en la tienda.' : 'No va en contra entrega: el cliente paga al recibir.')
     : on ? 'Va al final del WhatsApp. El cliente elige, pone su dirección y paga con Mercado Pago.' : 'El WhatsApp sale sin link.';
   return `<div class="dtsw" id="lkbox"><div><b>Incluir link de pago</b><small style="display:block">${nota}${u ? ` <a href="${esc(u)}" target="_blank" rel="noopener" style="color:var(--rojo);font-weight:700">Ver la página del cliente</a>` : ''}</small></div>${p ? `<button type="button" class="tog ${on ? 'on' : ''}" role="switch" aria-checked="${on}" aria-label="Incluir link de pago" onclick="linkCambia('${donde}')"></button>` : ''}</div>`;
 }
 function linkCambia(donde) {
   if (donde !== 'vista') { Q.linkPago = !linkOn(Q); $('lkbox').outerHTML = linkCaja(donde); return }
   if (linkDe(Q)) Q.linkPago = false;
-  else { if (Q.valida && Q.valida < hoyISO()) return toast('Esta cotización está vencida. Duplícala para mandar una vigente.', 5000); Q.linkPago = true; if (!Q.tk) Q.tk = claveLink() }
+  else { if (!totales(Q).hay) return toast('Para crear el link falta el precio de venta. El costo del proveedor lo puedes anotar después.', 6000);
+    if (Q.valida && Q.valida < hoyISO()) return toast('Esta cotización está vencida. Duplícala para mandar una vigente.', 5000); Q.linkPago = true; if (!Q.tk) Q.tk = claveLink() }
   guardarQ(); $('lkbox').outerHTML = linkCaja(donde);
 }
 { const _e = PINTA.editar; PINTA.editar = () => { _e(); if (Q.venta && Q.venta.orden) return; const t = $('tbox'); if (t) t.insertAdjacentHTML('beforebegin', linkCaja('editar')) } }
