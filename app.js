@@ -393,7 +393,7 @@ function cotHTML(q){
  <div class="sec"><span>Calidades disponibles</span>${q.descuento>0?`<span class="dto">${esc(q.descuento)}% DE DESCUENTO</span>`:''}</div>
  ${q.grupos.map(g=>{const d=dtoQ(q,g);return `<div class="gh"><span>${esc(g.titulo)}${d&&d!=q.descuento?`<span class="dto">-${d}%</span>`:''}</span><em>${d?'Precio con descuento':'Precio'}</em></div>${g.opciones.map(o=>`<div class="it"><span class="nm">${esc(o.nombre)}</span>${d?`<s>${fmt(o.precio)}</s>`:''}<b>${fmt(conDto(o.precio,d))}</b></div>`).join('')}`}).join('')}
  ${D&&(D.valor||D.direccion||D.tipo)?`<div class="gh"><span>${D.tipo==='Punto Blue Express'?'Envío a punto Blue Express':D.tipo==='Contra entrega'?'Despacho contra entrega':'Despacho a domicilio'}</span></div><div class="it"><span class="nm">${esc(D.direccion||D.tipo||'Envío a domicilio')}</span><b>${D.valor?fmt(D.valor):'Por confirmar'}</b></div>`:''}
- ${T.hay&&(T.desp||q.grupos.length>1)?`${T.desp&&T.unico?`<div class="re"><div class="su"><div><span>Productos</span><b>${fmt(T.prod)}</b></div><div><span>Despacho</span><b>${fmt(T.desp)}</b></div></div></div>`:''}<div class="tt"><span>${T.unico?'TOTAL A PAGAR<small>IVA incluido</small>':`TOTAL DESDE<small>${T.desp?'IVA y despacho incluidos':'IVA incluido'} · según la calidad que elijas</small>`}</span><b>${fmt(T.total)}</b></div>`:''}
+ ${T.hay&&T.unico&&(T.desp||q.grupos.length>1)?`${T.desp?`<div class="re"><div class="su"><div><span>Productos</span><b>${fmt(T.prod)}</b></div><div><span>Despacho</span><b>${fmt(T.desp)}</b></div></div></div>`:''}<div class="tt"><span>TOTAL<small>${T.desp?'IVA y despacho incluidos':'IVA incluido'}</small></span><b>${fmt(T.total)}</b></div>`:''}
  ${pie('Precios con<br>IVA incluido')}</div>`;
 }
 let LIBS=null;
@@ -469,7 +469,8 @@ function textoWA(q){
  if(q.descuento>0)t+=`\n*${q.descuento}% de descuento aplicado*\n`;
  for(const g of q.grupos){const d=dtoQ(q,g);t+=`\n*${g.titulo}*${d&&d!=q.descuento?` (-${d}%)`:''}\n`;for(const o of g.opciones)t+=d?`• ${o.nombre}: ~${fmt(o.precio)}~ ${fmt(conDto(o.precio,d))}\n`:`• ${o.nombre}: ${fmt(o.precio)}\n`}
  if(q.despacho&&(q.despacho.valor||q.despacho.direccion||q.despacho.tipo))t+=`\n*${q.despacho.tipo||'Despacho a domicilio'}*\n• ${q.despacho.direccion||'Envío a domicilio'}: ${q.despacho.valor?fmt(q.despacho.valor):'por confirmar'}\n`;
- const T=totales(q);if(T.hay&&(T.desp||q.grupos.length>1))t+=T.unico?`\n*TOTAL A PAGAR: ${fmt(T.total)}*${T.desp?' (incluye despacho)':''}\n`:`\n*Total desde: ${fmt(T.total)}*${T.desp?' (incluye despacho)':''}\n_Según la calidad que elijas_\n`;
+ // Con varias calidades no va total: un "total desde" confunde al cliente.
+ const T=totales(q);if(T.hay&&T.unico&&(T.desp||q.grupos.length>1))t+=`\n*TOTAL: ${fmt(T.total)}*${T.desp?' (incluye despacho)':''}\n`;
  t+=`\nPrecios con IVA incluido. Válida hasta ${dmy(q.valida)}.\n${AJ().instagram}`;return t;
 }
 function waCot(abrir){enviarTexto(Q.telefono,textoWA(Q),abrir)}
