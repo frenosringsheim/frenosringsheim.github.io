@@ -536,6 +536,17 @@ function dtoAplica(x, tipo, D) {
   if (D.modo === 'todo') return true;
   return !!x.dto || D.cats.includes(t) || D.marcas.includes(String(x.marca || '').toLowerCase());
 }
+// Precio publicado en la web para un SKU (mismo cálculo que la tienda): {precio, antes} o null si no está en la web.
+function precioWeb(sku) {
+  if (!sku) return null;
+  const r = (TW.inventario || []).find(x => x.sku === sku); const t = (TW.tienda || []).find(x => x.sku === sku);
+  if (!r || !t || !t.en || !r.codigo || !(Number(r.precio) > 0)) return null;
+  const c = (TW.codigos || []).find(x => x.cod === String(r.codigo).toUpperCase()) || {};
+  const marca = r.marca || ((/-([A-Z]{2,})$/.exec(String(sku).toUpperCase()) || [])[1] || '');
+  const D = DTO(); const precio = Number(r.precio);
+  if (dtoAplica({ dto: t.dto, marca }, c.tipo || r.tipo, D)) { const n = Math.round(precio * (1 - D.pct / 100) / 10) * 10; if (n > 0 && n < precio) return { precio: n, antes: precio } }
+  return { precio };
+}
 let DE = null, DE0 = null, DTO_M = []; // borrador de Ajustes (DE0 = cómo estaba al abrir)
 function pintaDto() {
   const el = $('dtobox'); if (!el) return;
