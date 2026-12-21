@@ -136,6 +136,7 @@ body.inicio .top{display:none}
 .q .it b{flex:none;min-width:78px;margin-left:12px;text-align:right;font:700 20px/1.2 'Barlow Condensed';white-space:nowrap}
 .q .re{margin:12px 30px 0;display:flex;justify-content:space-between;align-items:center;min-height:62px}
 .q .re.pg{min-height:92px}
+.q .re.solo{justify-content:center}
 .q .re .su{width:270px;margin-left:auto}
 .q .su div{display:flex;justify-content:space-between;align-items:baseline;padding:4px 0;font-size:14.5px;color:#565b62}
 .q .su b{font:700 18px/1.2 'Barlow Condensed';color:#1c1e21}
