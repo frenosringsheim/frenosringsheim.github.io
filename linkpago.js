@@ -2,7 +2,8 @@
 // =====================================================================
 // Frenos Ringsheim · Cotizador · Link de pago en la cotización (archivo agregado)
 // - Interruptor "Incluir link de pago" (activado por defecto) al armar la cotización y antes de enviarla.
-// - "Enviar imagen y texto por WhatsApp": un solo envío con la imagen, el mensaje y el link.
+// - "Enviar cotización por WhatsApp": un solo mensaje. La vista previa del link es la imagen de la cotización.
+//   Sin link (contra entrega o desactivado) van la imagen y el texto, como antes.
 // - El link va al final del mensaje de WhatsApp. Abre /pagar: el cliente elige calidad, comuna y dirección, y paga en Mercado Pago.
 // - Cuando paga, la planilla deja la cotización como venta pagada (Tienda.gs, cotVendida_). Aquí se cuida de no pisarla.
 // =====================================================================
@@ -11,7 +12,7 @@ const claveLink = () => [...crypto.getRandomValues(new Uint8Array(14))].map(x =>
 const pagadaWeb = q => !!(q.pedidoWeb && typeof pagoRef === 'function' && pagoRef(q.pedidoWeb));
 const linkPuede = q => !(q.venta && q.venta.orden) && !(q.despacho && q.despacho.tipo === 'Contra entrega') && !pagadaWeb(q);
 const linkOn = q => q.linkPago !== false && linkPuede(q);
-const linkDe = q => q.num && q.tk && linkOn(q) && totales(q).hay && !(q.valida && q.valida < hoyISO()) ? LINK_BASE + q.num + '-' + q.tk : '';
+const linkDe = q => q.num && q.tk && linkOn(q) && totales(q).hay && !(q.valida && q.valida < hoyISO()) ? LINK_BASE + q.num + '-' + q.tk + '?v=' + verCot(q) : '';
 
 // La clave del link se crea al guardar la cotización (una sola vez).
 { const _l = listo; listo = function () { if (!Q.tk && linkOn(Q)) Q.tk = claveLink(); _l() } }
@@ -33,14 +34,15 @@ function linkCambia(donde) {
   if (linkDe(Q)) Q.linkPago = false;
   else { if (!totales(Q).hay) return toast('Para crear el link falta el precio de venta. El costo del proveedor lo puedes anotar después.', 6000);
     if (Q.valida && Q.valida < hoyISO()) return toast('Esta cotización está vencida. Duplícala para mandar una vigente.', 5000); Q.linkPago = true; if (!Q.tk) Q.tk = claveLink() }
-  guardarQ(); $('lkbox').outerHTML = linkCaja(donde);
+  guardarQ(); $('lkbox').outerHTML = linkCaja(donde); prepLink();
 }
 { const _e = PINTA.editar; PINTA.editar = () => { _e(); if (Q.venta && Q.venta.orden) return; const t = $('tbox'); if (t) t.insertAdjacentHTML('beforebegin', linkCaja('editar')) } }
 // Al elegir o quitar "Contra entrega" se repinta toda la pantalla, y con ella este interruptor.
 { const _v = PINTA.vista; PINTA.vista = () => { const r = _v(); const d = document.querySelector('#view .side');
   if (d) d.insertAdjacentHTML('afterbegin', `<p class="lab" style="margin-top:0">Enviar al cliente</p>${Q.venta && Q.venta.orden ? '' : '<div style="margin-bottom:8px">' + linkCaja('vista') + '</div>'}
-   <button class="btn gr" style="margin-top:0" onclick="enviarTodo()">Enviar imagen y texto por WhatsApp</button>
-   <p class="hint" style="text-align:left;margin:6px 0 14px">${esMovil() ? 'Elige WhatsApp y al cliente. La imagen va con el mensaje debajo.' : 'Se abre el chat con el mensaje escrito. Pega la imagen con ' + teclaPegar() + ' y envía.'}</p>`);
+   <button class="btn gr" style="margin-top:0" id="envT" onclick="enviarTodo()">Enviar imagen y texto por WhatsApp</button>
+   <p class="hint" id="envN" style="text-align:left;margin:6px 0 14px"></p>`);
+  pintaEnviar(); const q = Q; r.then(() => { if (Q === q && VISTA === 'vista') prepLink() });
   return r } }
 
 // ---------- Imagen y texto en un solo envío ----------
@@ -49,12 +51,45 @@ function linkCambia(donde) {
 const esMovil = () => /iPhone|iPad|Android/.test(navigator.userAgent) || (/Mac/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
 const teclaPegar = () => /Mac/.test(navigator.userAgent) ? 'Cmd + V' : 'Ctrl + V';
 // Bajo una imagen WhatsApp acepta cerca de 1.000 caracteres: si el mensaje es más largo va resumido, para que nunca se corte el link.
-function textoPie(q) {
-  const t = textoWA(q); if (t.length <= 1000) return t;
+function textoPie(q, corto) {
+  const t = textoWA(q); if (!corto && t.length <= 1000) return t;
   const T = totales(q), u = linkDe(q), v = q.vehiculo || {};
   return `*FRENOS RINGSHEIM*\nCotización N° ${q.num}\n${[vehTxt(v), v.patente].filter(Boolean).join(' · ').slice(0, 120)}\n\n${T.unico ? `*TOTAL: ${fmt(T.total)}*\n` : ''}El detalle va en la imagen. Válida hasta ${dmy(q.valida)}.${u ? `\n\n*${T.unico ? 'Paga aquí con Mercado Pago' : 'Elige tu calidad y paga aquí'}:*\n${u}` : ''}`;
 }
+// ---------- La cotización como vista previa del link ----------
+// Un solo mensaje: WhatsApp muestra arriba la imagen de la cotización (vista previa del link) y debajo el texto corto con el link.
+// La imagen va en un cuadrado para que WhatsApp la muestre completa, sin cortarla. IMGOK: versión ya subida de cada cotización.
+let IMGOK = LS.get('rs-imglink', {}), IMGEST = '';
+const verCot = q => { let h = 5381; for (const c of cotHTML(q)) h = (h * 33 ^ c.codePointAt(0)) >>> 0; return h.toString(36).padStart(6, '0') };
+async function cuadrado(png) {
+  const url = URL.createObjectURL(png), im = new Image(); await new Promise((ok, ko) => { im.onload = ok; im.onerror = ko; im.src = url });
+  const L = 1080, M = 20, c = document.createElement('canvas'), x = c.getContext('2d'); c.width = c.height = L; x.fillStyle = '#dfe2e6'; x.fillRect(0, 0, L, L);
+  const e = Math.min((L - 2 * M) / im.width, (L - 2 * M) / im.height), w = im.width * e, h = im.height * e; x.imageSmoothingQuality = 'high'; x.drawImage(im, (L - w) / 2, (L - h) / 2, w, h); URL.revokeObjectURL(url);
+  return c.toDataURL('image/jpeg', 0.86).split(',')[1];
+}
+const linkListo = q => !!linkDe(q) && IMGOK[q.num] === q.tk + verCot(q);
+function pintaEnviar() {
+  const b = $('envT'), n = $('envN'); if (!b) return; const link = !!linkDe(Q), espera = link && !linkListo(Q) && IMGEST !== 'error';
+  b.disabled = espera; b.style.opacity = espera ? .6 : 1; b.textContent = espera ? 'Preparando la imagen del link…' : linkListo(Q) ? 'Enviar cotización por WhatsApp' : 'Enviar imagen y texto por WhatsApp';
+  n.innerHTML = espera ? 'Tarda unos segundos.' : linkListo(Q) ? 'Se abre el chat con el mensaje listo. Espera a que aparezca la imagen de la cotización y envía.'
+    : (link ? 'No se pudo preparar la imagen del link. <a href="#" onclick="prepLink();return false" style="color:var(--rojo);font-weight:700">Reintentar</a>. ' : '') + (esMovil() ? 'Elige WhatsApp y al cliente. La imagen va con el mensaje debajo.' : 'Se abre el chat con el mensaje escrito. Pega la imagen con ' + teclaPegar() + ' y envía.');
+}
+async function prepLink() {
+  IMGEST = ''; pintaEnviar(); if (!linkDe(Q) || linkListo(Q) || !ARCH.png) return;
+  const q = Q, num = q.num, tk = q.tk, v = verCot(q), url = 'cotizacion/' + num + '-' + tk + '-' + v + '.jpg';
+  try {
+    await apiT('guardarImagenCot', tk, v, await cuadrado(ARCH.png));
+    // Se pide una vez para que quede guardada en Cloudflare: así WhatsApp la recibe al instante.
+    const r = await fetch(url); if (!/jpeg/.test(r.headers.get('content-type') || '')) throw new Error('Sin imagen');
+    IMGOK[num] = tk + v; LS.set('rs-imglink', IMGOK);
+  } catch (e) { if (Q === q) IMGEST = 'error' }
+  if (Q === q) pintaEnviar();
+}
 async function enviarTodo() {
+  if (linkListo(Q)) {
+    enviarTexto(Q.telefono, textoPie(Q, true), true);
+    toast('Espera a que aparezca la imagen de la cotización en el chat y envía.' + (PEND['cot/' + Q.num] ? ' Ojo: el link funciona cuando arriba diga "Guardado en tu planilla".' : ''), 7000); return;
+  }
   if (!listoArch()) return;
   const t = textoPie(Q), f = ARCH.png, tel = Q.telefono;
   const falta = linkDe(Q) && PEND['cot/' + Q.num] ? ' Ojo: el link funciona cuando arriba diga "Guardado en tu planilla".' : '';
