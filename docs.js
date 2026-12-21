@@ -36,7 +36,7 @@ function barrasSVG(txt, alto) {
 
 function etiquetaHTML(q) {
   const V = q.venta || {}, v = q.vehiculo || {};
-  const tipo = q.despacho && q.despacho.tipo === 'Punto Blue Express' ? 'RETIRO EN PUNTO BLUE EXPRESS' : q.despacho && q.despacho.tipo === 'Contra entrega' ? 'CONTRA ENTREGA' : 'DESPACHO A DOMICILIO';
+  const tipo = q.despacho && q.despacho.tipo === 'Punto Blue Express' ? 'RETIRO EN PUNTO BLUE EXPRESS' : q.despacho && q.despacho.tipo === 'Contra entrega' ? 'CONTRA ENTREGA' : q.despacho && q.despacho.tipo === 'Domicilio express' ? 'DESPACHO EXPRESS' : 'DESPACHO A DOMICILIO';
   const cobrar = q.despacho && q.despacho.tipo === 'Contra entrega' && !pagado(q);
   const seg = String(V.seguimiento || '').trim();
   const d = etqDatos(q), comp = V.nombre || q.cliente || '', otro = comp && norm(comp) !== norm(d.nombre);

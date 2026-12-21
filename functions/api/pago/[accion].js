@@ -81,8 +81,10 @@ const txt = (v, n) => String(v == null ? '' : v).replace(/[\u0000-\u001f<>]/g, '
 const TK = /^[a-z0-9]{10,20}$/;
 // Envío: si el cliente deja la misma comuna y forma que Charlie cotizó, se respeta el valor cotizado; si no, la tabla de la planilla.
 async function envioCot(q, tipo, comuna, tabla) {
-  const c = comunaDe(comuna); if (!c || !/^(domicilio|punto)$/.test(tipo)) return null;
+  const c = comunaDe(comuna); if (!c || !/^(domicilio|punto|express)$/.test(tipo)) return null;
   const d = q.despacho || {}, dc = comunaDe(d.comuna);
+  // Express: solo si Charlie lo cotizó, en la comuna cotizada (o en la Región Metropolitana si no puso comuna).
+  if (tipo === 'express') return d.tipo === 'express' && d.valor > 0 && (dc ? dc.n === c.n : c.r === '13') ? { valor: d.valor, txt: 'Despacho a domicilio express (' + c.n + ')', comuna: c.n } : null;
   const e = await envioDe(c.n + ' · ' + tipo, tabla); if (!e) return null;
   if (dc && dc.n === c.n && d.tipo === tipo && d.valor > 0) e.valor = d.valor;
   return { ...e, comuna: c.n };
