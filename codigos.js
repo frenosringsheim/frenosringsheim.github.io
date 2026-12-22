@@ -81,29 +81,54 @@ function bqCatalogo() {
   return BQ_CAT;
 }
 
+// ---------- Ficha del vehículo (Patente / Tipo / Año / Marca / Modelo / N° Motor, una por línea) ----------
+// Devuelve los datos tal como vienen escritos, esté o no el modelo en el inventario, y el resto del texto sin esas líneas.
+const BQ_FICHA = /^(PATENTE|PPU|PLACA(?: PATENTE)?|TIPO(?: DE)?(?: VEHICULO)?|ANO(?: DE)?(?: FABRICACION)?|MARCA|MODELO|(?:N[°ºO.]*|NRO\.?|NUMERO)\s*(?:DE\s+)?(?:MOTOR|CHASIS|SERIE|VIN)|MOTOR|CHASIS|VIN|SERIE|COLOR|COMBUSTIBLE|TRANSMISION)(?![A-Z0-9])[\s:]*(.*)$/;
+const BQ_PROD = /PASTILL|BALATA|DISCO|TAMBOR|PATIN|ZAPATA|FRENO|DELANTER|TRASER/;
+function bqFicha(txt) {
+  const L = norm(txt).split(/\r?\n/).map(s => s.trim()).filter(Boolean), v = { patente: '', marca: '', modelo: '', anio: '' }, resto = [];
+  for (let i = 0; i < L.length; i++) {
+    const m = BQ_FICHA.exec(L[i]); if (!m || BQ_PROD.test(m[2])) { resto.push(L[i]); continue }
+    let val = m[2].replace(/\s+/g, ' ').trim();
+    if (!val && L[i + 1] && !BQ_FICHA.test(L[i + 1]) && !BQ_PROD.test(L[i + 1])) val = L[++i].replace(/\s+/g, ' '); // el dato viene en la línea de abajo
+    const k = /^(PATENTE|PPU|PLACA)/.test(m[1]) ? 'patente' : /^ANO/.test(m[1]) ? 'anio' : m[1] === 'MARCA' ? 'marca' : m[1] === 'MODELO' ? 'modelo' : '';
+    if (k && !v[k]) v[k] = val;
+  }
+  v.anio = (/\b(19|20)\d{2}\b/.exec(v.anio) || [''])[0];
+  if (!v.marca || !v.modelo || /^\d{4}$/.test(v.modelo) && !v.anio) return null; // no es una ficha: se lee como mensaje
+  if (!v.anio) { const a = /^(.+?)\s+((?:19[6-9]|20[0-4])\d)$/.exec(v.modelo); if (a) { v.modelo = a[1]; v.anio = a[2] } }
+  // Patente sin el dígito verificador: RPCZ22-7 → RPCZ22
+  const p = v.patente.replace(/\s*-\s*[\dK]$/, '').replace(/[^A-Z0-9]/g, ''), pm = /^([A-Z]{4}\d{2}|[A-Z]{2}\d{4})[\dK]?$/.exec(p);
+  v.patente = pm ? pm[1] : p;
+  return { v, resto: resto.join('\n') };
+}
+
 // ---------- Lectura del texto ----------
 // Devuelve: códigos pedidos, vehículo, posición, tipo y años de cada parte del mensaje.
 function bqLeer(txt) {
   const K = bqCatalogo();
   const prefijos = new Set(Object.values(K.cods).map(c => (/^[A-Z]+/.exec(norm(c.cod)) || [''])[0]));
   const out = { partes: [], faltan: [], patente: '', tel: '' };
-  const T = norm(txt);
+  const F = bqFicha(txt), T = F ? F.resto : norm(txt);
+  if (F) { out.ficha = F.v; out.patente = F.v.patente }
   // Teléfono y patente (solo para completar los campos si están vacíos)
   let m = T.match(/(?:\+?56[\s-]?)?\b9[\s-]?\d{4}[\s-]?\d{4}\b/); if (m) out.tel = m[0].replace(/[^\d+]/g, '');
   const anoAct = new Date().getFullYear();
   // Se separa por líneas y oraciones: cada parte puede pedir un producto distinto.
   const partes = T.split(/\n|\.{2,}|…|[?!;]|\.\s|\s-\s/).map(s => s.trim()).filter(Boolean);
-  for (const s of partes) {
+  if (F) partes.unshift(F.v.marca + ' ' + F.v.modelo);
+  for (const [np, s] of partes.entries()) {
+    const deFicha = !!F && !np;
     const P = { txt: s, cods: [], faltan: [], veh: null, filas: [], pos: '', tipo: '', anios: [] };
     // Códigos: P1406, P-1406, P 1406, p598
     let resto = s;
-    for (const mm of s.matchAll(/\b([A-Z]{1,2})[\s-]?(\d{3,5})([A-Z]?)\b/g)) {
+    if (!deFicha) for (const mm of s.matchAll(/\b([A-Z]{1,2})[\s-]?(\d{3,5})([A-Z]?)\b/g)) {
       const k = bqCK(mm[1] + mm[2] + mm[3]);
       if (K.cods[k]) { if (!P.cods.includes(k)) P.cods.push(k); resto = resto.replace(mm[0], ' ') }
       else if (prefijos.has(mm[1]) && mm[1].length === 1) { const t = mm[1] + mm[2] + mm[3]; if (!P.faltan.includes(t)) P.faltan.push(t); resto = resto.replace(mm[0], ' ') }
     }
     // Patente chilena: ABCD12 o AB1234 (que no sea un código del inventario)
-    if (!out.patente) { const pm = resto.match(/\b([B-DF-HJ-LPR-TV-Z]{4})-?(\d{2})(?:-?[\dK])?\b|\bPATENTE:?\s*([A-Z]{2}-?\d{4}|[A-Z]{4}-?\d{2})\b/); if (pm) { out.patente = (pm[1] ? pm[1] + pm[2] : pm[3]).replace('-', ''); resto = resto.replace(pm[0], ' ') } }
+    if (!out.patente && !F) { const pm = resto.match(/\b([B-DF-HJ-LPR-TV-Z]{4})-?(\d{2})(?:-?[\dK])?\b|\bPATENTE:?\s*([A-Z]{2}-?\d{4}|[A-Z]{4}-?\d{2})\b/); if (pm) { out.patente = (pm[1] ? pm[1] + pm[2] : pm[3]).replace('-', ''); resto = resto.replace(pm[0], ' ') } }
     if (/PASTILL|BALATA/.test(s)) P.tipo = 'pastillas'; else if (/DISCO/.test(s)) P.tipo = 'discos'; else if (/TAMBOR/.test(s)) P.tipo = 'tambores'; else if (/PATIN|ZAPATA/.test(s)) P.tipo = 'patines';
     if (/\bDEL\b|DELANT/.test(s)) P.pos = 'Delantera'; if (/\bTRAS\b|TRASER|POSTERIOR|\bATRAS\b/.test(s)) P.pos = P.pos ? '' : 'Trasera';
     // Palabras
@@ -152,6 +177,7 @@ function bqLeer(txt) {
       P.veh = { marca: top.f.marca, modelo: [top.f.base].concat(ex).join(' '), anio: a0 ? (a1 !== a0 ? (a1 > anoAct ? a0 + '' : a0 + '-' + a1) : a0 + '') : '' };
       P.filas = hits;
     } else if (marca) P.veh = { marca, modelo: '', anio: a0 ? a0 + '' : '' };
+    if (deFicha) { P.ficha = true; P.veh = F.v }
     P.marcaEscrita = marca;
     out.partes.push(P); out.faltan.push(...P.faltan);
   }
@@ -161,7 +187,7 @@ function bqLeer(txt) {
 // ---------- Resultados: qué códigos mostrar y cuáles van marcados ----------
 function bqResultados(txt) {
   const K = bqCatalogo(), L = bqLeer(txt);
-  const R = { lista: [], avisos: [], veh: null, vehs: [], patente: L.patente, tel: L.tel };
+  const R = { lista: [], avisos: [], veh: null, vehs: [], patente: L.patente, tel: L.tel, ficha: L.ficha };
   const ya = {};
   const add = (k, o) => { if (ya[k]) { const r = ya[k]; r.autos = [...new Set(r.autos.concat(o.autos || []))]; if (o.niv > r.niv) Object.assign(r, { niv: o.niv, por: o.por, auto: o.auto || r.auto }); return } const C = K.cods[k]; ya[k] = Object.assign({ C, autos: [] }, o); R.lista.push(ya[k]) };
   for (const P of L.partes) {
@@ -182,8 +208,10 @@ function bqResultados(txt) {
       if (!n) R.avisos.push(`Para ${vehTx} no encontré ${que} en tu inventario.`);
       else if (n < 0) R.avisos.push(`Ningún código de tu inventario dice el año ${P.anios[0]} para ${bqTc(P.veh.marca + ' ' + P.veh.modelo)}. Te muestro los de ese modelo: revisa los años antes de elegir.`);
     }
+    else if (P.ficha) R.avisos.push(`No tengo productos para ${P.veh.marca} ${P.veh.modelo} en tu inventario. Igual puedes cotizar: el vehículo pasa completo al paso siguiente.`);
     else if (P.marcaEscrita && !P.faltan.length) R.avisos.push(`Entendí la marca ${bqTc(P.marcaEscrita)}, pero no el modelo. Escríbelo como aparece en tu inventario.`);
   }
+  if (L.ficha) { R.veh = L.ficha; R.vehs = [{ k: 'ficha', tx: vehTxt(L.ficha) }] }
   if (L.faltan.length) R.avisos.unshift(`No tengo ${[...new Set(L.faltan)].join(', ')} en tu inventario.`);
   return R;
 }
@@ -201,7 +229,11 @@ function bqDeVehiculo(P, add, marcar) {
   Object.values(grupos).forEach(g => {
     g.sort((a, b) => (b[1].niv - a[1].niv) || (b[1].mot - a[1].mot) || a[0].cod.localeCompare(b[0].cod));
     const top = g[0][1].niv, nTop = g.filter(x => x[1].niv === top).length;
-    g.forEach(([C, r], i) => add(bqCK(C.cod), { niv: r.niv, por: sinAnio ? 'anio' : (i === 0 && (nTop === 1 && (top === 2 || g.length === 1)) ? 'calza' : 'posible'), auto: marcar && i === 0 && nTop === 1 && (top === 2 || g.length === 1) && !sinAnio, autos: r.autos.slice(0, 4) }));
+    const anio = P.ficha ? Number(P.veh.anio) : 0; // con ficha, solo se marca solo si su año calza
+    g.forEach(([C, r], i) => {
+      const calza = i === 0 && nTop === 1 && (top === 2 || g.length === 1) && (!anio || hs.some(h => h.f.C === C && (!h.f.desde || h.f.desde <= anio) && (!h.f.hasta || h.f.hasta >= anio)));
+      add(bqCK(C.cod), { niv: r.niv, por: sinAnio ? 'anio' : calza ? 'calza' : 'posible', auto: marcar && calza && !sinAnio, autos: r.autos.slice(0, 4) });
+    });
   });
   return porCod.size ? (sinAnio ? -1 : porCod.size) : 0;
 }
@@ -239,8 +271,13 @@ function bqBoton(p) {
 let BQ_T = null;
 function bqBuscar(p, txt, ya) {
   clearTimeout(BQ_T); BQS[p] = BQS[p] || { user: {} }; BQS[p].q = txt;
-  const run = () => { if (!txt.trim()) { BQS[p].R = null; bqPinta(p); return } BQS[p].R = bqResultados(txt); bqPinta(p) };
+  const run = () => { BQS[p].R = txt.trim() ? bqResultados(txt) : null; if (p === 'c') bqPatente(BQS.c.R); bqPinta(p) };
   if (ya) run(); else BQ_T = setTimeout(run, 250);
+}
+// La patente de la ficha se escribe sola en su campo; nunca pisa una que escribiste tú.
+function bqPatente(R) {
+  const e = $('pPat'), n = R && R.ficha && R.ficha.patente || ''; if (!e) return;
+  if (!e.value.trim() || e.value === e.dataset.auto) { e.value = n; e.dataset.auto = n }
 }
 // Grupos de la cotización a partir de lo marcado (un grupo por tipo y posición).
 function bqGrupos(p) {
@@ -261,7 +298,7 @@ function bqGrupos(p) {
 // ---------- Nueva cotización: campo de código + la caja entiende mensajes ----------
 const bqEsCarrito = t => /^\s*SKU\s*:/im.test(t);
 const bqTexto = () => [$('pCod') ? $('pCod').value : '', $('pTxt') ? $('pTxt').value : ''].filter(s => s.trim()).join('\n');
-function bqCambio(ya) { const t = $('pTxt').value; if (bqEsCarrito(t)) { BQS.c = { user: {} }; $('bq_c').innerHTML = ''; $('bArmar').textContent = 'ARMAR COTIZACIÓN'; return } bqBuscar('c', bqTexto(), ya) }
+function bqCambio(ya) { const t = $('pTxt').value; if (bqEsCarrito(t)) { clearTimeout(BQ_T); bqPatente(null); BQS.c = { user: {} }; $('bq_c').innerHTML = ''; $('bArmar').textContent = 'ARMAR COTIZACIÓN'; return } bqBuscar('c', bqTexto(), ya) }
 { const _cot = PINTA.cotizar; PINTA.cotizar = () => {
   _cot(); BQS.c = { user: {} };
   const ta = $('pTxt'), lab = ta && ta.previousElementSibling; if (!ta) return;
@@ -273,20 +310,32 @@ function bqCambio(ya) { const t = $('pTxt').value; if (bqEsCarrito(t)) { BQS.c =
   const h = document.querySelector('#view .hint'); if (h) h.textContent = 'Con el carrito: suma el IVA, redondea hacia arriba y pasa discos y tambores a precio por par. Con código o mensaje: usa los precios de tu inventario.';
   if (!(TW.inventario || []).length && !INV().length) $('bq_c').innerHTML = '<div class="bqn">Tu inventario aún no se descarga en este equipo. Toca Refrescar arriba para buscar por código.</div>';
 } }
+// Si esa patente ya se cotizó antes, completa el cliente y lo que falte del vehículo.
+function bqAnterior(pat) {
+  const ant = pat && COTS().find(c => norm(c.vehiculo.patente) === norm(pat));
+  if (ant) { Q.cliente = Q.cliente || ant.cliente || ''; Q.telefono = Q.telefono || ant.telefono || ''; ['marca', 'modelo', 'anio'].forEach(k => { if (!Q.vehiculo[k]) Q.vehiculo[k] = ant.vehiculo[k] || '' }) }
+}
 { const _armar = armar; armar = function () {
   const t = $('pTxt').value;
   if (bqEsCarrito(t)) return _armar();
   if (!bqTexto().trim()) return toast('Escribe un código, pega el mensaje del cliente o el carrito del proveedor', 4500);
   bqBuscar('c', bqTexto(), true);
   const gs = bqGrupos('c');
-  if (!gs.length) { const R = BQS.c.R; return toast(R && R.lista.length ? 'Marca al menos una calidad para la cotización' : 'No encontré productos para ese texto. Prueba con el código o con marca y modelo del auto', 5000) }
+  if (!gs.length) { const R = BQS.c.R; if (R && R.ficha && !R.lista.length) return aMano(); return toast(R && R.lista.length ? 'Marca al menos una calidad para la cotización' : 'No encontré productos para ese texto. Prueba con el código o con marca y modelo del auto', 5000) }
   const R = BQS.c.R, V = R.veh || {};
   const pat = ($('pPat').value.trim() || R.patente || '').toUpperCase();
   if (!$('pTel').value.trim() && R.tel) $('pTel').value = R.tel;
   Q = nueva({ patente: pat, marca: (V.marca || '').toUpperCase(), modelo: (V.modelo || '').toUpperCase(), anio: V.anio || '' }, gs, '');
-  const ant = pat && COTS().find(c => norm(c.vehiculo.patente) === norm(pat));
-  if (ant) { Q.cliente = Q.cliente || ant.cliente || ''; Q.telefono = Q.telefono || ant.telefono || ''; ['marca', 'modelo', 'anio'].forEach(k => { if (!Q.vehiculo[k]) Q.vehiculo[k] = ant.vehiculo[k] || '' }) }
+  bqAnterior(pat);
   ir('editar');
+} }
+// "Hacerla a mano" con una ficha pegada: el vehículo también pasa completo.
+{ const _mano = aMano; aMano = function () {
+  const t = $('pTxt').value, v = !bqEsCarrito(t) && (bqFicha(bqTexto()) || {}).v;
+  if (v && !$('pPat').value.trim()) $('pPat').value = v.patente;
+  _mano(); if (!v) return;
+  Object.assign(Q.vehiculo, { marca: v.marca, modelo: v.modelo, anio: v.anio });
+  bqAnterior(Q.vehiculo.patente); PINTA.editar();
 } }
 
 // ---------- Revisar cotización: agregar por código ----------
