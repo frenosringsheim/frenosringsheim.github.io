@@ -50,9 +50,14 @@ function linkCambia(donde) {
 // Computador: copia la imagen y abre el chat con el mensaje escrito (el navegador no puede adjuntar archivos en WhatsApp).
 const esMovil = () => /iPhone|iPad|Android/.test(navigator.userAgent) || (/Mac/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
 const teclaPegar = () => /Mac/.test(navigator.userAgent) ? 'Cmd + V' : 'Ctrl + V';
+// Con la cotización como vista previa del link, el texto no repite lo que ya sale en la imagen: una línea y el link.
+function textoLink(q) {
+  const T = totales(q);
+  return `${['Cotización N° ' + q.num, T.unico ? 'Total ' + fmt(T.total) : '', 'Válida hasta ' + dmy(q.valida).slice(0, 5)].filter(Boolean).join(' · ')}\n\n*${T.unico ? 'Paga aquí con Mercado Pago' : 'Elige tu calidad y paga aquí'}:*\n${linkDe(q)}`;
+}
 // Bajo una imagen WhatsApp acepta cerca de 1.000 caracteres: si el mensaje es más largo va resumido, para que nunca se corte el link.
-function textoPie(q, corto) {
-  const t = textoWA(q); if (!corto && t.length <= 1000) return t;
+function textoPie(q) {
+  const t = textoWA(q); if (t.length <= 1000) return t;
   const T = totales(q), u = linkDe(q), v = q.vehiculo || {};
   return `*FRENOS RINGSHEIM*\nCotización N° ${q.num}\n${[vehTxt(v), v.patente].filter(Boolean).join(' · ').slice(0, 120)}\n\n${T.unico ? `*TOTAL: ${fmt(T.total)}*\n` : ''}El detalle va en la imagen. Válida hasta ${dmy(q.valida)}.${u ? `\n\n*${T.unico ? 'Paga aquí con Mercado Pago' : 'Elige tu calidad y paga aquí'}:*\n${u}` : ''}`;
 }
@@ -87,7 +92,7 @@ async function prepLink() {
 }
 async function enviarTodo() {
   if (linkListo(Q)) {
-    enviarTexto(Q.telefono, textoPie(Q, true), true);
+    enviarTexto(Q.telefono, textoLink(Q), true);
     toast('Espera a que aparezca la imagen de la cotización en el chat y envía.' + (PEND['cot/' + Q.num] ? ' Ojo: el link funciona cuando arriba diga "Guardado en tu planilla".' : ''), 7000); return;
   }
   if (!listoArch()) return;
