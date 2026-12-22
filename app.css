@@ -180,3 +180,6 @@ body.inicio .top{display:none}
 
 .fils{display:flex;gap:6px;margin-top:8px}.fils select{flex:1;min-width:0;padding:9px 6px;border:1px solid #d5d8dc;border-radius:10px;background:#fff;font:600 13.5px Barlow;color:#3a3d42}.fils select.on{border-color:var(--rojo);color:var(--rojo);background:#fdf1f3}
 .cta{margin:10px 2px 0;font-size:13px;color:#55595f}.cta a,.empty a{color:var(--rojo);font-weight:700;cursor:pointer}
+
+/* Ajustes > Envío: precios por talla */
+.envt3 td:not(:first-child),.envt3 th:not(:first-child){width:74px;padding-left:3px;padding-right:3px;text-align:center}.envt3 input{width:100%;padding-left:4px;padding-right:6px;font-size:14px}
