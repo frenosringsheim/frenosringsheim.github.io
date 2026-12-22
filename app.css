@@ -49,32 +49,6 @@ button,input,textarea{font:inherit;color:inherit}
 #toast.on{opacity:1;transform:translateX(-50%)}
 /* ---- Cotización (diseño aprobado v8) ---- */
 #qbox{position:fixed;left:-10000px;top:0}
-.q{width:560px;background:#fff url(img/marca.jpg) no-repeat center 58%/430px auto;position:relative;font:16px/1.4 Barlow,sans-serif;color:#1c1e21}
-.q .h{padding:26px 30px 18px;display:flex;justify-content:space-between;align-items:center}
-.q .h img{width:250px;display:block}
-.q .t{text-align:right}.q .t b{font:800 24px/1 'Barlow Condensed';letter-spacing:.08em;display:block}
-.q .t small{display:block;margin-top:6px;font-size:13px;color:#6d7177}
-.q .metal{height:8px;background:linear-gradient(180deg,#e9eaec,#a9adb3 55%,#d5d7da);border-top:3px solid #c8102e}
-.q .lbl{margin:18px 30px 8px;font:700 13px 'Barlow Condensed';letter-spacing:.14em;color:#8a8e94;display:flex;align-items:center;gap:10px}
-.q .lbl:after{content:"";flex:1;height:1px;background:#d9dbde}
-.q .card{margin:0 30px 12px;background:rgba(255,255,255,.78);border:1px solid #dfe1e4;border-radius:12px;overflow:hidden;box-shadow:0 1px 3px rgba(0,0,0,.05)}
-.q .ch{display:flex;justify-content:space-between;align-items:baseline;padding:10px 16px 8px;background:linear-gradient(90deg,rgba(200,16,46,.09),rgba(200,16,46,0) 70%);border-bottom:1px solid #e6e7ea}
-.q .ch span{font:800 17px 'Barlow Condensed';color:#c8102e;text-transform:uppercase;letter-spacing:.05em}
-.q .ch em{font-style:normal;font:700 13px 'Barlow Condensed';letter-spacing:.12em;text-transform:uppercase;color:#55595f}
-.q .it{display:flex;justify-content:space-between;align-items:center;padding:12px 16px;border-top:1px solid rgba(225,227,230,.8)}
-.q .it:first-of-type{border-top:0}
-.q .it b{font:700 20px 'Barlow Condensed';letter-spacing:.01em;white-space:nowrap}
-.q .it s{font:600 15px 'Barlow Condensed';color:#9a9ea4;margin-right:8px;white-space:nowrap}
-.q .dto,.q .ch span.dto{display:inline-block;vertical-align:2px;text-transform:none;background:#c8102e;color:#fff;border-radius:6px;padding:2px 8px;font:800 12px 'Barlow Condensed';letter-spacing:.08em;margin-left:8px}
-.q .tot{margin:0 30px 12px;border:2px solid #c8102e;border-radius:12px;overflow:hidden;background:rgba(255,255,255,.9)}
-.q .tot .tr{display:flex;justify-content:space-between;padding:9px 16px;font-size:15px;color:#55595f;border-bottom:1px solid #eceef0}.q .tot .tr b{font:700 18px 'Barlow Condensed';color:#1c1e21}
-.q .tot .tt{display:flex;justify-content:space-between;align-items:center;padding:12px 16px;background:linear-gradient(90deg,rgba(200,16,46,.1),rgba(200,16,46,.02))}.q .tot .tt span{font:800 19px 'Barlow Condensed';letter-spacing:.06em;color:#c8102e}.q .tot .tt small{display:block;font:500 11.5px Barlow;color:#6d7177;letter-spacing:0}.q .tot .tt b{font:800 28px 'Barlow Condensed';color:#1c1e21}
-.q .nm{flex:none;max-width:330px;font:600 16px/1.2 Barlow;letter-spacing:.01em;color:#2a2d31}
-.q .ld{flex:1;border-bottom:2px dotted #c3c6cb;margin:0 14px;align-self:center;height:0}
-.q .vgq{display:grid;grid-template-columns:1fr 1fr}.q .vgq div{padding:10px 16px;border-top:1px solid rgba(225,227,230,.8)}.q .vgq div:nth-child(-n+2){border-top:0}.q .vgq div:nth-child(odd){border-right:1px solid rgba(225,227,230,.8)}
-.q .vgq small{display:block;font-size:12.5px;color:#6d7177;font-weight:500}.q .vgq b{font:700 20px/1.15 'Barlow Condensed';letter-spacing:.03em}
-.q .ft{margin-top:16px;padding:12px 30px 14px;background:linear-gradient(180deg,#f1f2f3,#e3e5e7);border-top:3px solid #c8102e;display:flex;justify-content:space-between;align-items:center;font-size:13px;color:#55595f}
-.q .ft b{color:#1c1e21;font:800 15px 'Barlow Condensed';letter-spacing:.06em}
 /* ---- extra ---- */
 .nav button{font-size:13.5px;letter-spacing:.04em;padding:8px 2px}
 .kp{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px}.k{background:#fff;border:1px solid var(--borde);border-radius:12px;padding:10px 12px}.k small{display:block;font-size:12px;color:var(--gris)}.k b{display:block;font:800 22px 'Barlow Condensed'}.k i{font-style:normal;font-size:12px;color:var(--gris)}
@@ -128,3 +102,78 @@ body.inicio .top{display:none}
 .tref.gira svg{animation:gira .8s linear infinite}@keyframes gira{to{transform:rotate(360deg)}}
 .cst{display:grid;grid-template-columns:minmax(0,260px) 1fr;gap:8px;align-items:center;padding:6px 10px 2px}.cst .f{padding:2px 8px}.cst .f input{font-size:15px}.gl{font-size:12.5px;line-height:1.35}
 @media(max-width:600px){.cst{grid-template-columns:1fr}}
+.tback{border:1.5px solid #d5d8dc;background:#fff;border-radius:99px;padding:5px 12px;font:700 13.5px Barlow,sans-serif;color:#33363a;cursor:pointer;white-space:nowrap;flex:none}
+.nb{display:inline-block;min-width:18px;padding:0 5px;border-radius:99px;background:var(--rojo);color:#fff;font-size:11px;line-height:18px}
+.opt button.on .nb{background:#fff;color:var(--rojo)}
+.res small.orig{display:inline-block;margin-top:5px;background:#f1f2f4;color:#55595f;border-radius:7px;padding:2px 8px;font-weight:600}
+.seg{display:inline-block;margin-top:6px;background:#fff6e0;border:1px solid #f0d58a;color:#7a5400;border-radius:8px;padding:3px 9px;font-size:12.5px;font-weight:700}.seg a{color:var(--rojo);cursor:pointer;margin-left:6px;border-left:1px solid #f0d58a;padding-left:8px}
+
+/* ===== Cotización y orden de venta (21-dic-2026): sin recuadros, la marca de agua se ve completa y nada tapa los precios ===== */
+.q{width:560px;min-height:640px;display:flex;flex-direction:column;background:#fff;position:relative;font:15px/1.4 Barlow,sans-serif;color:#1c1e21;overflow-wrap:anywhere}
+.q:before{content:"";position:absolute;left:0;right:0;top:136px;bottom:92px;background:url(img/marca.jpg) no-repeat center 50%/440px auto;opacity:.42;pointer-events:none}
+.q>*{position:relative}
+.q .h{padding:26px 30px 18px;display:flex;justify-content:space-between;align-items:center;border-bottom:3px solid #c8102e}
+.q .h img{width:215px;display:block}
+.q .t{text-align:right;white-space:nowrap}
+.q .t b{font:800 25px/1 'Barlow Condensed';letter-spacing:.06em;display:block}
+.q .t span{display:block;margin-top:6px;font:700 19px/1 'Barlow Condensed';letter-spacing:.04em;color:#c8102e}
+.q .fe{display:flex;justify-content:space-between;padding:9px 30px;background:#f3f4f5;font-size:13.5px;color:#565b62}
+.q .fe b{font-weight:600;color:#1c1e21}
+.q .dos{display:flex;padding:18px 30px 2px}
+.q .dos>div{flex:1 1 0;min-width:0}.q .dos>div+div{margin-left:26px}
+.q .lb{display:block;font:700 13px/1.2 'Barlow Condensed';letter-spacing:.1em;text-transform:uppercase;color:#565b62;margin-bottom:5px}
+.q .dos b{display:block;font:700 20px/1.2 'Barlow Condensed';letter-spacing:.01em}
+.q .dos p{margin:3px 0 0;font-size:14.5px;line-height:1.4;color:#33373c}
+.q .sec{margin:22px 30px 0;padding-bottom:7px;border-bottom:2px solid #1c1e21;display:flex;justify-content:space-between;align-items:center;font:800 16px/1.3 'Barlow Condensed';letter-spacing:.07em;text-transform:uppercase}
+.q .dto{display:inline-block;background:#c8102e;color:#fff;border-radius:4px;padding:3px 9px;font:800 13px/1.2 'Barlow Condensed';letter-spacing:.05em;white-space:nowrap}
+.q .gh{margin:0 30px;padding:14px 0 5px;display:flex;justify-content:space-between;align-items:center;font:800 17px/1.25 'Barlow Condensed';letter-spacing:.03em;text-transform:uppercase;color:#c8102e}
+.q .gh .dto{margin-left:9px}
+.q .gh em{flex:none;margin-left:14px;font:500 12.5px/1.2 Barlow;letter-spacing:0;text-transform:none;color:#565b62}
+.q .it{margin:0 30px;padding:9px 0;display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid #d9dce0}
+.q .it .nm{flex:1;min-width:0;font:500 16px/1.3 Barlow}
+.q .it .nm small{display:block;font:700 14px/1.3 'Barlow Condensed';letter-spacing:.04em;text-transform:uppercase;color:#c8102e}
+.q .it s{flex:none;margin-left:14px;font:600 15px 'Barlow Condensed';color:#6d7278}
+.q .it b{flex:none;min-width:78px;margin-left:12px;text-align:right;font:700 20px/1.2 'Barlow Condensed';white-space:nowrap}
+.q .re{margin:12px 30px 0;display:flex;justify-content:space-between;align-items:center;min-height:62px}
+.q .re.pg{min-height:92px}
+.q .re .su{width:270px;margin-left:auto}
+.q .su div{display:flex;justify-content:space-between;align-items:baseline;padding:4px 0;font-size:14.5px;color:#565b62}
+.q .su b{font:700 18px/1.2 'Barlow Condensed';color:#1c1e21}
+.q .tt{margin:12px 30px 0;padding:12px 18px;display:flex;justify-content:space-between;align-items:center;background:#c8102e;color:#fff;border-radius:6px}
+.q .tt span{font:800 20px/1.2 'Barlow Condensed';letter-spacing:.05em}
+.q .tt small{display:block;font:500 13px/1.3 Barlow;letter-spacing:0}
+.q .tt b{font:800 33px/1 'Barlow Condensed';white-space:nowrap}
+.q .nota{margin:16px 30px 0;padding:2px 0 2px 12px;border-left:3px solid #c8102e;font-size:14.5px}
+.q .fin{height:26px}
+.q .ft{margin-top:auto;padding:13px 30px 15px;background:#1c1e21;color:#d3d6da;display:flex;justify-content:space-between;align-items:center;font-size:13px;line-height:1.5}
+.q .ft b{display:block;color:#fff;font:800 16px/1.3 'Barlow Condensed';letter-spacing:.05em}
+.q .ft div+div{text-align:right}
+/* Timbre de pagado: al lado de los totales, sin cruzarse con los productos */
+.q .sello{flex:none;margin-left:8px;transform:rotate(-7deg);border:3px solid #1d8a4a;border-radius:8px;padding:5px 16px 6px;text-align:center;color:#1d8a4a}
+.q .sello b{display:block;font:800 34px/1 'Barlow Condensed';letter-spacing:.12em;margin-right:-.12em}
+.q .sello small{display:block;font:700 12.5px/1.2 'Barlow Condensed';letter-spacing:.05em;text-transform:uppercase;margin-top:3px}
+/* Timbre en la tarjeta de la venta */
+.res.pag{position:relative;overflow:hidden}
+.res .selloC{position:absolute;right:120px;top:50%;transform:translateY(-50%) rotate(-14deg);border:3px double rgba(29,138,74,.35);color:rgba(29,138,74,.35);border-radius:8px;padding:2px 14px;font:800 30px/1 'Barlow Condensed';letter-spacing:.14em;pointer-events:none}
+@media(max-width:600px){.res .selloC{right:14px;top:16px;transform:rotate(-14deg);font-size:22px}}
+/* Etiqueta de despacho 10 x 15 cm (se dibuja a 400 x 600 px) */
+.et{width:400px;height:600px;box-sizing:border-box;background:#fff;color:#111;font:14px/1.3 Barlow,sans-serif;display:flex;flex-direction:column;border:2px solid #111}
+.et small{display:block;font:700 10.5px 'Barlow Condensed';letter-spacing:.14em;color:#555}
+.et .eth{display:flex;justify-content:space-between;align-items:center;padding:12px 14px 10px;border-bottom:2px solid #111}
+.et .eth img{width:118px;display:block}
+.et .eth div{text-align:right}.et .eth b{font:800 20px/1 'Barlow Condensed';letter-spacing:.06em}.et .eth div small{margin-top:4px;font:500 11.5px Barlow;letter-spacing:0;color:#444}
+.et .etp{background:#111;color:#fff;text-align:center;font:800 17px/1 'Barlow Condensed';letter-spacing:.14em;padding:8px 0}
+.et .etd{padding:12px 14px 10px;border-bottom:2px solid #111;flex:1}
+.et .etn{display:block;font:800 30px/1.05 'Barlow Condensed';letter-spacing:.02em;margin-top:4px;text-transform:uppercase}
+.et .edir{margin:10px 0 0;font:700 24px/1.2 'Barlow Condensed';letter-spacing:.01em}
+.et .etel{margin:10px 0 0;font:600 16px Barlow}
+.et .etg{display:grid;grid-template-columns:1.5fr .6fr 1fr;border-bottom:2px solid #111}
+.et .etg div{padding:7px 10px}.et .etg div+div{border-left:1px solid #111}.et .etg b{font:700 15px 'Barlow Condensed'}
+.et .etb{padding:8px 18px 6px;border-bottom:2px solid #111;text-align:center}.et .etb svg{margin:4px 0 2px}.et .etb b{font:700 15px 'Barlow Condensed';letter-spacing:.2em}
+.et .etr{padding:8px 14px 10px}.et .etr b{display:block;font:800 15px 'Barlow Condensed';letter-spacing:.06em}.et .etr span{display:block;font-size:11.5px;color:#333}
+#etqm{position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:900;display:flex;align-items:center;justify-content:center;padding:16px}
+#etqm .etqb{background:#fff;border-radius:14px;padding:16px;max-width:360px;width:100%;max-height:100%;overflow:auto}
+#etqm img{width:100%;border:1px solid #ddd;border-radius:6px;display:block;margin-bottom:6px}
+.et .etno{margin:10px 0 0;padding:6px 8px;border:1.5px solid #111;border-radius:4px;font:700 15px/1.25 Barlow}
+.et .etco{margin:8px 0 0;font:500 12px Barlow;color:#444}
+#etqm .f{margin-bottom:6px}

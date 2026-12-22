@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html lang="es"><head><meta charset="utf-8"><base href="/">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Tu cotización de Frenos Ringsheim</title>
+<meta name="robots" content="noindex,nofollow"><meta name="referrer" content="no-referrer">
+<meta property="og:title" content="Tu cotización de Frenos Ringsheim">
+<meta property="og:description" content="Elige, calcula tu envío y paga con Mercado Pago.">
+<!-- Logo chico de reserva: functions/pagar/[id].js lo cambia por la imagen de la cotización. -->
+<meta property="og:image" content="https://ringsheim-cotizador.pages.dev/img/icon-192.png"><meta property="og:image:width" content="192"><meta property="og:image:height" content="192">
+<link rel="icon" type="image/png" href="img/favicon.png">
+<style>
+@font-face{font-family:Barlow;font-weight:400;src:url(fonts/Barlow-400.woff2)}@font-face{font-family:Barlow;font-weight:600;src:url(fonts/Barlow-600.woff2)}@font-face{font-family:Barlow;font-weight:700;src:url(fonts/Barlow-700.woff2)}
+@font-face{font-family:'Barlow Condensed';font-weight:800;src:url(fonts/BarlowCondensed-800.woff2)}
+:root{color-scheme:light;--red:#c8102e;--ink:#1c1e21;--mut:#5d6167;--line:#d9dce0;--green:#1b7a42}
+*{box-sizing:border-box;min-width:0}[hidden]{display:none!important}
+body{margin:0;background:#eceef0;color:var(--ink);font:16px/1.5 Barlow,Arial,sans-serif}
+button,input,select{font:inherit;color:inherit}button{cursor:pointer}:focus-visible{outline:3px solid #e8798a;outline-offset:2px}
+main{max-width:480px;margin:auto;background:#fff;min-height:100vh}
+.ph{border-bottom:3px solid var(--red);padding:12px 16px;display:flex;justify-content:space-between;align-items:center;gap:10px}
+.ph img{width:165px}.ph b{font:800 17px/1.1 'Barlow Condensed';text-align:right}
+.pb{padding:16px;display:grid;gap:12px}.pb p{margin:0}h2{font:800 21px/1.15 'Barlow Condensed',Arial;margin:6px 0 0}
+.sm{font-size:14px;color:var(--mut)}.g{display:grid;gap:8px}
+.op{display:grid;grid-template-columns:22px minmax(0,1fr) auto;gap:10px;align-items:center;border:2px solid var(--line);border-radius:11px;padding:9px 11px;cursor:pointer;min-height:54px}
+.op.im{grid-template-columns:22px 58px minmax(0,1fr) auto}.op:has(:checked){border-color:var(--red);background:#fdf1f3}
+.op input{accent-color:var(--red);width:20px;height:20px;margin:0}.op img{width:58px;height:58px;object-fit:contain;border-radius:6px}
+.op b{line-height:1.2;overflow-wrap:anywhere}.op small{display:block;color:var(--mut);font-weight:400;font-size:13.5px}.op .p{text-align:right;font-weight:700}.op s{display:block;font-weight:400;font-size:13.5px;color:var(--mut)}
+label.f{display:grid;gap:4px;font-weight:600;font-size:15px}.f input,.f select{width:100%;min-height:48px;border:1.5px solid #8d9299;border-radius:9px;padding:0 11px;background:#fff;font-size:16px;font-weight:400}
+.sum{background:#f1f2f4;border-radius:11px;padding:11px 13px}.sum div{display:flex;justify-content:space-between;gap:12px}.sum b{text-align:right}.sum .t{font:800 25px/1.2 'Barlow Condensed';border-top:1px solid #c6cacf;margin-top:7px;padding-top:7px}
+.btn{display:block;width:100%;min-height:52px;border:0;border-radius:9px;background:#0072b1;color:#fff;font-weight:700;font-size:17px;padding:13px;text-align:center;text-decoration:none}.btn:disabled{opacity:.6}.btn.gr{background:var(--green)}
+button.lnk{background:none;border:0;text-decoration:underline;width:100%;min-height:44px}.btn.sec{background:#fff;color:var(--ink);border:1.5px solid #8d9299}
+.tr{border:2px solid var(--line);border-radius:11px;padding:12px 14px;display:grid;gap:10px}.tr h2{margin:0}.tr dl{margin:0;display:grid;gap:5px}.tr dl div{display:flex;justify-content:space-between;gap:12px}.tr dt{color:var(--mut)}.tr dd{margin:0;font-weight:700;text-align:right;overflow-wrap:anywhere}
+#err{color:#a50d26;font-weight:600}.lnk{color:inherit;font-weight:600;text-align:center;padding:10px}
+.av{border-radius:11px;padding:12px 14px;background:#fff6e0;border:1px solid #f0d58a}.av.ok{background:#e9f6ee;border-color:#a9d8ba}
+footer{padding:4px 16px 28px;font-size:14px;color:var(--mut)}
+</style></head><body><main>
+<div class="ph"><img src="img/logo.png" alt="Frenos Ringsheim"><b id="num">COTIZACIÓN</b></div>
+<div class="pb" id="msj"><p>Cargando tu cotización…</p></div>
+<form class="pb" id="fm" novalidate hidden>
+<div class="av" id="vuelta" hidden></div>
+<p><b id="veh"></b><br><span class="sm" id="val"></span></p>
+<div class="g" id="grs"></div>
+<h2>¿Dónde lo enviamos?</h2>
+<label class="f" for="reg">Región<select id="reg"></select></label>
+<label class="f" for="com">Comuna<select id="com"></select></label>
+<div class="g" id="env"></div>
+<label class="f" for="dir">Dirección<input id="dir" placeholder="Calle, número, depto" autocomplete="street-address" maxlength="120"></label>
+<label class="f" for="nom">Nombre de quien recibe<input id="nom" autocomplete="name" maxlength="60"></label>
+<label class="f" for="tel">Teléfono de quien recibe<input id="tel" inputmode="tel" autocomplete="tel" placeholder="9 1234 5678" maxlength="18"></label>
+<div class="sum" id="sum" aria-live="polite"></div>
+<p id="err" role="alert" hidden></p>
+<button class="btn" id="pagar">Pagar con Mercado Pago</button>
+<p class="sm">Débito, crédito o saldo Mercado Pago. El pago se hace en la página de ellos.</p>
+<a class="lnk" id="tr" target="_blank" rel="noopener">Prefiero pagar por transferencia</a>
+<div class="tr" id="trb" hidden><h2>Datos para transferir</h2><dl id="trd"></dl><p class="sm" id="trn"></p>
+<button type="button" class="btn sec" id="trc">Copiar datos</button>
+<a class="btn gr" id="trw" target="_blank" rel="noopener">Enviar comprobante por WhatsApp</a>
+<p class="sm">Confirmamos tu pedido cuando recibimos la transferencia.</p></div></form>
+<footer>Frenos Ringsheim · WhatsApp +56 9 8746 2153 · www.frenosringsheim.cl</footer></main>
+<script>{
+const $=i=>document.getElementById(i),clp=n=>'$'+String(n).replace(/\B(?=(\d{3})+(?!\d))/g,'.'),esc=t=>String(t).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';'),norm=t=>String(t||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toUpperCase().trim();
+const wa=t=>'https://wa.me/56987462153?text='+encodeURIComponent(t),dmy=f=>f.split('-').reverse().join('-');
+const REG=[['15','Arica y Parinacota'],['01','Tarapacá'],['02','Antofagasta'],['03','Atacama'],['04','Coquimbo'],['05','Valparaíso'],['13','Metropolitana'],['06','O’Higgins'],['07','Maule'],['16','Ñuble'],['08','Biobío'],['09','La Araucanía'],['14','Los Ríos'],['10','Los Lagos'],['11','Aysén'],['12','Magallanes']];
+// Fotos de cada calidad (las mismas de la tienda).
+const foto=(t,n)=>{t=norm(t);n=norm(n);const f=/PASTILLA/.test(t)?(/GOLD/.test(n)?'gtx-gold-ceramic-pastillas':/BREMBO/.test(n)?'brembo-pastillas':/\bPM\b/.test(n)?'pm-pastillas':/GTX/.test(n)?'ital-brakes-gtx-pastillas':/^AP\b/.test(n)?'ap-pastillas':''):/DISCO/.test(t)?(/BREMBO/.test(n)?'brembo-discos':/\bPM\b/.test(n)?'pm-discos':/GTX/.test(n)?'gtx-discos':''):/PATIN/.test(t)&&/GTX/.test(n)?'gtx-patines':'';return f?'img/productos/'+f+'.jpg':''};
+const id=decodeURIComponent(location.pathname.split('/').pop()),tk=id.replace(/^\d+-/,''),vuelta=new URLSearchParams(location.search).get('pago');
+let D,sel=[],tipo='domicilio',comCot='';
+const post=async(a,b)=>{const r=await fetch('/api/pago/'+a,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(b)});const d=await r.json().catch(()=>({}));if(!r.ok)throw new Error(d.error||'No pudimos conectar. Intenta de nuevo.');return d};
+function aviso(tit,txt,ok,boton){$('fm').hidden=true;$('msj').hidden=false;$('msj').innerHTML=`<div class="av${ok?' ok':''}"><b>${esc(tit)}</b><p>${esc(txt)}</p></div><a class="btn gr" target="_blank" rel="noopener" href="${esc(wa(boton))}">Escribir por WhatsApp</a>`}
+// Express: solo si Charlie lo cotizó, en la comuna cotizada (o en la Región Metropolitana si no puso comuna).
+const hayExp=()=>{const c=D.despacho;return c.tipo==='express'&&c.valor>0&&!!$('com').value&&(comCot?norm(comCot)===norm($('com').value):$('reg').value==='13')};
+const costo=t=>{const c=D.despacho;if(t==='express')return c.valor;if(c.valor>0&&c.tipo===t&&norm(c.comuna)===norm($('com').value))return c.valor;return Math.max(0,D.envio.domicilio[D.zonas[$('reg').value]]-(t==='punto'?Number(D.envio.PUNTO)||0:0))};
+const coms=()=>{const r=$('reg').value;$('com').disabled=!r;$('com').innerHTML=`<option value="">${r?'Elige tu comuna':'Primero elige tu región'}</option>`+(r?D.comunas[r].split('|').sort((a,b)=>a.localeCompare(b,'es')).map(c=>`<option>${esc(c)}</option>`).join(''):'')};
+function envio(){if(tipo==='express'&&$('com').value&&!hayExp())tipo='domicilio';$('env').innerHTML=$('com').value?[...(hayExp()?[['express','Domicilio express','Despacho express a tu dirección']]:[]),['domicilio','A domicilio','Blue Express te lo lleva'],['punto','Punto Blue Express','Lo retiras en el más cercano a tu dirección']].map(t=>`<label class="op"><input type="radio" name="tipo" value="${t[0]}"${t[0]===tipo?' checked':''}><b>${t[1]}<small>${t[2]}</small></b><span class="p">${costo(t[0])?clp(costo(t[0])):'Gratis'}</span></label>`).join(''):''}
+const elegidos=()=>D.grupos.map((g,i)=>({g,o:g.opciones.find(o=>o.i===sel[i])}));
+const total=()=>elegidos().reduce((s,x)=>s+(x.o?x.o.precio:0),0)+($('com').value?costo(tipo):0);
+function pinta(){const E=elegidos(),h=$('com').value;$('sum').innerHTML=E.map(({g,o},i)=>`<div><span>${esc(o?o.nombre:g.titulo)}</span><b>${o?clp(o.precio):sel[i]===-1?'No lo llevas':'elige una opción'}</b></div>`).join('')+`<div><span>Envío${h?' a '+esc(h):''}</span><b>${h?(costo(tipo)?clp(costo(tipo)):'Gratis'):'elige tu comuna'}</b></div><div class="t"><span>Total</span><span>${clp(total())}</span></div>`;
+transf(E,h);$('tr').href=wa(`Hola, quiero pagar por transferencia la cotización N° ${D.num}${E.some(x=>x.o)?': '+E.filter(x=>x.o).map(({g,o})=>`${g.titulo} ${o.nombre} ${clp(o.precio)}`).join(', '):''}${h?`. Envío a ${h}: ${clp(costo(tipo))}. Total ${clp(total())}`:''}`)}
+function falta(){const i=sel.findIndex(x=>x==null);if(i>=0)return[document.querySelector(`[name=g${i}]`),'Elige una opción en '+D.grupos[i].titulo+'.'];if(sel.every(x=>x===-1))return[document.querySelector('[name=g0]'),'Elige al menos un producto.'];
+if(!$('com').value)return[$('reg').value?$('com'):$('reg'),'Elige tu región y tu comuna.'];if($('dir').value.trim().length<4)return[$('dir'),'Escribe tu dirección.'];if($('nom').value.trim().length<2)return[$('nom'),'Escribe el nombre de quien recibe.'];
+if(!/^(56)?9\d{8}$/.test($('tel').value.replace(/\D/g,'')))return[$('tel'),'Revisa el teléfono: son 9 números y empieza con 9.']}
+// Transferencia: datos de la cuenta (los escribe Charlie en Ajustes), el monto y el comprobante por WhatsApp.
+const CTA=[['banco','Banco'],['tipo','Tipo de cuenta'],['numero','N° de cuenta'],['nombre','Nombre'],['rut','RUT'],['correo','Correo']];
+const ctas=()=>CTA.filter(([k])=>D.transferencia[k]).map(([k,t])=>[t,String(D.transferencia[k])]);
+const montoListo=()=>sel.every(x=>x!=null)&&sel.some(x=>x!==-1)&&!!$('com').value;
+function transf(E,h){if(!D.transferencia)return;const ok=montoListo();
+$('trd').innerHTML=[...ctas(),['Monto',ok?clp(total()):'por definir']].map(([t,v])=>`<div><dt>${esc(t)}</dt><dd>${esc(v)}</dd></div>`).join('');
+$('trn').hidden=ok;$('trn').textContent=ok?'':'Para ver el monto exacto, elige arriba '+(sel.some(x=>x==null)||sel.every(x=>x===-1)?'tu producto':'')+((sel.some(x=>x==null)||sel.every(x=>x===-1))&&!h?' y ':'')+(h?'':'tu comuna')+'.';
+const dir=$('dir').value.trim(),nom=$('nom').value.trim(),tel=$('tel').value.trim();
+$('trw').href=wa(`Hola, transferí${ok?' '+clp(total()):''} por la cotización N° ${D.num}. Te envío el comprobante.${E.some(x=>x.o)?'\n'+E.filter(x=>x.o).map(({g,o})=>`• ${g.titulo} ${o.nombre}: ${clp(o.precio)}`).join('\n'):''}${h?`\nEnvío (${ {domicilio:'a domicilio',punto:'punto Blue Express',express:'domicilio express'}[tipo]}): ${[dir,h].filter(Boolean).join(', ')} · ${clp(costo(tipo))}`:''}${nom||tel?'\nRecibe: '+[nom,tel].filter(Boolean).join(' · '):''}`)}
+const error=t=>{$('err').textContent=t||'';$('err').hidden=!t};
+$('fm').onsubmit=async e=>{e.preventDefault();const f=falta();if(f){error(f[1]);f[0].focus();return}error();const b=$('pagar');b.disabled=true;b.textContent='Abriendo Mercado Pago…';
+try{const r=await post('cotizar',{tk,sel,tipo,comuna:$('com').value,dir:$('dir').value,nombre:$('nom').value,tel:$('tel').value,total:total()});location.href=r.url}catch(x){error(x.message);b.disabled=false;b.textContent='Pagar con Mercado Pago'}};
+addEventListener('pageshow',e=>{if(e.persisted){$('pagar').disabled=false;$('pagar').textContent='Pagar con Mercado Pago'}});
+$('trc').onclick=async()=>{const t=[...ctas(),...(montoListo()?[['Monto',clp(total())]]:[])].map(x=>x.join(': ')).join('\n'),b=$('trc');let ok=true;
+try{await navigator.clipboard.writeText(t)}catch(e){const a=document.createElement('textarea');a.value=t;a.style.cssText='position:fixed;top:0;opacity:0';document.body.append(a);a.select();ok=document.execCommand('copy');a.remove()}
+b.textContent=ok?'Datos copiados':'No se pudo copiar';setTimeout(()=>b.textContent='Copiar datos',2500)};
+$('fm').addEventListener('input',e=>{if(e.target.tagName==='INPUT'&&e.target.type!=='radio')pinta()});
+$('fm').addEventListener('change',e=>{const t=e.target;if(/^g\d+$/.test(t.name))sel[+t.name.slice(1)]=+t.value;if(t.name==='tipo')tipo=t.value;if(t.id==='reg'){coms();envio()}if(t.id==='com')envio();error();pinta()});
+(async()=>{
+const n=(/^(\d+)-/.exec(id)||[])[1]||'',hola=`Hola, te escribo por la cotización N° ${n}.`;if(n)$('num').innerHTML='COTIZACIÓN<br>N° '+esc(n);
+if(vuelta==='ok')return aviso('¡Gracias por tu compra!','Mercado Pago nos está confirmando tu pago. Te escribiremos por WhatsApp para coordinar el despacho.',1,hola);
+if(vuelta==='pendiente')return aviso('Tu pago está en proceso','Mercado Pago todavía lo está revisando. No pagues de nuevo: apenas se apruebe, preparamos tu pedido.',0,hola);
+try{D=await post('cotizacion',{tk})}catch(e){return aviso('No pudimos abrir tu cotización',e.message,0,hola)}
+$('num').innerHTML='COTIZACIÓN<br>N° '+esc(D.num);
+if(D.estado==='pagada')return aviso('Esta cotización ya está confirmada','Ya tenemos tu pedido. Si tienes una duda, escríbenos.',1,hola);
+if(D.estado==='vencida')return aviso('Esta cotización venció','Escríbenos y te la actualizamos con los precios de hoy.',0,hola+' ¿Me la pueden actualizar?');
+if(D.estado!=='lista'||!D.grupos.some(g=>g.opciones.length))return aviso('Este link ya no está disponible','Escríbenos y te ayudamos a terminar tu compra.',0,hola);
+if(vuelta){$('vuelta').hidden=false;$('vuelta').textContent='El pago no se completó y no se te cobró. Puedes intentarlo de nuevo.'}
+const G=D.grupos;$('veh').textContent=D.vehiculo||'Tu cotización';$('val').textContent=(D.patente?'Patente '+D.patente+' · ':'')+(D.valida?'Válida hasta '+dmy(D.valida):'');
+sel=G.map(g=>g.opciones.length===1?g.opciones[0].i:g.opciones.length?null:-1);
+$('grs').innerHTML=G.map((g,i)=>!g.opciones.length?'':`<h2>${esc(g.titulo)}</h2>`+g.opciones.map(o=>{const f=foto(g.titulo,o.nombre);return`<label class="op${f?' im':''}"><input type="radio" name="g${i}" value="${o.i}"${sel[i]===o.i?' checked':''}>${f?`<img src="${f}" alt="">`:''}<b>${esc(o.nombre||g.titulo)}</b><span class="p">${o.antes?`<s>${clp(o.antes)}</s>`:''}${clp(o.precio)}</span></label>`}).join('')+(G.length>1?`<label class="op"><input type="radio" name="g${i}" value="-1"><b style="font-weight:400">No llevar este producto</b></label>`:'')).join('');
+$('reg').innerHTML='<option value="">Elige tu región</option>'+REG.map(r=>`<option value="${r[0]}">${r[1]}</option>`).join('');
+const c=norm(D.despacho.comuna);if(c)for(const r in D.comunas){const x=D.comunas[r].split('|').find(y=>norm(y)===c);if(x){comCot=x;$('reg').value=r;coms();$('com').value=x}}
+if(!$('reg').value)coms();if(D.despacho.tipo)tipo=D.despacho.tipo;$('dir').value=D.despacho.dir;$('nom').value=D.cliente;$('tel').value=D.telefono;
+// Sin datos bancarios guardados, el botón abre WhatsApp como siempre.
+if(D.transferencia){const b=document.createElement('button');b.type='button';b.className='lnk';b.id='trv';b.textContent=$('tr').textContent;b.setAttribute('aria-expanded','false');b.setAttribute('aria-controls','trb');$('tr').hidden=true;$('tr').after(b);
+b.onclick=()=>{const v=$('trb').hidden=!$('trb').hidden;b.setAttribute('aria-expanded',String(!v));if(!v)$('trb').scrollIntoView({behavior:'smooth',block:'nearest'})}}
+envio();pinta();$('msj').hidden=true;$('fm').hidden=false})();
+}</script></body></html>

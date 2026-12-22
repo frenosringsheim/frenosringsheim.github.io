@@ -1,14 +1,20 @@
 // Guarda la app en el equipo para que abra al instante, incluso sin internet.
-const V='rs-v25';
-const ARCHIVOS=['./','index.html','app.css?v=11','app.js?v=15','tienda.js?v=10','codigos.js?v=3','manifest.json','img/logo.png','img/marca.jpg','img/fondo.jpg','img/apple-touch-icon.png','img/favicon.png','img/icon-192.png','lib/html2canvas.min.js','lib/jspdf.umd.min.js',
+const V='rs-v41';
+const ARCHIVOS=['./','index.html','app.css?v=17','app.js?v=25','tienda.js?v=11','codigos.js?v=3','avisos.js?v=1','pagos.js?v=1','docs.js?v=5','linkpago.js?v=5','manifest.json','img/logo.png','img/marca.jpg','img/fondo.jpg','img/apple-touch-icon.png','img/favicon.png','img/icon-192.png','lib/html2canvas.min.js','lib/jspdf.umd.min.js',
  'fonts/Barlow-400.woff2','fonts/Barlow-500.woff2','fonts/Barlow-600.woff2','fonts/Barlow-700.woff2','fonts/BarlowCondensed-600.woff2','fonts/BarlowCondensed-700.woff2','fonts/BarlowCondensed-800.woff2'];
 self.addEventListener('install',e=>{e.waitUntil(caches.open(V).then(c=>c.addAll(ARCHIVOS.map(u=>new Request(u,{cache:'reload'})))).then(()=>self.skipWaiting()))});
 self.addEventListener('activate',e=>{e.waitUntil(caches.keys().then(ks=>Promise.all(ks.filter(k=>k!==V).map(k=>caches.delete(k)))).then(()=>self.clients.claim()))});
 self.addEventListener('fetch',e=>{
  const u=new URL(e.request.url);
- if(e.request.method!=='GET'||u.origin!==location.origin||u.pathname.startsWith('/api'))return;
+ if(e.request.method!=='GET'||u.origin!==location.origin||u.pathname.startsWith('/api')||u.pathname.startsWith('/pagar')||u.pathname.startsWith('/cotizacion/'))return;
  // Pantalla principal: siempre la versión nueva si hay internet; la guardada solo sin conexión.
  if(e.request.mode==='navigate'){
   e.respondWith(fetch(e.request.url,{cache:'no-store'}).then(r=>{if(r.ok){const cp=r.clone();caches.open(V).then(c=>c.put('index.html',cp))}return r}).catch(()=>caches.match('index.html')));return}
  e.respondWith(caches.match(e.request).then(hit=>hit||fetch(e.request).then(r=>{if(r.ok){const cp=r.clone();caches.open(V).then(c=>c.put(e.request,cp))}return r})));
 });
+// Avisos: llegan cifrados con {titulo, cuerpo, url}. Siempre se muestra uno (el iPhone lo exige).
+self.addEventListener('push',e=>{let d={};try{d=e.data?e.data.json():{}}catch(x){}
+ e.waitUntil(self.registration.showNotification(d.titulo||'Ringsheim',{body:d.cuerpo||'Tienes un aviso nuevo',icon:'img/icon-192.png',badge:'img/favicon.png',tag:d.tag||undefined,data:{url:d.url||'/'}}))});
+self.addEventListener('notificationclick',e=>{e.notification.close();const url=(e.notification.data&&e.notification.data.url)||'/';
+ e.waitUntil(clients.matchAll({type:'window',includeUncontrolled:true}).then(cs=>{const c=cs.find(x=>new URL(x.url).origin===location.origin);
+  if(c){c.postMessage({tipo:'aviso',url});return c.focus()}return clients.openWindow(url)}))});
