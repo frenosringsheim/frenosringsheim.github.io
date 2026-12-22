@@ -26,15 +26,36 @@
     if (!c.k) c.S = 1; // sin productos todavía: se muestra el precio de la S
     c.bultos = c.S + c.M + c.L; return c;
   }
-  // Suma de las cajas en esa zona. null solo si falta la tabla de precios.
-  function valor(E, zona, c, punto) {
-    const menos = punto ? Number(E.PUNTO) || 0 : 0; let s = 0;
-    for (const [t, k] of [['S', 'domicilio'], ['M', 'domicilioM'], ['L', 'domicilioL']]) { if (!c[t]) continue; const v = Number((E[k] || [])[zona]) || 0; if (!v) return null; s += c[t] * Math.max(0, v - menos) }
+  // Regiones (código del INE) de norte a sur, y tarifas de Blue Express con IVA para las tallas S, M y L: d = a domicilio, p = en punto Blue Express.
+  // El cliente paga la tarifa más el embalaje y etiquetado de cada caja. Son los valores de partida: mandan los de la planilla (Ajustes > Envío).
+  const REGIONES = [['15', 'Arica y Parinacota'], ['01', 'Tarapacá'], ['02', 'Antofagasta'], ['03', 'Atacama'], ['04', 'Coquimbo'], ['05', 'Valparaíso'], ['13', 'Región Metropolitana'], ['06', 'O’Higgins'], ['07', 'Maule'], ['16', 'Ñuble'], ['08', 'Biobío'], ['09', 'La Araucanía'], ['14', 'Los Ríos'], ['10', 'Los Lagos'], ['11', 'Aysén'], ['12', 'Magallanes']];
+  const BASE = { blue: {
+    '15': { d: [8300, 12400, 17000], p: [7500, 11600, 16200] },
+    '01': { d: [7400, 10700, 15500], p: [6600, 9900, 14700] },
+    '02': { d: [7000, 9900, 14000], p: [6200, 9100, 13200] },
+    '03': { d: [5900, 7700, 9900], p: [5100, 6900, 9100] },
+    '04': { d: [5300, 7000, 9600], p: [4500, 6200, 8800] },
+    '05': { d: [4500, 6000, 7700], p: [3700, 5200, 6900] },
+    '13': { d: [3650, 4700, 5700], p: [2850, 3900, 4900] },
+    '06': { d: [4800, 6400, 8300], p: [4000, 5600, 7500] },
+    '07': { d: [5200, 6700, 8900], p: [4400, 5900, 8100] },
+    '16': { d: [5400, 7200, 9200], p: [4600, 6400, 8400] },
+    '08': { d: [5700, 7300, 9500], p: [4900, 6500, 8700] },
+    '09': { d: [5900, 7700, 9900], p: [5100, 6900, 9100] },
+    '14': { d: [6100, 8300, 10000], p: [5300, 7500, 9200] },
+    '10': { d: [6100, 8300, 10000], p: [5300, 7500, 9200] },
+    '11': { d: [9500, 14000, 21500], p: [8700, 13200, 20700] },
+    '12': { d: [9500, 14000, 21500], p: [8700, 13200, 20700] }
+  }, embalaje: 300, contra: [], contraValor: 0 };
+  // Suma de las cajas en esa región. null solo si falta la tabla de tarifas.
+  function valor(E, region, c, punto) {
+    const R = E.blue && E.blue[region], T = R && R[punto ? 'p' : 'd']; if (!T) return null; let s = 0;
+    for (const [i, t] of ['S', 'M', 'L'].entries()) { if (!c[t]) continue; const v = Number(T[i]) || 0; if (!v) return null; s += c[t] * (v + (Number(E.embalaje) || 0)) }
     return s;
   }
   // Unidades según el nombre de la calidad: "GTX (X2)" son 2.
   const cantNombre = n => Number((/\(x(\d+)\)/i.exec(n || '') || [])[1]) || 1;
   // '2L+S' → '2 cajas L + 1 caja S'
   const txt = k => k.split('+').map(x => { const n = parseInt(x, 10) || 1; return `${n} caja${n > 1 ? 's' : ''} ${x.slice(-1)}` }).join(' + ');
-  G.TALLAS = { caja, valor, cantNombre, txt };
+  G.TALLAS = { caja, valor, cantNombre, txt, REGIONES, BASE };
 })(globalThis);
