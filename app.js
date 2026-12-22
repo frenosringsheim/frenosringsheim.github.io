@@ -258,6 +258,7 @@ function aMano(){const p=$('pPat').value.trim().toUpperCase();Q=nueva({patente:p
 // ---------- Editar ----------
 PINTA.editar=()=>{
  const v=Q.vehiculo;Q.despacho=Q.despacho||{direccion:'',valor:0};prepDC(Q);
+ if(!Q.num&&!Q.condPago)condPon(Q.despacho.tipo==='Contra entrega'?'recibir':'antes');
  titulo(Q.num?'EDITAR N° '+Q.num:'REVISAR COTIZACIÓN','Toca cualquier texto o precio para cambiarlo');
  $('view').innerHTML=`<div class="bd">
   <div class="vg">${campo('Patente','patente',v.patente)}${campo('Marca','marca',v.marca)}${campo('Modelo','modelo',v.modelo)}${campo('Año','anio',v.anio)}</div>
@@ -276,6 +277,7 @@ PINTA.editar=()=>{
    <div class="vg" style="grid-template-columns:1fr;padding:8px 10px 0"><div class="f"><small>${Q.despacho.tipo==='Punto Blue Express'?'Dirección del cliente (para elegir el punto más cercano)':'Dirección (calle, número, depto)'}</small><input value="${esc(Q.despacho.calle)}" oninput="setD('calle',this.value)"></div></div>
    <div class="vg" style="grid-template-columns:1fr 1fr 110px;padding:8px 10px 0"><div class="f"><small>Comuna</small><input value="${esc(Q.despacho.comuna)}" list="lcom" autocomplete="off" oninput="setD('comuna',this.value);envCalc()" onchange="const c=comunaDe(this.value);if(c){this.value=c.n;setD('comuna',c.n)}"><datalist id="lcom">${LCOM.map(c=>`<option value="${esc(c.n)}">`).join('')}</datalist></div><div class="f"><small>Ciudad</small><input value="${esc(Q.despacho.ciudad)}" oninput="setD('ciudad',this.value)"></div><div class="f"><small>Valor</small><input id="envval" inputmode="numeric" placeholder="$0" value="${Q.despacho.valor?fmt(Q.despacho.valor):''}" onchange="Q.despacho.valor=num(this.value);Q.despacho.auto=false;this.value=Q.despacho.valor?fmt(Q.despacho.valor):'';envCalc()"></div></div>
    <p class="hint" id="envh" style="text-align:left;margin:6px 10px 0">${envHint()}</p></div>
+  ${condCaja()}
   <div class="tbox" id="tbox"></div>
   <button class="btn red" onclick="listo()">LISTO · VER COTIZACIÓN</button>
   <p class="hint">SKU, códigos, netos y costos son solo para ti. El cliente ve marcas y precios con IVA.</p>
@@ -353,10 +355,23 @@ function envCalc(){const d=Q.despacho;const c=comunaDe(d.comuna);
  const o=$('envop');if(o)o.innerHTML=envBotones();const h=$('envh');if(h)h.innerHTML=envHint();
  const i=$('envval');if(i&&document.activeElement!==i)i.value=d.valor?fmt(d.valor):'';pintaTot()}
 function envTipo(t){const d=Q.despacho;const era=d.tipo;d.tipo=d.tipo===t?'':t;
+ // Contra entrega es siempre pago al recibir. Al salir de ella vuelve a pago antes del despacho.
+ if(d.tipo==='Contra entrega')condPon('recibir');else if(era==='Contra entrega')condPon('antes');
  // Al entrar o salir de express el valor se pone de nuevo, para no dejar el de la otra forma de envío.
  if(d.tipo==='Domicilio express'||(era==='Domicilio express'&&num(d.valor)===EXPRESS)){d.valor=0;d.auto=true}
  if(!d.tipo&&d.auto){d.valor=0;d.auto=false}PINTA.editar();envCalc()}
 function envUsar(){Q.despacho.auto=true;Q.despacho.valor=0;envCalc()}
+// ---------- Condición de pago ----------
+// Parte en "Pago antes del despacho". El cliente la lee en la imagen, el PDF y el WhatsApp. Las cotizaciones anteriores no la traen y quedan como estaban.
+const COND={antes:['Pago antes del despacho','Despachamos cuando tu pago esté confirmado.'],recibir:['Pago al recibir','Pagas cuando te entregamos tu pedido.']};
+const condDe=q=>pagadaWeb(q)?null:COND[q.condPago]||null;
+// Con pago al recibir se cierra el link de pago (también uno ya enviado). Al volver a pago antes, el link vuelve.
+function condPon(c){Q.condPago=c;if(c==='recibir'){if(Q.linkPago!==false){Q.linkPago=false;Q.linkCond=true}}else if(Q.linkCond){delete Q.linkPago;delete Q.linkCond}}
+function condCambia(c){if(c==='antes'&&Q.despacho.tipo==='Contra entrega')return toast('El despacho está en "Contra entrega", que se paga al recibir. Cambia primero la forma de despacho.',6000);condPon(c);PINTA.editar()}
+function condCaja(){if(pagadaWeb(Q)||(Q.venta&&Q.venta.orden))return '';
+ return `<div class="card" style="padding:0 0 10px"><div class="ch"><span style="font:800 15px 'Barlow Condensed';color:var(--rojo);letter-spacing:.04em;flex:1">CONDICIÓN DE PAGO</span></div>
+   <div class="opt" id="condop" style="padding:8px 10px 0">${Object.keys(COND).map(k=>`<button class="${Q.condPago===k?'on':''}" onclick="condCambia('${k}')">${COND[k][0]}</button>`).join('')}</div>
+   <p class="hint" style="text-align:left;margin:6px 10px 0">${Q.condPago==='recibir'?'Úsala cuando entregas y cobras tú. El WhatsApp sale sin link de pago.':Q.condPago?'El cliente lo lee en la imagen, el PDF y el WhatsApp.':'Esta cotización no la indica. Elige una para que el cliente la lea.'}</p></div>`}
 // ---------- Precio de la tienda hoy (con su descuento activo) ----------
 // Mismo cálculo que la tienda: precio de la planilla, y si el descuento le aplica, redondeado a $10.
 function precioWeb(r,dto,tipo){const p=Number(r.precio)||0,D=typeof DTO==='function'?DTO():{activo:false};
@@ -406,6 +421,7 @@ function cotHTML(q){
  ${q.grupos.map(g=>{const d=dtoQ(q,g);return `<div class="gh"><span>${esc(g.titulo)}${d&&d!=q.descuento?`<span class="dto">-${d}%</span>`:''}</span><em>${d?'Precio con descuento':'Precio'}</em></div>${g.opciones.map(o=>`<div class="it"><span class="nm">${esc(o.nombre)}</span>${d?`<s>${fmt(o.precio)}</s>`:''}<b>${fmt(conDto(o.precio,d))}</b></div>`).join('')}`}).join('')}
  ${D&&(D.valor||D.direccion||D.tipo)?`<div class="gh"><span>${D.tipo==='Punto Blue Express'?'Envío a punto Blue Express':D.tipo==='Contra entrega'?'Despacho contra entrega':D.tipo==='Domicilio express'?'Despacho a domicilio express':'Despacho a domicilio'}</span></div><div class="it"><span class="nm">${esc(D.direccion||D.tipo||'Envío a domicilio')}</span><b>${D.valor?fmt(D.valor):'Por confirmar'}</b></div>`:''}
  ${T.hay&&T.unico&&(T.desp||q.grupos.length>1)?`${T.desp?`<div class="re"><div class="su"><div><span>Productos</span><b>${fmt(T.prod)}</b></div><div><span>Despacho</span><b>${fmt(T.desp)}</b></div></div></div>`:''}<div class="tt"><span>TOTAL<small>${T.desp?'IVA y despacho incluidos':'IVA incluido'}</small></span><b>${fmt(T.total)}</b></div>`:''}
+ ${condDe(q)?`<div class="nota"><b>${condDe(q)[0]}</b><br>${condDe(q)[1]}</div>`:''}
  ${pie('Precios con<br>IVA incluido')}</div>`;
 }
 let LIBS=null;
@@ -483,6 +499,7 @@ function textoWA(q){
  if(q.despacho&&(q.despacho.valor||q.despacho.direccion||q.despacho.tipo))t+=`\n*${q.despacho.tipo||'Despacho a domicilio'}*\n• ${q.despacho.direccion||'Envío a domicilio'}: ${q.despacho.valor?fmt(q.despacho.valor):'por confirmar'}\n`;
  // Con varias calidades no va total: un "total desde" confunde al cliente.
  const T=totales(q);if(T.hay&&T.unico&&(T.desp||q.grupos.length>1))t+=`\n*TOTAL: ${fmt(T.total)}*${T.desp?' (incluye despacho)':''}\n`;
+ if(condDe(q))t+=`\n*${condDe(q)[0]}*\n`;
  t+=`\nPrecios con IVA incluido. Válida hasta ${dmy(q.valida)}.\n${AJ().instagram}`;return t;
 }
 function waCot(abrir){enviarTexto(Q.telefono,textoWA(Q),abrir)}

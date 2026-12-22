@@ -3,14 +3,14 @@
 // Frenos Ringsheim · Cotizador · Link de pago en la cotización (archivo agregado)
 // - Interruptor "Incluir link de pago" (activado por defecto) al armar la cotización y antes de enviarla.
 // - "Enviar cotización por WhatsApp": un solo mensaje. La vista previa del link es la imagen de la cotización.
-//   Sin link (contra entrega o desactivado) van la imagen y el texto, como antes.
+//   Sin link (pago al recibir o desactivado) van la imagen y el texto, como antes.
 // - El link va al final del mensaje de WhatsApp. Abre /pagar: el cliente elige calidad, comuna y dirección, y paga en Mercado Pago.
 // - Cuando paga, la planilla deja la cotización como venta pagada (Tienda.gs, cotVendida_). Aquí se cuida de no pisarla.
 // =====================================================================
 const LINK_BASE = 'https://ringsheim-cotizador.pages.dev/pagar/';
 const claveLink = () => [...crypto.getRandomValues(new Uint8Array(14))].map(x => 'abcdefghjkmnpqrstuvwxyz23456789'[x % 31]).join('');
 const pagadaWeb = q => !!(q.pedidoWeb && typeof pagoRef === 'function' && pagoRef(q.pedidoWeb));
-const linkPuede = q => !(q.venta && q.venta.orden) && !(q.despacho && q.despacho.tipo === 'Contra entrega') && !pagadaWeb(q);
+const linkPuede = q => !(q.venta && q.venta.orden) && !(q.despacho && q.despacho.tipo === 'Contra entrega') && q.condPago !== 'recibir' && !pagadaWeb(q);
 const linkOn = q => q.linkPago !== false && linkPuede(q);
 const linkDe = q => q.num && q.tk && linkOn(q) && totales(q).hay && !(q.valida && q.valida < hoyISO()) ? LINK_BASE + q.num + '-' + q.tk + '?v=' + verCot(q) : '';
 
@@ -25,7 +25,7 @@ function linkCaja(donde) {
   const p = linkPuede(Q), on = donde === 'vista' ? !!linkDe(Q) : linkOn(Q), u = donde === 'vista' ? linkDe(Q) : '';
   // Lo único que necesita el link es el precio de venta. El costo del proveedor se anota cuando llegue.
   const sinPrecio = donde === 'vista' && !totales(Q).hay;
-  const nota = p && sinPrecio ? 'Falta el precio de venta: toca Editar y escríbelo. El costo del proveedor no es necesario.' : !p ? (pagadaWeb(Q) ? 'El cliente ya pagó este pedido en la tienda.' : 'No va en contra entrega: el cliente paga al recibir.')
+  const nota = p && sinPrecio ? 'Falta el precio de venta: toca Editar y escríbelo. El costo del proveedor no es necesario.' : !p ? (pagadaWeb(Q) ? 'El cliente ya pagó este pedido en la tienda.' : 'No va con pago al recibir: el cliente paga cuando le entregas.')
     : on ? 'Va al final del WhatsApp. El cliente elige, pone su dirección y paga con Mercado Pago.' : 'El WhatsApp sale sin link.';
   return `<div class="dtsw" id="lkbox"><div><b>Incluir link de pago</b><small style="display:block">${nota}${u ? ` <a href="${esc(u)}" target="_blank" rel="noopener" style="color:var(--rojo);font-weight:700">Ver la página del cliente</a>` : ''}</small></div>${p ? `<button type="button" class="tog ${on ? 'on' : ''}" role="switch" aria-checked="${on}" aria-label="Incluir link de pago" onclick="linkCambia('${donde}')"></button>` : ''}</div>`;
 }
@@ -37,7 +37,7 @@ function linkCambia(donde) {
   guardarQ(); $('lkbox').outerHTML = linkCaja(donde); prepLink();
 }
 { const _e = PINTA.editar; PINTA.editar = () => { _e(); if (Q.venta && Q.venta.orden) return; const t = $('tbox'); if (t) t.insertAdjacentHTML('beforebegin', linkCaja('editar')) } }
-// Al elegir o quitar "Contra entrega" se repinta toda la pantalla, y con ella este interruptor.
+// Al cambiar la condición de pago o "Contra entrega" se repinta toda la pantalla, y con ella este interruptor.
 { const _v = PINTA.vista; PINTA.vista = () => { const r = _v(); const d = document.querySelector('#view .side');
   if (d) d.insertAdjacentHTML('afterbegin', `<p class="lab" style="margin-top:0">Enviar al cliente</p>${Q.venta && Q.venta.orden ? '' : '<div style="margin-bottom:8px">' + linkCaja('vista') + '</div>'}
    <button class="btn gr" style="margin-top:0" id="envT" onclick="enviarTodo()">Enviar imagen y texto por WhatsApp</button>
@@ -53,13 +53,13 @@ const teclaPegar = () => /Mac/.test(navigator.userAgent) ? 'Cmd + V' : 'Ctrl + V
 // Con la cotización como vista previa del link, el texto no repite lo que ya sale en la imagen: una línea y el link.
 function textoLink(q) {
   const T = totales(q);
-  return `${['Cotización N° ' + q.num, T.unico ? 'Total ' + fmt(T.total) : '', 'Válida hasta ' + dmy(q.valida).slice(0, 5)].filter(Boolean).join(' · ')}\n\n*${T.unico ? 'Paga aquí con Mercado Pago' : 'Elige tu calidad y paga aquí'}:*\n${linkDe(q)}`;
+  return `${['Cotización N° ' + q.num, T.unico ? 'Total ' + fmt(T.total) : '', 'Válida hasta ' + dmy(q.valida).slice(0, 5)].filter(Boolean).join(' · ')}${condDe(q) ? '\n' + condDe(q)[0] : ''}\n\n*${T.unico ? 'Paga aquí con Mercado Pago' : 'Elige tu calidad y paga aquí'}:*\n${linkDe(q)}`;
 }
 // Bajo una imagen WhatsApp acepta cerca de 1.000 caracteres: si el mensaje es más largo va resumido, para que nunca se corte el link.
 function textoPie(q) {
   const t = textoWA(q); if (t.length <= 1000) return t;
   const T = totales(q), u = linkDe(q), v = q.vehiculo || {};
-  return `*FRENOS RINGSHEIM*\nCotización N° ${q.num}\n${[vehTxt(v), v.patente].filter(Boolean).join(' · ').slice(0, 120)}\n\n${T.unico ? `*TOTAL: ${fmt(T.total)}*\n` : ''}El detalle va en la imagen. Válida hasta ${dmy(q.valida)}.${u ? `\n\n*${T.unico ? 'Paga aquí con Mercado Pago' : 'Elige tu calidad y paga aquí'}:*\n${u}` : ''}`;
+  return `*FRENOS RINGSHEIM*\nCotización N° ${q.num}\n${[vehTxt(v), v.patente].filter(Boolean).join(' · ').slice(0, 120)}\n\n${T.unico ? `*TOTAL: ${fmt(T.total)}*\n` : ''}${condDe(q) ? `*${condDe(q)[0]}*\n` : ''}El detalle va en la imagen. Válida hasta ${dmy(q.valida)}.${u ? `\n\n*${T.unico ? 'Paga aquí con Mercado Pago' : 'Elige tu calidad y paga aquí'}:*\n${u}` : ''}`;
 }
 // ---------- La cotización como vista previa del link ----------
 // Un solo mensaje: WhatsApp muestra arriba la imagen de la cotización (vista previa del link) y debajo el texto corto con el link.
