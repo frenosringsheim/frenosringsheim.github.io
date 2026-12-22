@@ -35,15 +35,14 @@ const COMUNAS_CL={
  '14':'Valdivia|Corral|Lanco|Los Lagos|Máfil|Mariquina|Paillaco|Panguipulli|La Unión|Futrono|Lago Ranco|Río Bueno',
  '15':'Arica|Camarones|Putre|General Lagos',
  '16':'Chillán|Bulnes|Chillán Viejo|El Carmen|Pemuco|Pinto|Quillón|San Ignacio|Yungay|Quirihue|Cobquecura|Coelemu|Ninhue|Portezuelo|Ranquil|Treguaco|San Carlos|Coihueco|Ñiquén|San Fabián|San Nicolás'};
-const ZONA_DE={'13':0,'05':1,'06':1,'07':1,'04':2,'16':2,'08':2,'09':2,'03':3,'14':3,'10':3,'15':4,'01':4,'02':4,'11':5,'12':5};
 const norm = s => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase().trim().replace(/\s+/g, ' ').replace(/’/g, "'");
 const comunaDe = t => { const k = norm(t); for (const [r, l] of Object.entries(COMUNAS_CL)) for (const n of l.split('|')) if (norm(n) === k) return { n, r }; return null };
 // La tienda guarda la comuna así: "Maipú · Punto Blue Express · envío $2.990".
 // Tabla de envío del puente, guardada 10 minutos en Cloudflare para no esperar a Google en cada pago.
 async function tablaEnvio() {
-  const k = new Request(SITIO + '/_cache/envio-tallas'); const c = caches.default; const h = await c.match(k); if (h) return h.json();
+  const k = new Request(SITIO + '/_cache/envio-region'); const c = caches.default; const h = await c.match(k); if (h) return h.json();
   const r = await fetch(PUENTE + '?f=envio', { redirect: 'follow' }); const E = (await r.json()).data || {};
-  await c.put(k, new Response(JSON.stringify(E), { headers: { 'content-type': 'application/json', 'cache-control': 'max-age=600' } })); return E;
+  if (E.blue) await c.put(k, new Response(JSON.stringify(E), { headers: { 'content-type': 'application/json', 'cache-control': 'max-age=600' } })); return E;
 }
 // caja = lo que lleva el pedido (TALLAS.caja). null = no se puede calcular.
 async function envioDe(comuna, tabla, caja) {
@@ -52,7 +51,7 @@ async function envioDe(comuna, tabla, caja) {
   const tipo = /punto/i.test(p[1] || '') ? 'punto' : /contra/i.test(p[1] || '') ? 'contra' : 'domicilio';
   const E = await (tabla || tablaEnvio());
   if (tipo === 'contra') return (E.contra || []).some(x => { const y = comunaDe(x); return y && y.n === c.n }) ? { valor: Number(E.contraValor) || 0, txt: 'Despacho contra entrega (' + c.n + ')' } : null;
-  const valor = TALLAS.valor(E, ZONA_DE[c.r], caja, tipo === 'punto'); if (valor == null) return null;
+  const valor = TALLAS.valor(E, c.r, caja, tipo === 'punto'); if (valor == null) return null;
   return { valor, bultos: caja.bultos, txt: (tipo === 'punto' ? 'Envío a punto Blue Express (' : 'Envío Blue Express a domicilio (') + c.n + ')' + (caja.bultos > 1 ? ' · ' + caja.bultos + ' bultos' : '') };
 }
 async function preferencia(env, ref, items, payer, volver, extra) {
@@ -142,7 +141,7 @@ export async function onRequestPost({ request, env, params }) {
       if (!TK.test(String(b.tk || ''))) return json({ error: 'Este link no es válido' }, 400, h);
       if (a === 'cotizar') { try { return json(await cobroCotizacion(env, b), 200, h); } catch (e) { return json({ error: String(e.message || e) }, 409, h); } }
       const tabla = tablaEnvio(); const q = await puente(env, 'cotPago', { tk: b.tk }); const E = await tabla;
-      return json({ ...q, envio: { domicilio: E.domicilio, domicilioM: E.domicilioM, domicilioL: E.domicilioL, PUNTO: E.PUNTO }, comunas: COMUNAS_CL, zonas: ZONA_DE }, 200, h);
+      return json({ ...q, envio: { blue: E.blue, embalaje: E.embalaje }, comunas: COMUNAS_CL }, 200, h);
     }
     if (a === 'link') {
       if (!env.PIN_HASH || (await sha(b.pin || '')) !== env.PIN_HASH) return json({ error: 'PIN incorrecto' }, 401, h);

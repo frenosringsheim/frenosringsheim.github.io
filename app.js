@@ -334,12 +334,11 @@ const COMUNAS_CL={
  '14':'Valdivia|Corral|Lanco|Los Lagos|Máfil|Mariquina|Paillaco|Panguipulli|La Unión|Futrono|Lago Ranco|Río Bueno',
  '15':'Arica|Camarones|Putre|General Lagos',
  '16':'Chillán|Bulnes|Chillán Viejo|El Carmen|Pemuco|Pinto|Quillón|San Ignacio|Yungay|Quirihue|Cobquecura|Coelemu|Ninhue|Portezuelo|Ranquil|Treguaco|San Carlos|Coihueco|Ñiquén|San Fabián|San Nicolás'};
-const ZONA_DE={'13':0,'05':1,'06':1,'07':1,'04':2,'16':2,'08':2,'09':2,'03':3,'14':3,'10':3,'15':4,'01':4,'02':4,'11':5,'12':5};
-const ZONA_TXT=['Región Metropolitana','Valparaíso, O’Higgins y Maule','Coquimbo, Ñuble, Biobío y Araucanía','Atacama, Los Ríos y Los Lagos','Arica, Tarapacá y Antofagasta','Aysén y Magallanes'];
+const REG_TXT=Object.fromEntries(TALLAS.REGIONES);
 const ckey=t=>norm(t).trim().replace(/\s+/g,' ').replace(/’/g,"'");
 const LCOM=Object.entries(COMUNAS_CL).flatMap(([r,t])=>t.split('|').map(n=>({n,r,k:ckey(n)})));
 const comunaDe=t=>{const k=ckey(t||'');return k?LCOM.find(c=>c.k===k)||null:null};
-const envPrecios=()=>typeof ENVC==='function'?ENVC():{domicilio:[3990,5990,6990,7990,8990,9990],domicilioM:[4990,6990,7990,8990,12990,14990],domicilioL:[5990,9490,10490,10990,17990,21990],PUNTO:1000,contra:[],contraValor:0};
+const envPrecios=()=>typeof ENVC==='function'?ENVC():TALLAS.BASE;
 // Qué caja necesita la cotización: cada producto con precio cuenta una vez (sus calidades son alternativas).
 const BLUE=t=>t==='A domicilio'||t==='Punto Blue Express';
 function cajaQ(q){return TALLAS.caja((q.grupos||[]).map(g=>({g,O:g.opciones.filter(o=>num(o.precio))})).filter(x=>x.O.length).map(({g,O})=>({titulo:g.titulo,tipo:g.tipo,cant:Math.max(...O.map(cantDe))})))}
@@ -348,16 +347,16 @@ function cajaTxt(c){const n=(x,a,b)=>x?`${x} ${x>1?b:a}`:'';return [n(c.dis,'jue
 // Valor del envío para esa comuna y forma (null = no se puede calcular).
 function envioDe(com,tipo){if(tipo==='Domicilio express')return EXPRESS;const c=comunaDe(com);if(!c)return null;const E=envPrecios();
  if(tipo==='Contra entrega')return E.contra.some(x=>comunaDe(x)&&comunaDe(x).n===c.n)?Number(E.contraValor)||0:null;
- return TALLAS.valor(E,ZONA_DE[c.r],cajaQ(Q),tipo==='Punto Blue Express')}
+ return TALLAS.valor(E,c.r,cajaQ(Q),tipo==='Punto Blue Express')}
 function envBotones(){const d=Q.despacho;return TIPOS_D.map(t=>{const v=envioDe(d.comuna,t);return `<button class="${d.tipo===t?'on':''}" onclick="envTipo('${t}')">${t}${v!=null?`<br><small style="font-weight:700">${v?fmt(v):'Gratis'}</small>`:''}</button>`}).join('')}
 function envHint(){const d=Q.despacho;
  if(d.tipo==='Domicilio express')return num(d.valor)===EXPRESS?'🚀 Express: valor fijo. Si esta vez cobras otro, escríbelo en Valor.':`🚀 El express normal es ${fmt(EXPRESS)}. <a href="#" onclick="envUsar();return false">Usar ${fmt(EXPRESS)}</a>`;
  if(!String(d.comuna||'').trim())return d.tipo?'Escribe la comuna y te muestro el valor del envío.':'';
  const c=comunaDe(d.comuna);if(!c)return 'No reconozco esa comuna. Elígela de la lista para calcular el envío.';
  const v=d.tipo?envioDe(d.comuna,d.tipo):null;
- const B=BLUE(d.tipo)?cajaQ(Q):null,z=ZONA_DE[c.r];
+ const B=BLUE(d.tipo)?cajaQ(Q):null;
  const caja=B&&B.k?` <b>${B.bultos>1?B.bultos+' bultos: '+TALLAS.txt(B.k):'Talla '+B.k}</b> (${cajaTxt(B)}).${B.raros.length?` No reconozco "${esc(B.raros.join('", "'))}": lo conté como un juego de pastillas.`:''}`:'';
- return `📦 ${esc(c.n)} · ${esc(ZONA_TXT[z])}.${caja} ${d.tipo==='Contra entrega'&&v==null?'<b style="color:#b30d29">Contra entrega no está marcada para esta comuna</b> (Ajustes &gt; Envío).':v!=null?(d.auto&&v===num(d.valor)?'Valor puesto según tus precios de envío.':v!==num(d.valor)?`Según tus precios de envío serían ${fmt(v)}. <a href="#" onclick="envUsar();return false">Usar ${fmt(v)}</a>`:'Igual que en la tienda.'):'Elige la forma de envío.'}`}
+ return `📦 ${esc(c.n)} · ${esc(REG_TXT[c.r])}.${caja} ${d.tipo==='Contra entrega'&&v==null?'<b style="color:#b30d29">Contra entrega no está marcada para esta comuna</b> (Ajustes &gt; Envío).':v!=null?(d.auto&&v===num(d.valor)?'Valor puesto según tus precios de envío.':v!==num(d.valor)?`Según tus precios de envío serían ${fmt(v)}. <a href="#" onclick="envUsar();return false">Usar ${fmt(v)}</a>`:'Igual que en la tienda.'):'Elige la forma de envío.'}`}
 // Pone el valor solo si está vacío o lo había puesto la app (si lo escribiste tú, no lo toca).
 function envCalc(){const d=Q.despacho;const c=comunaDe(d.comuna);
  if(c&&!d.tipo){d.tipo='A domicilio'}
