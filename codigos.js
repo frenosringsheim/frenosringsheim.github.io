@@ -62,7 +62,8 @@ function bqCatalogo() {
   const cods = {}, filas = [], marcas = {};
   for (const c of INVU()) {
     if (!c.cod || c.cod === 'SIN CÓDIGO') continue;
-    const cal = c.cal.filter(x => x.sku).map(x => ({ sku: x.sku, marca: String(x.marca || '').trim(), neto: Number(x.neto) || 0, precio: Number(x.precio) || 0, en: !!x.en }))
+    const cal = c.cal.filter(x => x.sku).map(x => { const w = x.en ? precioWeb(x, x.dto, c.tipo || x.tipo) : { precio: Number(x.precio) || 0, pct: 0 }; // en la tienda: con su descuento, igual que la web
+        return { sku: x.sku, marca: String(x.marca || '').trim(), neto: Number(x.neto) || 0, precio: w.precio, normal: Number(x.precio) || 0, pct: w.pct, en: !!x.en } })
       .sort((a, b) => (a.precio || 9e9) - (b.precio || 9e9));
     const tipo = bqTipo(c.tipo || (c.cal[0] && c.cal[0].tipo) || (/DISCO/i.test(c.cal[0] && c.cal[0].descripcion) ? 'discos' : 'pastillas'));
     const comp = c.comp.length ? c.comp.map(x => [x[0], x[1], Number(x[2]) || '', Number(x[3]) || '']) : [...c.vehCot].map(v => { const p = v.split(' '); const y = /^\d{4}$/.test(p[p.length - 1]) ? p.pop() : ''; return [p[0] || '', p.slice(1).join(' '), y, y] });
@@ -254,7 +255,7 @@ function bqPinta(p) {
       const sub = [tipoTxt(C.tipo, C.pos), C.medidas].filter(Boolean).join(' · ');
       return `<div class="card bqc"><div class="ch"><b>${esc(C.cod)}</b><span class="t">${esc(sub)}</span>${tag}
        ${r.autos.length ? `<small>${esc(r.autos.join(' · '))}</small>` : C.comp.length ? `<small>${esc(C.comp.slice(0, 3).map(x => bqTc(x[0]) + ' ' + x[1] + (bqAnios(x) ? ' ' + bqAnios(x) : '')).join(' · '))}${C.comp.length > 3 ? ' · y ' + (C.comp.length - 3) + ' más' : ''}</small>` : ''}</div>
-       ${C.cal.length ? C.cal.map(x => `<label class="bqr${x.precio ? '' : ' off'}"><input type="checkbox" ${bqSel(p, r, x) ? 'checked' : ''} ${x.precio ? '' : 'disabled'} onchange="bqMarca('${p}','${esc(C.cod)}','${esc(x.sku)}',this.checked)"><span>${esc(x.marca || x.sku)}${x.en ? '' : '<small>Oculto en la web</small>'}</span><b>${x.precio ? fmt(x.precio) : 'Sin precio'}</b></label>`).join('')
+       ${C.cal.length ? C.cal.map(x => `<label class="bqr${x.precio ? '' : ' off'}"><input type="checkbox" ${bqSel(p, r, x) ? 'checked' : ''} ${x.precio ? '' : 'disabled'} onchange="bqMarca('${p}','${esc(C.cod)}','${esc(x.sku)}',this.checked)"><span>${esc(x.marca || x.sku)}${x.en ? (x.pct ? `<small>Precio de la tienda · -${x.pct}%, antes ${fmt(x.normal)}</small>` : '') : '<small>Oculto en la web</small>'}</span><b>${x.precio ? fmt(x.precio) : 'Sin precio'}</b></label>`).join('')
         : '<div class="bqr off"><span>Este código no tiene calidades cargadas</span></div>'}
        ${C.cal.filter(x => x.precio).length > 1 ? `<div class="bqa"><button onclick="bqTodas('${p}','${ki}',1)">Todas</button><button onclick="bqTodas('${p}','${ki}',0)">Ninguna</button><button onclick="bqTodas('${p}','${ki}',2)">Solo la más barata</button></div>` : ''}</div>` }).join('');
   bqBoton(p);
@@ -307,7 +308,7 @@ function bqCambio(ya) { const t = $('pTxt').value; if (bqEsCarrito(t)) { clearTi
   ta.insertAdjacentHTML('beforebegin', `<p class="lab">Código del producto</p><div class="f"><small>Código</small><input id="pCod" autocapitalize="characters" autocomplete="off" oninput="bqCambio()" onkeydown="if(event.key==='Enter'){event.preventDefault();bqCambio(1)}" style="text-transform:uppercase"></div><p class="lab">Carrito del proveedor o mensaje del cliente</p>`);
   if (lab && lab.classList.contains('lab')) lab.remove();
   const btn = ta.nextElementSibling; if (btn) { btn.id = 'bArmar'; btn.insertAdjacentHTML('beforebegin', '<div id="bq_c"></div>') }
-  const h = document.querySelector('#view .hint'); if (h) h.textContent = 'Con el carrito: suma el IVA, redondea hacia arriba y pasa discos y tambores a precio por par. Con código o mensaje: usa los precios de tu inventario.';
+  const h = document.querySelector('#view .hint'); if (h) h.textContent = 'Parte con el precio de la tienda. Si cambias un precio, queda solo en esa cotización. Lo que no está en la tienda se calcula con el neto del carrito más IVA.';
   if (!(TW.inventario || []).length && !INV().length) $('bq_c').innerHTML = '<div class="bqn">Tu inventario aún no se descarga en este equipo. Toca Refrescar arriba para buscar por código.</div>';
 } }
 // Si esa patente ya se cotizó antes, completa el cliente y lo que falte del vehículo.
