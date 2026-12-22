@@ -2,30 +2,24 @@
 <html lang="es"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Ringsheim</title>
-<meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="Ringsheim">
-<meta name="apple-mobile-web-app-status-bar-style" content="default">
-<meta name="theme-color" content="#ffffff">
+<meta name="robots" content="noindex">
 <link rel="apple-touch-icon" href="img/apple-touch-icon.png">
 <link rel="icon" type="image/png" href="img/favicon.png">
-<link rel="manifest" href="manifest.json">
-<link rel="preload" href="fonts/BarlowCondensed-800.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="preload" href="fonts/Barlow-600.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="app.css?v=11">
-</head>
-<body>
-<div id="app">
- <nav class="menu" id="menu"></nav>
- <main class="main">
-  <div class="top"><img class="ic" src="img/icon-192.png" alt=""><div class="tt"><b id="tTit">FRENOS RINGSHEIM</b><small id="tSub"></small><small id="sync"></small></div><button class="tref" onclick="refrescar(this)" aria-label="Refrescar" title="Refrescar datos de la planilla"></button><button class="tgear" id="tgear" onclick="ir('ajustes')" aria-label="Ajustes"></button></div>
-  <div id="view"></div>
- </main>
-</div>
-<nav class="nav" id="nav"></nav>
-<div id="qbox"></div>
-<div id="toast"></div>
-<script src="app.js?v=15"></script>
-<script src="tienda.js?v=10"></script>
-<script src="codigos.js?v=3"></script>
+<script>
+// El cotizador se mudó a Cloudflare: esta dirección antigua solo lleva allá.
+// Si en este equipo quedó algo sin subir a la planilla, primero abre la versión antigua para que lo suba.
+(function(){
+ var pend={};
+ try{pend=JSON.parse(localStorage.getItem('rs-pend')||'{}')||{}}catch(e){}
+ if(Object.keys(pend).length){location.replace('antigua.html');return}
+ if('serviceWorker' in navigator)navigator.serviceWorker.getRegistrations().then(function(rs){rs.forEach(function(r){r.unregister()})}).catch(function(){});
+ location.replace('https://ringsheim-cotizador.pages.dev/');
+})();
+</script>
+<style>body{margin:0;min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;font-family:-apple-system,system-ui,sans-serif;text-align:center}
+a{background:#c8102e;color:#fff;text-decoration:none;font-weight:700;padding:14px 22px;border-radius:12px}</style>
+</head><body>
+<img src="img/icon-192.png" width="90" height="90" alt="">
+<div>El cotizador ahora está en una dirección nueva.</div>
+<a href="https://ringsheim-cotizador.pages.dev/">Abrir el cotizador</a>
 </body></html>
