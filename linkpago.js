@@ -50,9 +50,14 @@ function linkCambia(donde) {
 // Computador: copia la imagen y abre el chat con el mensaje escrito (el navegador no puede adjuntar archivos en WhatsApp).
 const esMovil = () => /iPhone|iPad|Android/.test(navigator.userAgent) || (/Mac/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
 const teclaPegar = () => /Mac/.test(navigator.userAgent) ? 'Cmd + V' : 'Ctrl + V';
+// Con la cotización como vista previa del link, el texto no repite lo que ya sale en la imagen: una línea y el link.
+function textoLink(q) {
+  const T = totales(q);
+  return `${['Cotización N° ' + q.num, T.unico ? 'Total ' + fmt(T.total) : '', 'Válida hasta ' + dmy(q.valida).slice(0, 5)].filter(Boolean).join(' · ')}\n\n*${T.unico ? 'Paga aquí con Mercado Pago' : 'Elige tu calidad y paga aquí'}:*\n${linkDe(q)}`;
+}
 // Bajo una imagen WhatsApp acepta cerca de 1.000 caracteres: si el mensaje es más largo va resumido, para que nunca se corte el link.
-function textoPie(q, corto) {
-  const t = textoWA(q); if (!corto && t.length <= 1000) return t;
+function textoPie(q) {
+  const t = textoWA(q); if (t.length <= 1000) return t;
   const T = totales(q), u = linkDe(q), v = q.vehiculo || {};
   return `*FRENOS RINGSHEIM*\nCotización N° ${q.num}\n${[vehTxt(v), v.patente].filter(Boolean).join(' · ').slice(0, 120)}\n\n${T.unico ? `*TOTAL: ${fmt(T.total)}*\n` : ''}El detalle va en la imagen. Válida hasta ${dmy(q.valida)}.${u ? `\n\n*${T.unico ? 'Paga aquí con Mercado Pago' : 'Elige tu calidad y paga aquí'}:*\n${u}` : ''}`;
 }
@@ -87,7 +92,7 @@ async function prepLink() {
 }
 async function enviarTodo() {
   if (linkListo(Q)) {
-    enviarTexto(Q.telefono, textoPie(Q, true), true);
+    enviarTexto(Q.telefono, textoLink(Q), true);
     toast('Espera a que aparezca la imagen de la cotización en el chat y envía.' + (PEND['cot/' + Q.num] ? ' Ojo: el link funciona cuando arriba diga "Guardado en tu planilla".' : ''), 7000); return;
   }
   if (!listoArch()) return;
@@ -123,3 +128,21 @@ async function enviarTodo() {
 } }
 // Anular una venta que creó un pago: se anota para que ese mismo pago no la vuelva a crear.
 { const _a = anularVenta; anularVenta = function () { const V = Q.venta || {}; if (V.mpId) Q.anuladaMp = String(V.mpId); _a() } }
+
+// ---------- Ajustes: datos para transferencia ----------
+// Los ve el cliente en la página de pago al tocar "Prefiero pagar por transferencia". Se guardan en la planilla (Ajustes), nunca en el código.
+const TRF = [['banco', 'Banco'], ['tipo', 'Tipo de cuenta'], ['numero', 'N° de cuenta', 'numeric'], ['nombre', 'Nombre del titular'], ['rut', 'RUT'], ['correo', 'Correo para el comprobante (opcional)', 'email']];
+const trfDatos = () => { try { return JSON.parse(AJ().transferencia || '{}') || {} } catch (e) { return {} } };
+{ const _a = PINTA.ajustes; PINTA.ajustes = () => { _a(); const b = document.querySelector('#view .btn.red'); if (!b) return; const t = trfDatos();
+  b.insertAdjacentHTML('afterend', `<div style="margin-top:14px"><p class="lab">Datos para transferencia</p><p class="hint" style="text-align:left;margin-top:0">El cliente los ve en la página de pago al tocar "Prefiero pagar por transferencia". Si los dejas vacíos, ese botón le abre tu WhatsApp.</p>
+   ${TRF.map(([k, n, m]) => `<div class="f" style="margin-top:8px"><small>${n}</small><input id="trf_${k}" value="${esc(t[k] || '')}" autocomplete="off" maxlength="80" ${m ? `inputmode="${m}"` : ''}></div>`).join('')}
+   <button class="btn red" id="trf_g" onclick="guardaTrf()">GUARDAR DATOS DE TRANSFERENCIA</button></div>`) } }
+async function guardaTrf() {
+  const t = {}; for (const [k] of TRF) t[k] = $('trf_' + k).value.trim();
+  const vacio = Object.values(t).every(x => !x), falta = TRF.slice(0, 5).find(([k]) => !t[k]);
+  if (!vacio && falta) return toast('Falta: ' + falta[1]);
+  const b = $('trf_g'); b.disabled = true; b.textContent = 'Guardando…';
+  try { DB.r.aj = limpiaAj(await api('guardarAjustes', { transferencia: vacio ? '' : JSON.stringify(t) })); LS.set('rs-datos', DB.r); toast(vacio ? 'Datos borrados. El botón vuelve a abrir WhatsApp.' : 'Datos guardados. Ya salen en la página de pago.', 5000) }
+  catch (e) { toast('No se pudo guardar: ' + (e.message === 'RED' ? 'sin conexión' : e.message), 6000) }
+  b.disabled = false; b.textContent = 'GUARDAR DATOS DE TRANSFERENCIA';
+}

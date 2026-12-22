@@ -27,6 +27,8 @@ main{max-width:480px;margin:auto;background:#fff;min-height:100vh}
 label.f{display:grid;gap:4px;font-weight:600;font-size:15px}.f input,.f select{width:100%;min-height:48px;border:1.5px solid #8d9299;border-radius:9px;padding:0 11px;background:#fff;font-size:16px;font-weight:400}
 .sum{background:#f1f2f4;border-radius:11px;padding:11px 13px}.sum div{display:flex;justify-content:space-between;gap:12px}.sum b{text-align:right}.sum .t{font:800 25px/1.2 'Barlow Condensed';border-top:1px solid #c6cacf;margin-top:7px;padding-top:7px}
 .btn{display:block;width:100%;min-height:52px;border:0;border-radius:9px;background:#0072b1;color:#fff;font-weight:700;font-size:17px;padding:13px;text-align:center;text-decoration:none}.btn:disabled{opacity:.6}.btn.gr{background:var(--green)}
+button.lnk{background:none;border:0;text-decoration:underline;width:100%;min-height:44px}.btn.sec{background:#fff;color:var(--ink);border:1.5px solid #8d9299}
+.tr{border:2px solid var(--line);border-radius:11px;padding:12px 14px;display:grid;gap:10px}.tr h2{margin:0}.tr dl{margin:0;display:grid;gap:5px}.tr dl div{display:flex;justify-content:space-between;gap:12px}.tr dt{color:var(--mut)}.tr dd{margin:0;font-weight:700;text-align:right;overflow-wrap:anywhere}
 #err{color:#a50d26;font-weight:600}.lnk{color:inherit;font-weight:600;text-align:center;padding:10px}
 .av{border-radius:11px;padding:12px 14px;background:#fff6e0;border:1px solid #f0d58a}.av.ok{background:#e9f6ee;border-color:#a9d8ba}
 footer{padding:4px 16px 28px;font-size:14px;color:var(--mut)}
@@ -48,7 +50,11 @@ footer{padding:4px 16px 28px;font-size:14px;color:var(--mut)}
 <p id="err" role="alert" hidden></p>
 <button class="btn" id="pagar">Pagar con Mercado Pago</button>
 <p class="sm">Débito, crédito o saldo Mercado Pago. El pago se hace en la página de ellos.</p>
-<a class="lnk" id="tr" target="_blank" rel="noopener">Prefiero pagar por transferencia</a></form>
+<a class="lnk" id="tr" target="_blank" rel="noopener">Prefiero pagar por transferencia</a>
+<div class="tr" id="trb" hidden><h2>Datos para transferir</h2><dl id="trd"></dl><p class="sm" id="trn"></p>
+<button type="button" class="btn sec" id="trc">Copiar datos</button>
+<a class="btn gr" id="trw" target="_blank" rel="noopener">Enviar comprobante por WhatsApp</a>
+<p class="sm">Confirmamos tu pedido cuando recibimos la transferencia.</p></div></form>
 <footer>Frenos Ringsheim · WhatsApp +56 9 8746 2153 · www.frenosringsheim.cl</footer></main>
 <script>{
 const $=i=>document.getElementById(i),clp=n=>'$'+String(n).replace(/\B(?=(\d{3})+(?!\d))/g,'.'),esc=t=>String(t).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';'),norm=t=>String(t||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toUpperCase().trim();
@@ -68,14 +74,27 @@ function envio(){if(tipo==='express'&&$('com').value&&!hayExp())tipo='domicilio'
 const elegidos=()=>D.grupos.map((g,i)=>({g,o:g.opciones.find(o=>o.i===sel[i])}));
 const total=()=>elegidos().reduce((s,x)=>s+(x.o?x.o.precio:0),0)+($('com').value?costo(tipo):0);
 function pinta(){const E=elegidos(),h=$('com').value;$('sum').innerHTML=E.map(({g,o},i)=>`<div><span>${esc(o?o.nombre:g.titulo)}</span><b>${o?clp(o.precio):sel[i]===-1?'No lo llevas':'elige una opción'}</b></div>`).join('')+`<div><span>Envío${h?' a '+esc(h):''}</span><b>${h?(costo(tipo)?clp(costo(tipo)):'Gratis'):'elige tu comuna'}</b></div><div class="t"><span>Total</span><span>${clp(total())}</span></div>`;
-$('tr').href=wa(`Hola, quiero pagar por transferencia la cotización N° ${D.num}${E.some(x=>x.o)?': '+E.filter(x=>x.o).map(({g,o})=>`${g.titulo} ${o.nombre} ${clp(o.precio)}`).join(', '):''}${h?`. Envío a ${h}: ${clp(costo(tipo))}. Total ${clp(total())}`:''}`)}
+transf(E,h);$('tr').href=wa(`Hola, quiero pagar por transferencia la cotización N° ${D.num}${E.some(x=>x.o)?': '+E.filter(x=>x.o).map(({g,o})=>`${g.titulo} ${o.nombre} ${clp(o.precio)}`).join(', '):''}${h?`. Envío a ${h}: ${clp(costo(tipo))}. Total ${clp(total())}`:''}`)}
 function falta(){const i=sel.findIndex(x=>x==null);if(i>=0)return[document.querySelector(`[name=g${i}]`),'Elige una opción en '+D.grupos[i].titulo+'.'];if(sel.every(x=>x===-1))return[document.querySelector('[name=g0]'),'Elige al menos un producto.'];
 if(!$('com').value)return[$('reg').value?$('com'):$('reg'),'Elige tu región y tu comuna.'];if($('dir').value.trim().length<4)return[$('dir'),'Escribe tu dirección.'];if($('nom').value.trim().length<2)return[$('nom'),'Escribe el nombre de quien recibe.'];
 if(!/^(56)?9\d{8}$/.test($('tel').value.replace(/\D/g,'')))return[$('tel'),'Revisa el teléfono: son 9 números y empieza con 9.']}
+// Transferencia: datos de la cuenta (los escribe Charlie en Ajustes), el monto y el comprobante por WhatsApp.
+const CTA=[['banco','Banco'],['tipo','Tipo de cuenta'],['numero','N° de cuenta'],['nombre','Nombre'],['rut','RUT'],['correo','Correo']];
+const ctas=()=>CTA.filter(([k])=>D.transferencia[k]).map(([k,t])=>[t,String(D.transferencia[k])]);
+const montoListo=()=>sel.every(x=>x!=null)&&sel.some(x=>x!==-1)&&!!$('com').value;
+function transf(E,h){if(!D.transferencia)return;const ok=montoListo();
+$('trd').innerHTML=[...ctas(),['Monto',ok?clp(total()):'por definir']].map(([t,v])=>`<div><dt>${esc(t)}</dt><dd>${esc(v)}</dd></div>`).join('');
+$('trn').hidden=ok;$('trn').textContent=ok?'':'Para ver el monto exacto, elige arriba '+(sel.some(x=>x==null)||sel.every(x=>x===-1)?'tu producto':'')+((sel.some(x=>x==null)||sel.every(x=>x===-1))&&!h?' y ':'')+(h?'':'tu comuna')+'.';
+const dir=$('dir').value.trim(),nom=$('nom').value.trim(),tel=$('tel').value.trim();
+$('trw').href=wa(`Hola, transferí${ok?' '+clp(total()):''} por la cotización N° ${D.num}. Te envío el comprobante.${E.some(x=>x.o)?'\n'+E.filter(x=>x.o).map(({g,o})=>`• ${g.titulo} ${o.nombre}: ${clp(o.precio)}`).join('\n'):''}${h?`\nEnvío (${ {domicilio:'a domicilio',punto:'punto Blue Express',express:'domicilio express'}[tipo]}): ${[dir,h].filter(Boolean).join(', ')} · ${clp(costo(tipo))}`:''}${nom||tel?'\nRecibe: '+[nom,tel].filter(Boolean).join(' · '):''}`)}
 const error=t=>{$('err').textContent=t||'';$('err').hidden=!t};
 $('fm').onsubmit=async e=>{e.preventDefault();const f=falta();if(f){error(f[1]);f[0].focus();return}error();const b=$('pagar');b.disabled=true;b.textContent='Abriendo Mercado Pago…';
 try{const r=await post('cotizar',{tk,sel,tipo,comuna:$('com').value,dir:$('dir').value,nombre:$('nom').value,tel:$('tel').value,total:total()});location.href=r.url}catch(x){error(x.message);b.disabled=false;b.textContent='Pagar con Mercado Pago'}};
 addEventListener('pageshow',e=>{if(e.persisted){$('pagar').disabled=false;$('pagar').textContent='Pagar con Mercado Pago'}});
+$('trc').onclick=async()=>{const t=[...ctas(),...(montoListo()?[['Monto',clp(total())]]:[])].map(x=>x.join(': ')).join('\n'),b=$('trc');let ok=true;
+try{await navigator.clipboard.writeText(t)}catch(e){const a=document.createElement('textarea');a.value=t;a.style.cssText='position:fixed;top:0;opacity:0';document.body.append(a);a.select();ok=document.execCommand('copy');a.remove()}
+b.textContent=ok?'Datos copiados':'No se pudo copiar';setTimeout(()=>b.textContent='Copiar datos',2500)};
+$('fm').addEventListener('input',e=>{if(e.target.tagName==='INPUT'&&e.target.type!=='radio')pinta()});
 $('fm').addEventListener('change',e=>{const t=e.target;if(/^g\d+$/.test(t.name))sel[+t.name.slice(1)]=+t.value;if(t.name==='tipo')tipo=t.value;if(t.id==='reg'){coms();envio()}if(t.id==='com')envio();error();pinta()});
 (async()=>{
 const n=(/^(\d+)-/.exec(id)||[])[1]||'',hola=`Hola, te escribo por la cotización N° ${n}.`;if(n)$('num').innerHTML='COTIZACIÓN<br>N° '+esc(n);
@@ -93,5 +112,8 @@ $('grs').innerHTML=G.map((g,i)=>!g.opciones.length?'':`<h2>${esc(g.titulo)}</h2>
 $('reg').innerHTML='<option value="">Elige tu región</option>'+REG.map(r=>`<option value="${r[0]}">${r[1]}</option>`).join('');
 const c=norm(D.despacho.comuna);if(c)for(const r in D.comunas){const x=D.comunas[r].split('|').find(y=>norm(y)===c);if(x){comCot=x;$('reg').value=r;coms();$('com').value=x}}
 if(!$('reg').value)coms();if(D.despacho.tipo)tipo=D.despacho.tipo;$('dir').value=D.despacho.dir;$('nom').value=D.cliente;$('tel').value=D.telefono;
+// Sin datos bancarios guardados, el botón abre WhatsApp como siempre.
+if(D.transferencia){const b=document.createElement('button');b.type='button';b.className='lnk';b.id='trv';b.textContent=$('tr').textContent;b.setAttribute('aria-expanded','false');b.setAttribute('aria-controls','trb');$('tr').hidden=true;$('tr').after(b);
+b.onclick=()=>{const v=$('trb').hidden=!$('trb').hidden;b.setAttribute('aria-expanded',String(!v));if(!v)$('trb').scrollIntoView({behavior:'smooth',block:'nearest'})}}
 envio();pinta();$('msj').hidden=true;$('fm').hidden=false})();
 }</script></body></html>
