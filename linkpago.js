@@ -128,3 +128,21 @@ async function enviarTodo() {
 } }
 // Anular una venta que creó un pago: se anota para que ese mismo pago no la vuelva a crear.
 { const _a = anularVenta; anularVenta = function () { const V = Q.venta || {}; if (V.mpId) Q.anuladaMp = String(V.mpId); _a() } }
+
+// ---------- Ajustes: datos para transferencia ----------
+// Los ve el cliente en la página de pago al tocar "Prefiero pagar por transferencia". Se guardan en la planilla (Ajustes), nunca en el código.
+const TRF = [['banco', 'Banco'], ['tipo', 'Tipo de cuenta'], ['numero', 'N° de cuenta', 'numeric'], ['nombre', 'Nombre del titular'], ['rut', 'RUT'], ['correo', 'Correo para el comprobante (opcional)', 'email']];
+const trfDatos = () => { try { return JSON.parse(AJ().transferencia || '{}') || {} } catch (e) { return {} } };
+{ const _a = PINTA.ajustes; PINTA.ajustes = () => { _a(); const b = document.querySelector('#view .btn.red'); if (!b) return; const t = trfDatos();
+  b.insertAdjacentHTML('afterend', `<div style="margin-top:14px"><p class="lab">Datos para transferencia</p><p class="hint" style="text-align:left;margin-top:0">El cliente los ve en la página de pago al tocar "Prefiero pagar por transferencia". Si los dejas vacíos, ese botón le abre tu WhatsApp.</p>
+   ${TRF.map(([k, n, m]) => `<div class="f" style="margin-top:8px"><small>${n}</small><input id="trf_${k}" value="${esc(t[k] || '')}" autocomplete="off" maxlength="80" ${m ? `inputmode="${m}"` : ''}></div>`).join('')}
+   <button class="btn red" id="trf_g" onclick="guardaTrf()">GUARDAR DATOS DE TRANSFERENCIA</button></div>`) } }
+async function guardaTrf() {
+  const t = {}; for (const [k] of TRF) t[k] = $('trf_' + k).value.trim();
+  const vacio = Object.values(t).every(x => !x), falta = TRF.slice(0, 5).find(([k]) => !t[k]);
+  if (!vacio && falta) return toast('Falta: ' + falta[1]);
+  const b = $('trf_g'); b.disabled = true; b.textContent = 'Guardando…';
+  try { DB.r.aj = limpiaAj(await api('guardarAjustes', { transferencia: vacio ? '' : JSON.stringify(t) })); LS.set('rs-datos', DB.r); toast(vacio ? 'Datos borrados. El botón vuelve a abrir WhatsApp.' : 'Datos guardados. Ya salen en la página de pago.', 5000) }
+  catch (e) { toast('No se pudo guardar: ' + (e.message === 'RED' ? 'sin conexión' : e.message), 6000) }
+  b.disabled = false; b.textContent = 'GUARDAR DATOS DE TRANSFERENCIA';
+}
