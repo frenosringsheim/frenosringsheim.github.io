@@ -73,8 +73,9 @@ function INVU() {
   const ti = {}; (TW.tienda || []).forEach(t => ti[t.sku] = t);
   const filas = {};
   (TW.inventario || []).forEach(r => { filas[r.sku] = Object.assign({}, r); if (!r.marca) { const s = /-([A-Z]{2,})$/.exec(String(r.sku).toUpperCase()); if (s) filas[r.sku].marca = s[1] } });
-  Object.values(loc).forEach(r => { const f = filas[r.sku] = filas[r.sku] || { sku: r.sku, codigo: r.codigo, marca: r.marca, descripcion: r.descripcion, tipo: '', neto: 0, precio: 0, costo: 0, fechaCosto: '', compat: '' };
-    if (r.neto) { f.neto = r.neto; f.precio = r.precio } if (r.codigo) f.codigo = r.codigo; if (r.costo) { f.costo = r.costo; f.fechaCosto = r.fechaCosto } f.vehCot = [...r.compat] });
+  // El precio y el neto son siempre los de la planilla: lo que cambies en una cotización queda solo en esa cotización.
+  Object.values(loc).forEach(r => { const nuevo = !filas[r.sku]; const f = filas[r.sku] = filas[r.sku] || { sku: r.sku, codigo: r.codigo, marca: r.marca, descripcion: r.descripcion, tipo: '', neto: 0, precio: 0, costo: 0, fechaCosto: '', compat: '' };
+    if (nuevo && r.neto) { f.neto = r.neto; f.precio = precioVenta(r.neto) } if (r.codigo) f.codigo = r.codigo; if (r.costo) { f.costo = r.costo; f.fechaCosto = r.fechaCosto } f.vehCot = [...r.compat] });
   const cods = {}; (TW.codigos || []).forEach(c => cods[c.cod] = c);
   const comp = {}; (TW.compat || []).forEach(c => (comp[c[0]] = comp[c[0]] || []).push(c.slice(1)));
   const g = {};
@@ -155,6 +156,7 @@ function setNeto(i, el) { const c = FC.calidades[i]; const u = num(el.value); c.
 async function guardaCod() {
   const p = FC; if (!p.cod) return toast('Escribe el código');
   if (!p.calidades.some(c => c.sku)) return toast('Agrega al menos una calidad con su SKU');
+  if (!(TW.inventario || []).length) return toast('Tu inventario aún no se descarga. Toca Refrescar y vuelve a intentar.', 5000);
   const b = $('gcod'); b.disabled = true; b.textContent = 'Guardando…';
   try {
     TW = await apiT('guardarCodigoWeb', { cod: p.cod, tipo: p.tipo, pos: p.pos, medidas: p.medidas, dibujo: p.dibujo, nombre: p.nombre, desc: p.desc,

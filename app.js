@@ -234,7 +234,7 @@ PINTA.cotizar=()=>{
   <textarea id="pTxt" class="ta" placeholder="Copia todo el carrito de la página del proveedor y pégalo aquí"></textarea>
   <button class="btn red" onclick="armar()">ARMAR COTIZACIÓN</button>
   <button class="btn sl" onclick="aMano()">Hacerla a mano (sin carrito)</button>
-  <p class="hint">Suma el IVA, redondea hacia arriba a la centena y pasa discos y tambores a precio por par.</p></div>`;
+  <p class="hint">Usa el precio de la tienda. Si un producto no está en la tienda, suma el IVA y redondea hacia arriba a la centena.</p></div>`;
 };
 function buscaPat(){const p=norm($('pPat').value.trim());if(!p)return;const c=COTS().find(c=>norm(c.vehiculo.patente)===p);
  if(c){if(!$('pCli').value)$('pCli').value=c.cliente||'';if(!$('pTel').value)$('pTel').value=c.telefono||'';toast('Cliente encontrado: '+(vehTxt(c.vehiculo)||c.cliente))}}
@@ -245,6 +245,8 @@ function armar(){
  const r=leerCarrito(txt);
  if(!r.items)return toast('No encontré productos. Revisa que el texto tenga las líneas "SKU:"',4500);
  const p=$('pPat').value.trim().toUpperCase();if(p)r.vehiculo.patente=p;
+ // Lo que está en la tienda parte con el precio de la tienda; lo demás, con neto + IVA del carrito.
+ r.grupos.forEach(g=>{g.opciones.forEach(o=>{const T=tiendaPrecio(o);if(T)o.precio=T.precio});g.opciones.sort((a,b)=>a.precio-b.precio)});
  Q=nueva(r.vehiculo,r.grupos,txt);
  // completa cliente y teléfono si la patente ya existe
  const ant=COTS().find(c=>r.vehiculo.patente&&norm(c.vehiculo.patente)===norm(r.vehiculo.patente));
@@ -262,7 +264,7 @@ PINTA.editar=()=>{
   <div class="card" style="padding:0 0 10px;margin-top:8px"><div class="ch"><span style="font:800 15px 'Barlow Condensed';color:var(--rojo);letter-spacing:.04em;flex:1">DATOS DE CONTACTO</span></div>
    <div class="vg" style="padding:8px 10px 0"><div class="f"><small>Nombre</small><input value="${esc(Q.contacto.nombre)}" autocomplete="off" oninput="setK('nombre',this.value)"></div><div class="f"><small>Apellido</small><input value="${esc(Q.contacto.apellido)}" autocomplete="off" oninput="setK('apellido',this.value)"></div>
    <div class="f"><small>Correo</small><input value="${esc(Q.contacto.correo)}" inputmode="email" autocomplete="off" oninput="Q.contacto.correo=this.value.trim()"></div><div class="f"><small>Teléfono WhatsApp</small><input value="${esc(Q.telefono)}" inputmode="tel" oninput="Q.telefono=this.value"></div></div></div>
-  ${tiendaBanner()}<div class="dsc"><b>Descuento a toda la cotización<small>Déjalo en 0 si no hay descuento.</small></b><input inputmode="decimal" value="${esc(Q.descuento||0)}" onchange="Q.descuento=num(this.value);PINTA.editar()"><span style="font-weight:700">%</span></div>
+  ${tiendaBanner()}<div class="dsc"><b>Descuento a toda la cotización<small>${typeof DTO==='function'&&DTO().activo?`Déjalo en 0: los precios de la tienda ya traen su ${DTO().pct}%. Lo que pongas aquí se suma.`:'Déjalo en 0 si no hay descuento.'}</small></b><input inputmode="decimal" value="${esc(Q.descuento||0)}" onchange="Q.descuento=num(this.value);PINTA.editar()"><span style="font-weight:700">%</span></div>
   ${Q.grupos.map((g,gi)=>`<div class="card"><div class="ch"><input value="${esc(g.titulo)}" oninput="Q.grupos[${gi}].titulo=this.value"><span>DCTO</span><input class="gd" title="Descuento solo para este producto" placeholder="${Number(Q.descuento||0)}%" value="${g.descuento===''||g.descuento==null?'':esc(g.descuento)}" onchange="Q.grupos[${gi}].descuento=this.value.trim()===''?'':num(this.value);PINTA.editar()"><button class="x" title="Quitar producto" onclick="quitaG(${gi})">✕</button></div>
    ${g.opciones.map((o,oi)=>{const d=dtoQ(Q,g);return `<div class="er"><input class="n" placeholder="Marca / calidad" value="${esc(o.nombre)}" oninput="Q.grupos[${gi}].opciones[${oi}].nombre=this.value"><input class="p" inputmode="numeric" placeholder="$0" value="${o.precio?fmt(o.precio):''}" onfocus="this.value=Q.grupos[${gi}].opciones[${oi}].precio||''" onblur="setP(${gi},${oi},this)"><button class="x" title="Quitar" onclick="quitaO(${gi},${oi})">✕</button></div>
     <div class="net">${d&&o.precio?`<span class="fin">Con ${d}% dcto: ${fmt(conDto(o.precio,d))}</span> · `:''}${o.neto?'Neto '+fmt(o.neto)+' + IVA':'Precio con IVA'}${o.sku?' · SKU '+esc(o.sku):''}${o.codigo?' · '+esc(o.codigo):''}${costoAviso(o)}${tiendaAviso(o,d)}</div>
@@ -357,6 +359,9 @@ function envTipo(t){const d=Q.despacho;const era=d.tipo;d.tipo=d.tipo===t?'':t;
 function envUsar(){Q.despacho.auto=true;Q.despacho.valor=0;envCalc()}
 // ---------- Precio de la tienda hoy (con su descuento activo) ----------
 // Mismo cálculo que la tienda: precio de la planilla, y si el descuento le aplica, redondeado a $10.
+function precioWeb(r,dto,tipo){const p=Number(r.precio)||0,D=typeof DTO==='function'?DTO():{activo:false};
+ if(p&&typeof dtoAplica==='function'&&dtoAplica(Object.assign({},r,{dto:!!dto}),tipo,D)){const n=Math.round(p*(1-D.pct/100)/10)*10;if(n>0&&n<p)return {precio:n,pct:D.pct}}
+ return {precio:p,pct:0}}
 function tiendaPrecio(o){if(typeof TW==='undefined'||!TW.inventario)return null;
  const inv=TW.inventario,ti={};(TW.tienda||[]).forEach(t=>ti[t.sku]=t);
  let r=o.sku&&inv.find(x=>x.sku===o.sku);
@@ -364,12 +369,12 @@ function tiendaPrecio(o){if(typeof TW==='undefined'||!TW.inventario)return null;
  if(!r||!Number(r.precio))return null;const t=ti[r.sku];if(!t||!t.en)return null;
  const cod=(TW.codigos||[]).find(c=>norm(c.cod)===norm(r.codigo))||{};const tipo=cod.tipo||r.tipo||'';
  const cant=Number((/\(x(\d+)\)/i.exec(o.nombre||'')||[])[1])||1;
- let p=Number(r.precio),pct=0;const D=typeof DTO==='function'?DTO():{activo:false};
- if(typeof dtoAplica==='function'&&dtoAplica(Object.assign({},r,{dto:!!t.dto}),tipo,D)){const n=Math.round(p*(1-D.pct/100)/10)*10;if(n>0&&n<p){p=n;pct=D.pct}}
- return {precio:p*cant,normal:Number(r.precio)*cant,pct}}
+ const {precio:p,pct}=precioWeb(r,t.dto,tipo);
+ return {precio:p*cant,normal:Number(r.precio)*cant,pct,neto:(Number(r.neto)||0)*cant}}
 function tiendaAviso(o,d){const T=tiendaPrecio(o);if(!T||!o.precio)return '';const mio=conDto(o.precio,d);
+ const cambio=o.neto&&T.neto&&Math.abs(o.neto-T.neto)>1?` · <b style="color:#8a6100">Ojo: el neto en tu inventario es ${fmt(T.neto)}</b>`:'';
  const txt=`🛒 Tienda hoy ${fmt(T.precio)}${T.pct?` (-${T.pct}%, antes ${fmt(T.normal)})`:''}`;
- return mio>T.precio?` · <b style="color:#b30d29">${txt} · estás ${fmt(mio-T.precio)} más caro</b>`:` · <span style="color:#1d6b3c;font-weight:700">${txt}</span>`}
+ return mio>T.precio?` · <b style="color:#b30d29">${txt} · estás ${fmt(mio-T.precio)} más caro</b>${cambio}`:` · <span style="color:#1d6b3c;font-weight:700">${txt}</span>${cambio}`}
 function tiendaBanner(){if(typeof TW==='undefined')return '';const D=typeof DTO==='function'?DTO():{activo:false};
  let caros=0;Q.grupos.forEach(g=>{const d=dtoQ(Q,g);g.opciones.forEach(o=>{const T=tiendaPrecio(o);if(T&&o.precio&&conDto(o.precio,d)>T.precio)caros++})});
  if(!D.activo&&!caros)return '';
@@ -740,7 +745,7 @@ function INV(){
  const cs=COTS().slice().sort((a,b)=>a.num-b.num);
  for(const c of cs){const veh=vehTxt(c.vehiculo);c.grupos.forEach((g,i)=>g.opciones.forEach((o,oi)=>{if(!o.sku)return;
   const r=m[o.sku]=m[o.sku]||{sku:o.sku,codigo:o.codigo||'',marca:o.nombre,descripcion:o.descripcion||g.titulo,neto:0,precio:0,costo:0,fechaCosto:'',compat:new Set()};
-  if(o.neto){r.neto=o.neto;r.precio=o.precio}if(o.codigo)r.codigo=o.codigo;if(veh)r.compat.add(veh);
+  if(o.neto){r.neto=Math.round(o.neto/(Number((/\(x(\d+)\)/i.exec(o.nombre||'')||[])[1])||1));r.precio=o.precio}if(o.codigo)r.codigo=o.codigo;if(veh)r.compat.add(veh);
   const V=c.venta;if(V&&V.orden&&V.sel[i]===oi&&num(V.costos[i])){r.costo=num(V.costos[i]);r.fechaCosto=V.fechaCompra||V.fecha}}))}
  return Object.values(m);
 }
