@@ -87,24 +87,34 @@ function INVU() {
   return Object.values(g).sort((a, b) => a.cod.localeCompare(b.cod));
 }
 let IBUS2 = '', ICOD = null;
+// Filtros de la lista y cuántos códigos se dibujan (de a INVPAG, para que abra rápido en el celular).
+const INVPAG = 30; let IFIL = { tipo: '', pos: '', auto: '' }, IMAX = INVPAG, ILISTA = [], IRELOJ = 0;
+const tipoInv = c => ['pastillas', 'discos', 'tambores', 'patines', 'liquido'].find(v => norm(c.tipo).toLowerCase().startsWith(v.slice(0, 5))) || '';
+const posInv = c => /^tras/i.test(c.pos) ? 'Trasera' : /^del/i.test(c.pos) ? 'Delantera' : '';
+const marcasInv = c => c.comp.length ? c.comp.map(x => norm(x[0]).trim()) : [...c.vehCot].map(v => norm(v).split(' ')[0]);
 TAB.tprod = 'inventario'; TAB.tcargar = 'inventario'; TAB.tprecios = 'inventario';
 PINTA.inventario = () => {
   titulo('INVENTARIO', 'Cotizaciones, ventas y tu lista de precios');
+  ILISTA = INVU().map(c => ({ c, tipo: tipoInv(c), pos: posInv(c), autos: marcasInv(c), txt: norm([c.cod, c.nombre, ...c.cal.map(x => x.sku + ' ' + x.marca + ' ' + x.descripcion), ...c.comp.map(x => x[0] + ' ' + x[1]), ...c.vehCot].join(' ')) }));
   $('view').innerHTML = `<div class="bd"><div class="g2"><button class="btn red" onclick="ir('tcargar')">CARGAR LISTA DE PRECIOS</button><button class="btn sl" onclick="ICOD=null;ir('tprod')">+ Producto a mano</button></div>
   <div class="g2" style="margin-top:8px"><button class="btn sl" onclick="ir('tprecios')">Cambiar precios por SKU</button><button class="btn sl" onclick="ir('tpdf')">Leer catálogo PDF</button></div>
-  <input class="search" style="margin-top:10px" placeholder="Código, SKU, marca o vehículo" value="${esc(IBUS2)}" oninput="IBUS2=this.value;pintaInvU()"><div id="ilst"></div></div>`;
+  <input class="search" style="margin-top:10px" placeholder="Código, SKU, marca o vehículo" value="${esc(IBUS2)}" oninput="IBUS2=this.value;clearTimeout(IRELOJ);IRELOJ=setTimeout(()=>{IMAX=INVPAG;pintaInvU()},200)">
+  <div class="fils">${selInv('tipo', 'Todo tipo', [...new Set(ILISTA.map(x => x.tipo))].filter(Boolean).map(t => [t, tipoTxt(t)]))}${selInv('pos', 'Delantera y trasera', [['Delantera', 'Delantera'], ['Trasera', 'Trasera']])}${selInv('auto', 'Todas las marcas', [...new Set(ILISTA.flatMap(x => x.autos))].filter(Boolean).sort().map(m => [m, m]))}</div><div id="ilst"></div></div>`;
   pintaInvU();
 };
+function selInv(k, todos, ops) { return `<select aria-label="${todos}" class="${IFIL[k] ? 'on' : ''}" onchange="IFIL.${k}=this.value;this.className=this.value?'on':'';IMAX=INVPAG;pintaInvU()"><option value="">${todos}</option>${ops.map(([v, t]) => `<option value="${esc(v)}"${IFIL[k] === v ? ' selected' : ''}>${esc(t)}</option>`).join('')}</select>` }
+function limpiaInv() { IBUS2 = ''; IFIL = { tipo: '', pos: '', auto: '' }; IMAX = INVPAG; PINTA.inventario() }
 function pintaInvU() {
-  const b = norm(IBUS2);
-  const L = INVU().filter(c => !b || norm([c.cod, c.nombre, ...c.cal.map(x => x.sku + ' ' + x.marca + ' ' + x.descripcion), ...c.comp.map(x => x[0] + ' ' + x[1]), ...c.vehCot].join(' ')).includes(b));
-  $('ilst').innerHTML = L.length ? L.map(c => { const f0 = c.cal.find(x => x.foto) || c.cal[0]; const img = (f0 && f0.foto) || portada(f0 && f0.marca, c.tipo);
+  if (!$('ilst')) return;
+  const b = norm(IBUS2).trim(), F = IFIL, hay = b || F.tipo || F.pos || F.auto;
+  const L = ILISTA.filter(x => (!b || x.txt.includes(b)) && (!F.tipo || x.tipo === F.tipo) && (!F.pos || x.pos === F.pos) && (!F.auto || x.autos.includes(F.auto))).map(x => x.c);
+  $('ilst').innerHTML = (L.length ? `<p class="cta">${L.length} código${L.length === 1 ? '' : 's'}${hay ? ' · <a onclick="limpiaInv()">Limpiar filtros</a>' : ''}</p>` : '') + (L.length ? L.slice(0, IMAX).map(c => { const f0 = c.cal.find(x => x.foto) || c.cal[0]; const img = (f0 && f0.foto) || portada(f0 && f0.marca, c.tipo);
     const autos = c.comp.length ? c.comp.map(x => `${x[0]} ${x[1]}${x[2] ? ' ' + x[2] + (x[3] ? '-' + x[3] : '+') : ''}`) : [...c.vehCot];
     return `<div class="card inv" onclick="ICOD='${esc(c.cod)}';ir('tprod')" style="cursor:pointer"><div class="ch" style="display:flex;gap:10px;align-items:center">${img ? `<img src="${esc(img)}" alt="" style="width:46px;height:46px;border-radius:7px;object-fit:cover">` : ''}<div style="flex:1"><b style="font:800 16px 'Barlow Condensed';color:var(--rojo);letter-spacing:.04em">${esc(c.cod)}</b><small style="display:block;color:#55595f;font-size:12px">${esc(c.nombre || tipoTxt(c.tipo, c.pos))}${c.medidas ? ' · ' + esc(c.medidas) : ''}</small></div><span style="color:var(--rojo);font-weight:700;font-size:13px">Editar ›</span></div>
     <div class="sr"><div class="hd">MARCA · SKU</div><span class="hd">NETO PROV.</span><span class="hd">VENTA</span><span class="hd">ÚLT. COSTO</span></div>
     ${c.cal.map(x => `<div class="sr"><div><b>${esc(x.marca)}</b><small>${esc(x.sku)} · <span class="sw ${x.en ? 'si' : 'no'}">${x.en ? 'En tienda' : 'Oculto en web'}</span>${dtoAplica(x, c.tipo) ? ` <span class="sw dt">-${DTO().pct}%</span>` : ''}</small></div><span>${x.neto ? fmt(x.neto) : '—'}</span><span>${x.precio ? fmt(x.precio) : '—'}</span><span>${x.costo ? fmt(x.costo) + `<small>${dmy(x.fechaCosto)}</small>` : '—'}</span></div>`).join('')}
-    ${autos.length ? `<div class="cp">Compatible: ${esc(autos.join(' · '))}</div>` : ''}</div>` }).join('')
-    : `<p class="empty">${b ? 'Sin coincidencias' : 'Aún no hay productos. Carga tu lista de precios o guarda cotizaciones.'}</p>`;
+    ${autos.length ? `<div class="cp">Compatible: ${esc(autos.join(' · '))}</div>` : ''}</div>` }).join('') + (L.length > IMAX ? `<button class="btn sl" onclick="IMAX+=INVPAG;pintaInvU()">Ver más (quedan ${L.length - IMAX})</button>` : '')
+    : `<p class="empty">${hay ? 'Sin coincidencias. <a onclick="limpiaInv()">Limpiar filtros</a>' : 'Aún no hay productos. Carga tu lista de precios o guarda cotizaciones.'}</p>`);
 }
 
 // ---------- Ficha de un código ----------
@@ -207,7 +217,7 @@ function revisaLista() {
 }
 async function cargaLista() {
   const b = $('lbtn'); b.disabled = true; b.textContent = 'Cargando…';
-  try { const r = await apiT('cargarLista', LISTA); toast(`Listo: ${r.nuevos} nuevo(s), ${r.actualizados} actualizado(s)`, 5000); await bajarTienda(); ir('inventario') }
+  try { const r = await apiT('cargarLista', LISTA); toast(`Listo: ${r.nuevos} nuevo(s), ${r.actualizados} actualizado(s)${r.nuevos ? '. Los nuevos están ocultos en la web hasta que los marques "En tienda".' : ''}`, 6000); await bajarTienda(); ir('inventario') }
   catch (e) { toast('No se pudo cargar: ' + e.message, 6000); b.disabled = false; b.textContent = 'CARGAR AL INVENTARIO' }
 }
 

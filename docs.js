@@ -1,20 +1,11 @@
 'use strict';
 // =====================================================================
 // Frenos Ringsheim · Cotizador · Documentos (archivo agregado)
-// - pagado(q): la venta está pagada (transferencia/efectivo, o link de pago con el pago de Mercado Pago recibido).
 // - selloHTML(q): timbre "PAGADO" al lado de los totales de la orden de venta.
 // - etiqueta(n): etiqueta de despacho 10 x 15 cm (la medida de Blue Express) en PDF, para imprimir y pegar en la caja.
 // =====================================================================
 const TIENDA_WA = '+56 9 8746 2153';
 
-function pagoMPDe(q) { return typeof pagoRef === 'function' && typeof refVenta === 'function' ? pagoRef(refVenta(q)) : null }
-function pagado(q) {
-  const V = q && q.venta; if (!V || !V.orden) return false;
-  if (V.pagado === true) return true; if (V.pagado === false) return false; // marcado a mano
-  if (!V.pago || V.pago === 'Pendiente') return false;
-  if (V.pago === 'Link de pago') return num(V.recibido) > 0 || !!pagoMPDe(q);
-  return true;
-}
 function selloHTML(q) {
   if (!pagado(q)) return '';
   const V = q.venta, mp = pagoMPDe(q);
@@ -104,12 +95,26 @@ async function etqAccion(a) {
   const x = document.createElement('a'); x.href = u; x.download = ETQ.file.name; document.body.appendChild(x); x.click(); x.remove();
 }
 
-// Marcar o quitar "pagado" a mano (transferencias, o links de pago que Mercado Pago no avisó).
+// Marcar o quitar "pagado" a mano. Al marcar pregunta cómo pagó el cliente, para que el comprobante no diga "Pendiente".
 function marcarPagado(n) {
   abrirNum(n); if (!Q || !Q.venta) return toast('No encontré la venta');
-  const ya = pagado(Q);
-  if (ya && !confirm('¿Quitar el timbre PAGADO de la orden ' + Q.venta.orden + '?')) return;
-  Q.venta.pagado = !ya; if (!ya) Q.venta.pagadoFecha = hoyISO(); else delete Q.venta.pagadoFecha;
-  guardarQ(); toast(ya ? 'Orden ' + Q.venta.orden + ': ya no figura como pagada' : 'Orden ' + Q.venta.orden + ' marcada como PAGADA');
+  if (!pagado(Q)) return pedirPago(n);
+  if (!confirm('¿Quitar el timbre PAGADO de la orden ' + Q.venta.orden + '?')) return;
+  Q.venta.pagado = false; delete Q.venta.pagadoFecha;
+  guardarQ(); toast('Orden ' + Q.venta.orden + ': ya no figura como pagada'); repintaVentas();
+}
+function pedirPago(n) {
+  let m = $('etqm'); if (!m) { m = document.createElement('div'); m.id = 'etqm'; document.body.appendChild(m) }
+  m.innerHTML = `<div class="etqb"><p class="lab" style="margin-top:0">Orden ${esc(Q.venta.orden)} · ${fmt(totVenta(Q).total)}</p>
+   <p style="margin:0 0 10px;font-weight:700">¿Cómo te pagaron?</p>
+   ${PAGOS.filter(p => p !== 'Pendiente').map(p => `<button class="btn sl" onclick="ponPagado(${n},'${p}')">${p}</button>`).join('')}
+   <button class="btn sl" style="margin-top:14px;color:var(--gris)" onclick="$('etqm').remove()">Cancelar</button></div>`;
+}
+function ponPagado(n, pago) {
+  if ($('etqm')) $('etqm').remove(); abrirNum(n); if (!Q || !Q.venta) return;
+  Q.venta.pago = pago; Q.venta.pagado = true; Q.venta.pagadoFecha = hoyISO(); guardarQ();
+  toast('Orden ' + Q.venta.orden + ' marcada como PAGADA' + (pago === 'Link de pago' && !num(Q.venta.recibido) ? '. Para descontar la comisión, anota el monto recibido en la orden de venta.' : ''), 5000); repintaVentas();
+}
+function repintaVentas() {
   if ($('ll') && typeof pintaL === 'function') pintaL(); else if (PINTA.ventas) PINTA.ventas();
 }
