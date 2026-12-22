@@ -265,8 +265,8 @@ PINTA.editar=()=>{
    <div class="vg" style="padding:8px 10px 0"><div class="f"><small>Nombre</small><input value="${esc(Q.contacto.nombre)}" autocomplete="off" oninput="setK('nombre',this.value)"></div><div class="f"><small>Apellido</small><input value="${esc(Q.contacto.apellido)}" autocomplete="off" oninput="setK('apellido',this.value)"></div>
    <div class="f"><small>Correo</small><input value="${esc(Q.contacto.correo)}" inputmode="email" autocomplete="off" oninput="Q.contacto.correo=this.value.trim()"></div><div class="f"><small>Teléfono WhatsApp</small><input value="${esc(Q.telefono)}" inputmode="tel" oninput="Q.telefono=this.value"></div></div></div>
   ${tiendaBanner()}<div class="dsc"><b>Descuento a toda la cotización<small>${typeof DTO==='function'&&DTO().activo?`Déjalo en 0: los precios de la tienda ya traen su ${DTO().pct}%. Lo que pongas aquí se suma.`:'Déjalo en 0 si no hay descuento.'}</small></b><input inputmode="decimal" value="${esc(Q.descuento||0)}" onchange="Q.descuento=num(this.value);PINTA.editar()"><span style="font-weight:700">%</span></div>
-  ${Q.grupos.map((g,gi)=>`<div class="card"><div class="ch"><input value="${esc(g.titulo)}" oninput="Q.grupos[${gi}].titulo=this.value"><span>DCTO</span><input class="gd" title="Descuento solo para este producto" placeholder="${Number(Q.descuento||0)}%" value="${g.descuento===''||g.descuento==null?'':esc(g.descuento)}" onchange="Q.grupos[${gi}].descuento=this.value.trim()===''?'':num(this.value);PINTA.editar()"><button class="x" title="Quitar producto" onclick="quitaG(${gi})">✕</button></div>
-   ${g.opciones.map((o,oi)=>{const d=dtoQ(Q,g);return `<div class="er"><input class="n" placeholder="Marca / calidad" value="${esc(o.nombre)}" oninput="Q.grupos[${gi}].opciones[${oi}].nombre=this.value"><input class="p" inputmode="numeric" placeholder="$0" value="${o.precio?fmt(o.precio):''}" onfocus="this.value=Q.grupos[${gi}].opciones[${oi}].precio||''" onblur="setP(${gi},${oi},this)"><button class="x" title="Quitar" onclick="quitaO(${gi},${oi})">✕</button></div>
+  ${Q.grupos.map((g,gi)=>`<div class="card"><div class="ch"><input value="${esc(g.titulo)}" oninput="Q.grupos[${gi}].titulo=this.value" onchange="envProd()"><span>DCTO</span><input class="gd" title="Descuento solo para este producto" placeholder="${Number(Q.descuento||0)}%" value="${g.descuento===''||g.descuento==null?'':esc(g.descuento)}" onchange="Q.grupos[${gi}].descuento=this.value.trim()===''?'':num(this.value);PINTA.editar()"><button class="x" title="Quitar producto" onclick="quitaG(${gi})">✕</button></div>
+   ${g.opciones.map((o,oi)=>{const d=dtoQ(Q,g);return `<div class="er"><input class="n" placeholder="Marca / calidad" value="${esc(o.nombre)}" oninput="Q.grupos[${gi}].opciones[${oi}].nombre=this.value" onchange="envProd()"><input class="p" inputmode="numeric" placeholder="$0" value="${o.precio?fmt(o.precio):''}" onfocus="this.value=Q.grupos[${gi}].opciones[${oi}].precio||''" onblur="setP(${gi},${oi},this)"><button class="x" title="Quitar" onclick="quitaO(${gi},${oi})">✕</button></div>
     <div class="net">${d&&o.precio?`<span class="fin">Con ${d}% dcto: ${fmt(conDto(o.precio,d))}</span> · `:''}${o.neto?'Neto '+fmt(o.neto)+' + IVA':'Precio con IVA'}${o.sku?' · SKU '+esc(o.sku):''}${o.codigo?' · '+esc(o.codigo):''}${costoAviso(o)}${tiendaAviso(o,d)}</div>
     <div class="cst"><div class="f"><small>Mi costo neto, sin IVA${/par/i.test(g.titulo)?' (total del par)':''} · opcional, solo para ti</small><input inputmode="numeric" placeholder="${costoDe(o)&&!num(o.costo)?'Último: '+fmt(costoDe(o)):'$0'}" value="${num(o.costo)?fmt(o.costo):''}" onfocus="this.value=Q.grupos[${gi}].opciones[${oi}].costo||''" onblur="setC(${gi},${oi},this)"></div><div class="gl" id="gc${gi}_${oi}">${ganLinea(gi,oi)}</div></div>`}).join('')}
    <button class="add" onclick="addO(${gi})">+ Agregar otra calidad</button></div>`).join('')}
@@ -280,10 +280,10 @@ PINTA.editar=()=>{
   <button class="btn red" onclick="listo()">LISTO · VER COTIZACIÓN</button>
   <p class="hint">SKU, códigos, netos y costos son solo para ti. El cliente ve marcas y precios con IVA.</p>
  </div>`;
- pintaTot();if(comunaDe(Q.despacho.comuna)&&!num(Q.despacho.valor))envCalc();
+ pintaTot();{const d=Q.despacho,C=cajaQ(Q);if(comunaDe(d.comuna)&&(!num(d.valor)||(d.auto&&d.talla&&d.talla!==C.k&&BLUE(d.tipo))))envCalc();else if(BLUE(d.tipo)){d.talla=C.k;d.bultos=C.bultos}}
 };
 // Unidades de una opción según su nombre: "GTX CLASSIC (X2)" son 2. El último costo se guarda por unidad.
-const cantDe=o=>Number((/\(x(\d+)\)/i.exec(o.nombre||'')||[])[1])||1;
+const cantDe=o=>TALLAS.cantNombre(o.nombre);
 function costoDe(o){if(num(o.costo))return num(o.costo);const r=o.sku&&INV().find(x=>x.sku===o.sku);return r&&r.costo?r.costo*cantDe(o):0}
 function ganOpc(o,d){const P=conDto(o.precio,d),C=costoDe(o);if(!P||!C)return null;const iv=1+IVA()/100;return {caja:P-Math.round(C*iv),iva:Math.max(0,Math.round(P-P/iv-C*(iv-1)))}}
 function ganLinea(gi,oi){const g=Q.grupos[gi],o=g.opciones[oi],G=ganOpc(o,dtoQ(Q,g));return G?`<span style="color:${G.caja<0?'#b30d29':'var(--verde)'};font-weight:700">${G.caja<0?'Pierdes':'Ganancia en caja'} ${fmt(Math.abs(G.caja))}</span> · <span style="color:#b30d29">aparta IVA ${fmt(G.iva)}</span>`:'<span style="color:var(--gris)">Sin costo igual puedes cotizar y mandar el link de pago. Anótalo cuando lo tengas.</span>'}
@@ -291,7 +291,7 @@ function setC(gi,oi,el){const n=num(el.value);Q.grupos[gi].opciones[oi].costo=n|
 function costoAviso(o){if(!o.sku)return '';const c=INV().find(r=>r.sku===o.sku);if(!c||!c.costo)return '';const uc=c.costo*cantDe(o),gan=o.precio-Math.round(uc*(1+IVA()/100));return ` · <b style="color:var(--verde)">Último costo ${fmt(uc)} (${dmy(c.fechaCosto)}) · ganancia aprox. ${fmt(gan)}</b>`}
 function pintaTot(){const el=$('tbox');if(!el)return;const T=totales(Q);el.style.display=T.hay?'':'none';el.innerHTML=T.hay?`<div><span>Productos${T.unico?'':' (más económica de cada uno)'}</span><b>${fmt(T.prod)}</b></div>${T.desp?`<div><span>Despacho</span><b>${fmt(T.desp)}</b></div>`:''}<div class="g"><span>${T.unico?'TOTAL':'TOTAL DESDE'}</span><span>${fmt(T.total)}</span></div>`:''}
 function campo(t,k,v){return `<div class="f"><small>${t}</small><input value="${esc(v)}" oninput="Q.vehiculo.${k}=this.value.toUpperCase()" style="text-transform:uppercase"></div>`}
-function setP(gi,oi,el){const n=num(el.value);Q.grupos[gi].opciones[oi].precio=n;el.value=n?fmt(n):'';pintaTot()}
+function setP(gi,oi,el){const n=num(el.value);Q.grupos[gi].opciones[oi].precio=n;el.value=n?fmt(n):'';envProd();pintaTot()}
 // Si la cotización ya tiene venta, lo elegido y su costo siguen a cada producto al quitar otro.
 function sacaO(gi,oi){const g=Q.grupos[gi],V=Q.venta;g.opciones.splice(oi,1);if(!g.opciones.length)return sacaG(gi);
  if(V&&V.sel&&V.sel[gi]!=null&&V.sel[gi]>=oi){if(V.sel[gi]===oi){V.sel[gi]=null;V.costos[gi]=''}else V.sel[gi]--}}
@@ -339,25 +339,36 @@ const ZONA_TXT=['Región Metropolitana','Valparaíso, O’Higgins y Maule','Coqu
 const ckey=t=>norm(t).trim().replace(/\s+/g,' ').replace(/’/g,"'");
 const LCOM=Object.entries(COMUNAS_CL).flatMap(([r,t])=>t.split('|').map(n=>({n,r,k:ckey(n)})));
 const comunaDe=t=>{const k=ckey(t||'');return k?LCOM.find(c=>c.k===k)||null:null};
-const envPrecios=()=>typeof ENVC==='function'?ENVC():{domicilio:[3990,5990,6990,7990,8990,9990],PUNTO:1000,contra:[],contraValor:0};
+const envPrecios=()=>typeof ENVC==='function'?ENVC():{domicilio:[3990,5990,6990,7990,8990,9990],domicilioM:[4990,6990,7990,8990,12990,14990],domicilioL:[5990,9490,10490,10990,17990,21990],PUNTO:1000,contra:[],contraValor:0};
+// Qué caja necesita la cotización: cada producto con precio cuenta una vez (sus calidades son alternativas).
+const BLUE=t=>t==='A domicilio'||t==='Punto Blue Express';
+function cajaQ(q){return TALLAS.caja((q.grupos||[]).map(g=>({g,O:g.opciones.filter(o=>num(o.precio))})).filter(x=>x.O.length).map(({g,O})=>({titulo:g.titulo,tipo:g.tipo,cant:Math.max(...O.map(cantDe))})))}
+const bultosDe=q=>q.despacho&&BLUE(q.despacho.tipo)&&q.despacho.bultos||1;
+function cajaTxt(c){const n=(x,a,b)=>x?`${x} ${x>1?b:a}`:'';return [n(c.dis,'juego de discos o tambores','juegos de discos o tambores'),n(c.pas,'juego de pastillas o patines','juegos de pastillas o patines'),n(c.liq,'líquido de frenos','líquidos de frenos')].filter(Boolean).join(' + ')}
 // Valor del envío para esa comuna y forma (null = no se puede calcular).
 function envioDe(com,tipo){if(tipo==='Domicilio express')return EXPRESS;const c=comunaDe(com);if(!c)return null;const E=envPrecios();
  if(tipo==='Contra entrega')return E.contra.some(x=>comunaDe(x)&&comunaDe(x).n===c.n)?Number(E.contraValor)||0:null;
- const dom=Number(E.domicilio[ZONA_DE[c.r]])||0;return Math.max(0,dom-(tipo==='Punto Blue Express'?Number(E.PUNTO)||0:0))}
+ return TALLAS.valor(E,ZONA_DE[c.r],cajaQ(Q),tipo==='Punto Blue Express')}
 function envBotones(){const d=Q.despacho;return TIPOS_D.map(t=>{const v=envioDe(d.comuna,t);return `<button class="${d.tipo===t?'on':''}" onclick="envTipo('${t}')">${t}${v!=null?`<br><small style="font-weight:700">${v?fmt(v):'Gratis'}</small>`:''}</button>`}).join('')}
 function envHint(){const d=Q.despacho;
  if(d.tipo==='Domicilio express')return num(d.valor)===EXPRESS?'🚀 Express: valor fijo. Si esta vez cobras otro, escríbelo en Valor.':`🚀 El express normal es ${fmt(EXPRESS)}. <a href="#" onclick="envUsar();return false">Usar ${fmt(EXPRESS)}</a>`;
  if(!String(d.comuna||'').trim())return d.tipo?'Escribe la comuna y te muestro el valor del envío.':'';
  const c=comunaDe(d.comuna);if(!c)return 'No reconozco esa comuna. Elígela de la lista para calcular el envío.';
  const v=d.tipo?envioDe(d.comuna,d.tipo):null;
- return `📦 ${esc(c.n)} · ${esc(ZONA_TXT[ZONA_DE[c.r]])}. ${d.tipo==='Contra entrega'&&v==null?'<b style="color:#b30d29">Contra entrega no está marcada para esta comuna</b> (Ajustes &gt; Envío).':v!=null?(d.auto?'Valor puesto según tus precios de envío.':v!==num(d.valor)?`Según tus precios de envío serían ${fmt(v)}. <a href="#" onclick="envUsar();return false">Usar ${fmt(v)}</a>`:'Igual que en la tienda.'):'Elige la forma de envío.'}`}
+ const B=BLUE(d.tipo)?cajaQ(Q):null,z=ZONA_DE[c.r];
+ const caja=B&&B.k?` <b>${B.bultos>1?B.bultos+' bultos: '+TALLAS.txt(B.k):'Talla '+B.k}</b> (${cajaTxt(B)}).${B.raros.length?` No reconozco "${esc(B.raros.join('", "'))}": lo conté como un juego de pastillas.`:''}`:'';
+ return `📦 ${esc(c.n)} · ${esc(ZONA_TXT[z])}.${caja} ${d.tipo==='Contra entrega'&&v==null?'<b style="color:#b30d29">Contra entrega no está marcada para esta comuna</b> (Ajustes &gt; Envío).':v!=null?(d.auto&&v===num(d.valor)?'Valor puesto según tus precios de envío.':v!==num(d.valor)?`Según tus precios de envío serían ${fmt(v)}. <a href="#" onclick="envUsar();return false">Usar ${fmt(v)}</a>`:'Igual que en la tienda.'):'Elige la forma de envío.'}`}
 // Pone el valor solo si está vacío o lo había puesto la app (si lo escribiste tú, no lo toca).
 function envCalc(){const d=Q.despacho;const c=comunaDe(d.comuna);
  if(c&&!d.tipo){d.tipo='A domicilio'}
  const v=d.tipo?envioDe(d.comuna,d.tipo):null;
+ const C=BLUE(d.tipo)?cajaQ(Q):{k:'',bultos:1};
  if(v!=null&&(d.auto||!num(d.valor))){d.valor=v;d.auto=true}
+ d.talla=C.k;d.bultos=C.bultos;
  const o=$('envop');if(o)o.innerHTML=envBotones();const h=$('envh');if(h)h.innerHTML=envHint();
  const i=$('envval');if(i&&document.activeElement!==i)i.value=d.valor?fmt(d.valor):'';pintaTot()}
+// Cambió un producto: la caja puede ser otra. Si el valor lo escribiste tú, no se toca.
+function envProd(){const d=Q.despacho;if(BLUE(d.tipo)&&comunaDe(d.comuna))envCalc()}
 function envTipo(t){const d=Q.despacho;const era=d.tipo;d.tipo=d.tipo===t?'':t;
  // Al entrar o salir de express el valor se pone de nuevo, para no dejar el de la otra forma de envío.
  if(d.tipo==='Domicilio express'||(era==='Domicilio express'&&num(d.valor)===EXPRESS)){d.valor=0;d.auto=true}
@@ -409,7 +420,7 @@ function cotHTML(q){
  <div class="dos">${cli.length?docDato('Cliente',cli[0],cli.slice(1)):''}${docVeh(v)}</div>
  <div class="sec"><span>Calidades disponibles</span>${q.descuento>0?`<span class="dto">${esc(q.descuento)}% DE DESCUENTO</span>`:''}</div>
  ${q.grupos.map(g=>{const d=dtoQ(q,g);return `<div class="gh"><span>${esc(g.titulo)}${d&&d!=q.descuento?`<span class="dto">-${d}%</span>`:''}</span><em>${d?'Precio con descuento':'Precio'}</em></div>${g.opciones.map(o=>`<div class="it"><span class="nm">${esc(o.nombre)}</span>${d?`<s>${fmt(o.precio)}</s>`:''}<b>${fmt(conDto(o.precio,d))}</b></div>`).join('')}`}).join('')}
- ${D&&(D.valor||D.direccion||D.tipo)?`<div class="gh"><span>${D.tipo==='Punto Blue Express'?'Envío a punto Blue Express':D.tipo==='Contra entrega'?'Despacho contra entrega':D.tipo==='Domicilio express'?'Despacho a domicilio express':'Despacho a domicilio'}</span></div><div class="it"><span class="nm">${esc(D.direccion||D.tipo||'Envío a domicilio')}</span><b>${D.valor?fmt(D.valor):'Por confirmar'}</b></div>`:''}
+ ${D&&(D.valor||D.direccion||D.tipo)?`<div class="gh"><span>${D.tipo==='Punto Blue Express'?'Envío a punto Blue Express':D.tipo==='Contra entrega'?'Despacho contra entrega':D.tipo==='Domicilio express'?'Despacho a domicilio express':'Despacho a domicilio'}${bultosDe(q)>1?` · ${bultosDe(q)} bultos`:''}</span></div><div class="it"><span class="nm">${esc(D.direccion||D.tipo||'Envío a domicilio')}</span><b>${D.valor?fmt(D.valor):'Por confirmar'}</b></div>`:''}
  ${T.hay&&T.unico&&(T.desp||q.grupos.length>1)?`${T.desp?`<div class="re"><div class="su"><div><span>Productos</span><b>${fmt(T.prod)}</b></div><div><span>Despacho</span><b>${fmt(T.desp)}</b></div></div></div>`:''}<div class="tt"><span>TOTAL<small>${T.desp?'IVA y despacho incluidos':'IVA incluido'}</small></span><b>${fmt(T.total)}</b></div>`:''}
  ${pie('Precios con<br>IVA incluido')}</div>`;
 }
@@ -485,7 +496,7 @@ function textoWA(q){
  const v=q.vehiculo||{};let t=`*FRENOS RINGSHEIM*\nCotización N° ${q.num}\n${vehTxt(v)}${v.patente?' · '+v.patente:''}\n`;
  if(q.descuento>0)t+=`\n*${q.descuento}% de descuento aplicado*\n`;
  for(const g of q.grupos){const d=dtoQ(q,g);t+=`\n*${g.titulo}*${d&&d!=q.descuento?` (-${d}%)`:''}\n`;for(const o of g.opciones)t+=d?`• ${o.nombre}: ~${fmt(o.precio)}~ ${fmt(conDto(o.precio,d))}\n`:`• ${o.nombre}: ${fmt(o.precio)}\n`}
- if(q.despacho&&(q.despacho.valor||q.despacho.direccion||q.despacho.tipo))t+=`\n*${q.despacho.tipo||'Despacho a domicilio'}*\n• ${q.despacho.direccion||'Envío a domicilio'}: ${q.despacho.valor?fmt(q.despacho.valor):'por confirmar'}\n`;
+ if(q.despacho&&(q.despacho.valor||q.despacho.direccion||q.despacho.tipo))t+=`\n*${q.despacho.tipo||'Despacho a domicilio'}${bultosDe(q)>1?` · ${bultosDe(q)} bultos`:''}*\n• ${q.despacho.direccion||'Envío a domicilio'}: ${q.despacho.valor?fmt(q.despacho.valor):'por confirmar'}\n`;
  // Con varias calidades no va total: un "total desde" confunde al cliente.
  const T=totales(q);if(T.hay&&T.unico&&(T.desp||q.grupos.length>1))t+=`\n*TOTAL: ${fmt(T.total)}*${T.desp?' (incluye despacho)':''}\n`;
  t+=`\nPrecios con IVA incluido. Válida hasta ${dmy(q.valida)}.\n${AJ().instagram}`;return t;

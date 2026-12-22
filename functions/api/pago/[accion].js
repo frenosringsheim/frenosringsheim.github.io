@@ -5,6 +5,7 @@
 //   POST /api/pago/cotizar {tk, sel, tipo, comuna, dir, nombre, tel, total}  cobro de esa cotización con lo que eligió el cliente → {url}
 //   POST /api/pago/webhook                     Mercado Pago avisa un pago: se registra en la planilla (pestaña "Pagos MP") y llega el aviso al celular
 // Secretos en Cloudflare: MP_TOKEN, AVISO_KEY, PIN_HASH.
+import '../../../tallas.js'; // deja TALLAS disponible: la misma regla del cotizador y de la página de pago
 const PUENTE = 'https://script.google.com/macros/s/AKfycbziqdZ4u_LEWRFHC4aUmIlQ-7cTntS5Fi8VFk29_wTizFRyyO_5jKgW3LkKOycGsqKF9g/exec';
 const SITIO = 'https://ringsheim-cotizador.pages.dev';
 const TIENDA = 'https://www.frenosringsheim.cl';
@@ -40,18 +41,19 @@ const comunaDe = t => { const k = norm(t); for (const [r, l] of Object.entries(C
 // La tienda guarda la comuna así: "Maipú · Punto Blue Express · envío $2.990".
 // Tabla de envío del puente, guardada 10 minutos en Cloudflare para no esperar a Google en cada pago.
 async function tablaEnvio() {
-  const k = new Request(SITIO + '/_cache/envio'); const c = caches.default; const h = await c.match(k); if (h) return h.json();
+  const k = new Request(SITIO + '/_cache/envio-tallas'); const c = caches.default; const h = await c.match(k); if (h) return h.json();
   const r = await fetch(PUENTE + '?f=envio', { redirect: 'follow' }); const E = (await r.json()).data || {};
   await c.put(k, new Response(JSON.stringify(E), { headers: { 'content-type': 'application/json', 'cache-control': 'max-age=600' } })); return E;
 }
-async function envioDe(comuna, tabla) {
+// caja = lo que lleva el pedido (TALLAS.caja). null = no se puede calcular.
+async function envioDe(comuna, tabla, caja) {
   const p = String(comuna || '').replace(/\s*·\s*envío .*$/i, '').split('·').map(x => x.trim());
   const c = comunaDe(p[0]); if (!c) return null;
   const tipo = /punto/i.test(p[1] || '') ? 'punto' : /contra/i.test(p[1] || '') ? 'contra' : 'domicilio';
   const E = await (tabla || tablaEnvio());
   if (tipo === 'contra') return (E.contra || []).some(x => { const y = comunaDe(x); return y && y.n === c.n }) ? { valor: Number(E.contraValor) || 0, txt: 'Despacho contra entrega (' + c.n + ')' } : null;
-  const dom = Number((E.domicilio || [])[ZONA_DE[c.r]]) || 0; if (!dom) return null;
-  return { valor: Math.max(0, dom - (tipo === 'punto' ? Number(E.PUNTO) || 0 : 0)), txt: (tipo === 'punto' ? 'Envío a punto Blue Express (' : 'Envío Blue Express a domicilio (') + c.n + ')' };
+  const valor = TALLAS.valor(E, ZONA_DE[c.r], caja, tipo === 'punto'); if (valor == null) return null;
+  return { valor, bultos: caja.bultos, txt: (tipo === 'punto' ? 'Envío a punto Blue Express (' : 'Envío Blue Express a domicilio (') + c.n + ')' + (caja.bultos > 1 ? ' · ' + caja.bultos + ' bultos' : '') };
 }
 async function preferencia(env, ref, items, payer, volver, extra) {
   const r = await fetch('https://api.mercadopago.com/checkout/preferences', { method: 'POST', headers: { Authorization: 'Bearer ' + env.MP_TOKEN, 'content-type': 'application/json' },
@@ -71,7 +73,7 @@ async function cobroPedido(env, num, p, tabla) {
   const hayPast = L.some(i => i.categoria === 'pastillas');
   const items = L.map(i => { const dsc = hayPast && i.categoria === 'liquido' && i.precio > 0; const pu = dsc ? Math.round(i.precio * 0.9) : Math.round(i.precio);
     return { id: String(i.cod), title: (String(i.nombre) + ' ' + String(i.marca)).slice(0, 120), quantity: Math.max(1, Number(i.cant) || 1), unit_price: pu, currency_id: 'CLP' } });
-  const e = await envioDe(p.comuna, tabla); if (!e) throw new Error('El envío a tu comuna lo confirmamos por WhatsApp');
+  const e = await envioDe(p.comuna, tabla, TALLAS.caja(L.map(i => ({ titulo: i.categoria, cant: i.cant })))); if (!e) throw new Error('El envío a tu comuna lo confirmamos por WhatsApp');
   if (e.valor) items.push({ id: 'envio', title: e.txt, quantity: 1, unit_price: e.valor, currency_id: 'CLP' });
   const url = await preferencia(env, num, items, p.nombre ? { name: String(p.nombre).slice(0, 60) } : undefined, TIENDA + '/?');
   return { url, total: items.reduce((s, i) => s + i.quantity * i.unit_price, 0) };
@@ -80,34 +82,37 @@ async function cobroPedido(env, num, p, tabla) {
 const txt = (v, n) => String(v == null ? '' : v).replace(/[\u0000-\u001f<>]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, n);
 const TK = /^[a-z0-9]{10,20}$/;
 // Envío: si el cliente deja la misma comuna y forma que Charlie cotizó, se respeta el valor cotizado; si no, la tabla de la planilla.
-async function envioCot(q, tipo, comuna, tabla) {
+// Si no lleva todos los productos y el valor lo había puesto la app, se cobra el de la caja más chica (nunca más que lo cotizado).
+async function envioCot(q, tipo, comuna, tabla, caja, completo) {
   const c = comunaDe(comuna); if (!c || !/^(domicilio|punto|express)$/.test(tipo)) return null;
   const d = q.despacho || {}, dc = comunaDe(d.comuna);
   // Express: solo si Charlie lo cotizó, en la comuna cotizada (o en la Región Metropolitana si no puso comuna).
   if (tipo === 'express') return d.tipo === 'express' && d.valor > 0 && (dc ? dc.n === c.n : c.r === '13') ? { valor: d.valor, txt: 'Despacho a domicilio express (' + c.n + ')', comuna: c.n } : null;
-  const e = await envioDe(c.n + ' · ' + tipo, tabla); if (!e) return null;
-  if (dc && dc.n === c.n && d.tipo === tipo && d.valor > 0) e.valor = d.valor;
+  const cot = dc && dc.n === c.n && d.tipo === tipo && d.valor > 0;
+  let e = await envioDe(c.n + ' · ' + tipo, tabla, caja);
+  if (cot && !(e && d.auto && !completo && e.valor < d.valor)) e = { bultos: caja.bultos, txt: (tipo === 'punto' ? 'Envío a punto Blue Express (' : 'Envío Blue Express a domicilio (') + c.n + ')', ...e, valor: d.valor };
+  if (!e) throw new Error('El envío a tu comuna lo confirmamos por WhatsApp');
   return { ...e, comuna: c.n };
 }
 async function cobroCotizacion(env, b) {
   const tabla = tablaEnvio(); const q = await puente(env, 'cotPago', { tk: b.tk });
   if (q.estado !== 'lista') throw new Error(q.estado === 'pagada' ? 'Esta cotización ya está pagada' : q.estado === 'vencida' ? 'Esta cotización venció. Escríbenos y te la actualizamos' : 'Este link ya no está disponible');
-  const sel = Array.isArray(b.sel) ? b.sel : []; const items = [], elegido = [];
+  const sel = Array.isArray(b.sel) ? b.sel : []; const items = [], elegido = [], lleva = [];
   q.grupos.forEach((g, i) => {
     if (sel[i] === -1 && q.grupos.length > 1) return elegido.push(null);
     const o = g.opciones.find(x => x.i === sel[i]); if (!o) throw new Error('Elige una opción en ' + g.titulo);
-    elegido.push([o.i, o.nombre, o.precio]);
+    elegido.push([o.i, o.nombre, o.precio]); lleva.push({ titulo: g.titulo, tipo: g.tipo, cant: TALLAS.cantNombre(o.nombre) });
     items.push({ id: 'C-' + q.num + '-' + (i + 1), title: (g.titulo + ' ' + o.nombre).slice(0, 120), quantity: 1, unit_price: o.precio, currency_id: 'CLP' });
   });
   if (!items.length) throw new Error('Elige al menos un producto');
-  const e = await envioCot(q, b.tipo, b.comuna, tabla); if (!e) throw new Error('Elige tu comuna');
+  const e = await envioCot(q, b.tipo, b.comuna, tabla, TALLAS.caja(lleva), lleva.length === q.grupos.filter(g => g.opciones.length).length); if (!e) throw new Error('Elige tu comuna');
   const dir = txt(b.dir, 120), nom = txt(b.nombre, 60), tel = String(b.tel || '').replace(/\D/g, '').replace(/^56(?=9\d{8}$)/, '');
   if (dir.length < 4) throw new Error('Escribe tu dirección'); if (nom.length < 2) throw new Error('Escribe el nombre de quien recibe');
   if (!/^9\d{8}$/.test(tel)) throw new Error('Revisa el teléfono: son 9 números y empieza con 9');
   if (e.valor) items.push({ id: 'envio', title: e.txt, quantity: 1, unit_price: e.valor, currency_id: 'CLP' });
   const total = items.reduce((s, i) => s + i.unit_price, 0);
   if (total !== Number(b.total)) throw new Error('El precio de la cotización cambió. Actualiza la página para ver el nuevo total');
-  const rs = JSON.stringify({ tk: b.tk, sel: elegido, env: e.valor, tipo: b.tipo, com: e.comuna, dir, nom, tel: '+56' + tel });
+  const rs = JSON.stringify({ tk: b.tk, sel: elegido, env: e.valor, bl: e.bultos || 1, tipo: b.tipo, com: e.comuna, dir, nom, tel: '+56' + tel });
   const url = await preferencia(env, 'C-' + q.num, items, { name: nom }, SITIO + '/pagar/' + q.num + '-' + b.tk + '?',
     { metadata: { rs }, ...(q.valida ? { expires: true, expiration_date_to: q.valida + 'T23:59:59.000-03:00' } : {}) });
   return { url, total };
@@ -137,7 +142,7 @@ export async function onRequestPost({ request, env, params }) {
       if (!TK.test(String(b.tk || ''))) return json({ error: 'Este link no es válido' }, 400, h);
       if (a === 'cotizar') { try { return json(await cobroCotizacion(env, b), 200, h); } catch (e) { return json({ error: String(e.message || e) }, 409, h); } }
       const tabla = tablaEnvio(); const q = await puente(env, 'cotPago', { tk: b.tk }); const E = await tabla;
-      return json({ ...q, envio: { domicilio: E.domicilio, PUNTO: E.PUNTO }, comunas: COMUNAS_CL, zonas: ZONA_DE }, 200, h);
+      return json({ ...q, envio: { domicilio: E.domicilio, domicilioM: E.domicilioM, domicilioL: E.domicilioL, PUNTO: E.PUNTO }, comunas: COMUNAS_CL, zonas: ZONA_DE }, 200, h);
     }
     if (a === 'link') {
       if (!env.PIN_HASH || (await sha(b.pin || '')) !== env.PIN_HASH) return json({ error: 'PIN incorrecto' }, 401, h);

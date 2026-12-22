@@ -56,6 +56,7 @@ footer{padding:4px 16px 28px;font-size:14px;color:var(--mut)}
 <a class="btn gr" id="trw" target="_blank" rel="noopener">Enviar comprobante por WhatsApp</a>
 <p class="sm">Confirmamos tu pedido cuando recibimos la transferencia.</p></div></form>
 <footer>Frenos Ringsheim · WhatsApp +56 9 8746 2153 · www.frenosringsheim.cl</footer></main>
+<script src="tallas.js?v=1"></script>
 <script>{
 const $=i=>document.getElementById(i),clp=n=>'$'+String(n).replace(/\B(?=(\d{3})+(?!\d))/g,'.'),esc=t=>String(t).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';'),norm=t=>String(t||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toUpperCase().trim();
 const wa=t=>'https://wa.me/56987462153?text='+encodeURIComponent(t),dmy=f=>f.split('-').reverse().join('-');
@@ -68,12 +69,15 @@ const post=async(a,b)=>{const r=await fetch('/api/pago/'+a,{method:'POST',header
 function aviso(tit,txt,ok,boton){$('fm').hidden=true;$('msj').hidden=false;$('msj').innerHTML=`<div class="av${ok?' ok':''}"><b>${esc(tit)}</b><p>${esc(txt)}</p></div><a class="btn gr" target="_blank" rel="noopener" href="${esc(wa(boton))}">Escribir por WhatsApp</a>`}
 // Express: solo si Charlie lo cotizó, en la comuna cotizada (o en la Región Metropolitana si no puso comuna).
 const hayExp=()=>{const c=D.despacho;return c.tipo==='express'&&c.valor>0&&!!$('com').value&&(comCot?norm(comCot)===norm($('com').value):$('reg').value==='13')};
-const costo=t=>{const c=D.despacho;if(t==='express')return c.valor;if(c.valor>0&&c.tipo===t&&norm(c.comuna)===norm($('com').value))return c.valor;return Math.max(0,D.envio.domicilio[D.zonas[$('reg').value]]-(t==='punto'?Number(D.envio.PUNTO)||0:0))};
+// Envío según las cajas de lo que lleva. Si es lo mismo que se cotizó, manda el valor cotizado; si saca un producto, nunca sube.
+const caja=()=>TALLAS.caja(D.grupos.map((g,i)=>({g,o:g.opciones.find(o=>o.i===sel[i]),s:sel[i]})).filter(x=>x.s!==-1&&x.g.opciones.length).map(({g,o})=>({titulo:g.titulo,tipo:g.tipo,cant:o?TALLAS.cantNombre(o.nombre):Math.max(...g.opciones.map(x=>TALLAS.cantNombre(x.nombre)))})));
+const tabla=t=>TALLAS.valor(D.envio,D.zonas[$('reg').value],caja(),t==='punto');
+const costo=t=>{const c=D.despacho;if(t==='express')return c.valor;if(c.valor>0&&c.tipo===t&&norm(c.comuna)===norm($('com').value)){if(c.auto&&sel.includes(-1)){const v=tabla(t);if(v!=null)return Math.min(v,c.valor)}return c.valor}return tabla(t)||0};
 const coms=()=>{const r=$('reg').value;$('com').disabled=!r;$('com').innerHTML=`<option value="">${r?'Elige tu comuna':'Primero elige tu región'}</option>`+(r?D.comunas[r].split('|').sort((a,b)=>a.localeCompare(b,'es')).map(c=>`<option>${esc(c)}</option>`).join(''):'')};
 function envio(){if(tipo==='express'&&$('com').value&&!hayExp())tipo='domicilio';$('env').innerHTML=$('com').value?[...(hayExp()?[['express','Domicilio express','Despacho express a tu dirección']]:[]),['domicilio','A domicilio','Blue Express te lo lleva'],['punto','Punto Blue Express','Lo retiras en el más cercano a tu dirección']].map(t=>`<label class="op"><input type="radio" name="tipo" value="${t[0]}"${t[0]===tipo?' checked':''}><b>${t[1]}<small>${t[2]}</small></b><span class="p">${costo(t[0])?clp(costo(t[0])):'Gratis'}</span></label>`).join(''):''}
 const elegidos=()=>D.grupos.map((g,i)=>({g,o:g.opciones.find(o=>o.i===sel[i])}));
 const total=()=>elegidos().reduce((s,x)=>s+(x.o?x.o.precio:0),0)+($('com').value?costo(tipo):0);
-function pinta(){const E=elegidos(),h=$('com').value;$('sum').innerHTML=E.map(({g,o},i)=>`<div><span>${esc(o?o.nombre:g.titulo)}</span><b>${o?clp(o.precio):sel[i]===-1?'No lo llevas':'elige una opción'}</b></div>`).join('')+`<div><span>Envío${h?' a '+esc(h):''}</span><b>${h?(costo(tipo)?clp(costo(tipo)):'Gratis'):'elige tu comuna'}</b></div><div class="t"><span>Total</span><span>${clp(total())}</span></div>`;
+function pinta(){const E=elegidos(),h=$('com').value;$('sum').innerHTML=E.map(({g,o},i)=>`<div><span>${esc(o?o.nombre:g.titulo)}</span><b>${o?clp(o.precio):sel[i]===-1?'No lo llevas':'elige una opción'}</b></div>`).join('')+`<div><span>Envío${h?' a '+esc(h):''}${h&&tipo!=='express'&&caja().bultos>1?` · ${caja().bultos} bultos`:''}</span><b>${h?(costo(tipo)?clp(costo(tipo)):'Gratis'):'elige tu comuna'}</b></div><div class="t"><span>Total</span><span>${clp(total())}</span></div>`;
 transf(E,h);$('tr').href=wa(`Hola, quiero pagar por transferencia la cotización N° ${D.num}${E.some(x=>x.o)?': '+E.filter(x=>x.o).map(({g,o})=>`${g.titulo} ${o.nombre} ${clp(o.precio)}`).join(', '):''}${h?`. Envío a ${h}: ${clp(costo(tipo))}. Total ${clp(total())}`:''}`)}
 function falta(){const i=sel.findIndex(x=>x==null);if(i>=0)return[document.querySelector(`[name=g${i}]`),'Elige una opción en '+D.grupos[i].titulo+'.'];if(sel.every(x=>x===-1))return[document.querySelector('[name=g0]'),'Elige al menos un producto.'];
 if(!$('com').value)return[$('reg').value?$('com'):$('reg'),'Elige tu región y tu comuna.'];if($('dir').value.trim().length<4)return[$('dir'),'Escribe tu dirección.'];if($('nom').value.trim().length<2)return[$('nom'),'Escribe el nombre de quien recibe.'];
@@ -95,7 +99,7 @@ $('trc').onclick=async()=>{const t=[...ctas(),...(montoListo()?[['Monto',clp(tot
 try{await navigator.clipboard.writeText(t)}catch(e){const a=document.createElement('textarea');a.value=t;a.style.cssText='position:fixed;top:0;opacity:0';document.body.append(a);a.select();ok=document.execCommand('copy');a.remove()}
 b.textContent=ok?'Datos copiados':'No se pudo copiar';setTimeout(()=>b.textContent='Copiar datos',2500)};
 $('fm').addEventListener('input',e=>{if(e.target.tagName==='INPUT'&&e.target.type!=='radio')pinta()});
-$('fm').addEventListener('change',e=>{const t=e.target;if(/^g\d+$/.test(t.name))sel[+t.name.slice(1)]=+t.value;if(t.name==='tipo')tipo=t.value;if(t.id==='reg'){coms();envio()}if(t.id==='com')envio();error();pinta()});
+$('fm').addEventListener('change',e=>{const t=e.target;if(/^g\d+$/.test(t.name)){sel[+t.name.slice(1)]=+t.value;envio()}if(t.name==='tipo')tipo=t.value;if(t.id==='reg'){coms();envio()}if(t.id==='com')envio();error();pinta()});
 (async()=>{
 const n=(/^(\d+)-/.exec(id)||[])[1]||'',hola=`Hola, te escribo por la cotización N° ${n}.`;if(n)$('num').innerHTML='COTIZACIÓN<br>N° '+esc(n);
 if(vuelta==='ok')return aviso('¡Gracias por tu compra!','Mercado Pago nos está confirmando tu pago. Te escribiremos por WhatsApp para coordinar el despacho.',1,hola);

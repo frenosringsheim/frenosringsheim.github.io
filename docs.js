@@ -47,7 +47,7 @@ function etiquetaHTML(q) {
 
 let ETQ = null;
 function etqDatos(c) { const V = c.venta || {}, e = V.etq || {};
-  return { nombre: e.nombre != null ? e.nombre : (V.nombre || c.cliente || ''), tel: e.tel != null ? e.tel : (V.tel || c.telefono || ''), dir: e.dir != null ? e.dir : (V.direccion || (c.despacho && c.despacho.direccion) || ''), nota: e.nota || '', bultos: e.bultos || 1 } }
+  return { nombre: e.nombre != null ? e.nombre : (V.nombre || c.cliente || ''), tel: e.tel != null ? e.tel : (V.tel || c.telefono || ''), dir: e.dir != null ? e.dir : (V.direccion || (c.despacho && c.despacho.direccion) || ''), nota: e.nota || '', bultos: e.bultos || bultosDe(c) } }
 function etiqueta(n) {
   const c = typeof abrirNum === 'function' ? (abrirNum(n), Q) : null; if (!c || !c.venta) return toast('No encontré la venta');
   const d = etqDatos(c), comp = c.venta.nombre || c.cliente || '';
