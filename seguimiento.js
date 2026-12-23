@@ -114,6 +114,7 @@ function pintaVentas() {
   const va = (x, k) => k === COBRAR ? x.debe : x.p === k;
   const F = L.filter(x => !FPASO || va(x, FPASO)).sort((x, y) => ks.indexOf(x.p) - ks.indexOf(y.p));
   el.innerHTML = `<div class="pfil p5">${[...ks, COBRAR].map(k => `<button class="e-${k}${FPASO === k ? ' on' : ''}" onclick="FPASO=FPASO==='${k}'?'':'${k}';pintaVentas()"><b>${L.filter(x => va(x, k)).length}</b>${k === COBRAR ? 'Por cobrar' : PASOS[k] + (k === 'comprar' ? '' : 's')}</button>`).join('')}</div>
+  ${botonPedido()}
   <p class="lab">${b ? 'Resultados en todos los meses' : 'Ventas de ' + mesTxt(m) + ' y pendientes'}</p>
   ${F.length ? `<div class="vgrid">${F.map(tarjetaChica).join('')}</div>` : `<p class="empty">${b ? 'No hay coincidencias' : FPASO ? 'No hay ventas en este paso' : 'Sin ventas este mes'}</p>`}`;
 }
