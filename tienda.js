@@ -450,12 +450,12 @@ PINTA.tpdf = () => {
 };
 // Copia del PDF del proveedor en Drive (carpeta "PDF proveedores"). Corre aparte: si falla, la lectura sigue igual.
 // Con el mismo nombre no se guarda dos veces: el de discos lleva su apellido para no chocar con el de pastillas ("brilliance.pdf").
-async function guardaPdfDrive(f, discos) {
+async function guardaPdfDrive(f, apellido) {
   try {
     if (!/^https:\/\/script\.google\.com\//.test(TIENDA_URL) || f.size > 35 * 1024 * 1024) return;
     const b64 = await new Promise((ok, mal) => { const r = new FileReader(); r.onload = () => ok(String(r.result).split(',')[1]); r.onerror = mal; r.readAsDataURL(f) });
     const ctl = new AbortController(); const to = setTimeout(() => ctl.abort(), 180000);
-    let j; try { const r = await fetch(TIENDA_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ pin: PIN, fn: 'subirPdfWeb', args: [discos ? f.name.replace(/(\.pdf)?$/i, ' - discos y tambores.pdf') : f.name, b64] }), credentials: 'omit', redirect: 'follow', cache: 'no-store', signal: ctl.signal }); j = await r.json() } finally { clearTimeout(to) }
+    let j; try { const r = await fetch(TIENDA_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ pin: PIN, fn: 'subirPdfWeb', args: [apellido ? f.name.replace(/(\.pdf)?$/i, ` - ${apellido}.pdf`) : f.name, b64] }), credentials: 'omit', redirect: 'follow', cache: 'no-store', signal: ctl.signal }); j = await r.json() } finally { clearTimeout(to) }
     if (j && j.ok && j.data && !j.data.ya) toast('PDF guardado en Drive (PDF proveedores)', 4000);
   } catch (e) {}
 }
@@ -474,7 +474,8 @@ async function leePDF(inp) {
       const tc = await (await doc.getPage(i)).getTextContent();
       pags.push(tc.items.map(t => ({ s: t.str, x: t.transform[4], y: t.transform[5], h: t.height, w: t.width, r: t.transform[1] ? 1 : 0 })));
     }
-    const pagsD = pags.map(uneLetras), esDiscos = esCatalogoDiscos(pagsD); guardaPdfDrive(f, esDiscos);
+    const pagsD = pags.map(uneLetras), esDiscos = esCatalogoDiscos(pagsD), bloques = esDiscos ? [] : leerBloquesCatalogo(pags);
+    guardaPdfDrive(f, esDiscos ? 'discos y tambores' : bloques.length ? '' : 'sin leer'); // "sin leer": queda la copia para revisar por qué no se reconoció
     if (!CPDF.marca) { const t = pags.slice(0, 3).flat().map(i => i.s).join(' '); CPDF.marca = MARCAS_PDF.find(m => new RegExp('\\b' + m + '\\b', 'i').test(t)) || ''; $('pmarca').value = CPDF.marca }
     // Catálogo de discos y tambores: otra tabla, se lee en discospdf.js.
     if (esDiscos) {
@@ -482,7 +483,6 @@ async function leePDF(inp) {
       if (!CPDF.marca) { el.innerHTML = '<p class="empty">Escribe arriba la marca de los autos (ej: Audi) y elige el PDF de nuevo.</p>'; return }
       el.innerHTML = '<p class="hint">Buscando tus códigos…</p>'; await armaDiscos(bd, doc); pintaPDF(); return;
     }
-    const bloques = leerBloquesCatalogo(pags);
     if (!bloques.length) { el.innerHTML = '<p class="empty">No encontré tablas de "Modelo / Desde / Hasta" en este PDF. Puede ser un catálogo escaneado (imagen) o con otro formato.</p>'; return }
     armaPDF(bloques);
     for (let i = 0; i < CPDF.res.length; i++) { const r = CPDF.res[i]; el.innerHTML = `<p class="hint">Recortando dibujos ${i + 1} de ${CPDF.res.length}…</p>`;
