@@ -245,7 +245,7 @@ async function subeFoto(inp, que) {
 
 // ---------- Cargar lista de precios ----------
 // Lee el mismo formato del carrito del proveedor. Los autos salen de la descripción.
-// Entiende "DISCO DE FRENO DELANTERO AUDI A6 1.8 TFSI 14- / 2.0TDI 12-" y la forma corta "D.FR.AUDI A3 05-13/ GOLF V -10/ ... DEL.".
+// Entiende "DISCO DE FRENO DELANTERO AUDI A6 1.8 TFSI 14- / 2.0TDI 12-" y las formas cortas "D.FR.AUDI A3 05-13/ GOLF V -10/ ... DEL." y "TAMB.FR. ... TRAS..".
 // Cada tramo entre "/" puede traer solo el modelo (la marca se busca en tu inventario) o solo el motor (mismo modelo del tramo anterior).
 const AUTO_MARCAS = ['ACURA', 'ALFA ROMEO', 'AUDI', 'BAIC', 'BMW', 'BRILLIANCE', 'BYD', 'CADILLAC', 'CHANGAN', 'CHERY', 'CHEVROLET', 'CHRYSLER', 'CITROEN', 'CUPRA', 'DAIHATSU', 'DFSK', 'DODGE', 'DONGFENG', 'DS', 'EXEED', 'FAW', 'FIAT', 'FORD', 'FOTON', 'GAC', 'GEELY', 'GREAT WALL', 'HAVAL', 'HONDA', 'HYUNDAI', 'INFINITI', 'ISUZU', 'IVECO', 'JAC', 'JAGUAR', 'JEEP', 'JETOUR', 'KIA', 'LAND ROVER', 'LEXUS', 'LIFAN', 'MAHINDRA', 'MAXUS', 'MAZDA', 'MERCEDES BENZ', 'MERCEDES', 'MG', 'MINI', 'MITSUBISHI', 'NISSAN', 'OMODA', 'OPEL', 'PEUGEOT', 'PORSCHE', 'RAM', 'RENAULT', 'SAMSUNG', 'SEAT', 'SKODA', 'SSANGYONG', 'SUBARU', 'SUZUKI', 'TOYOTA', 'VOLKSWAGEN', 'VOLVO', 'VW'];
 // Marca de un modelo que viene suelto, según la Compatibilidad que ya tienes. Si calza con la marca anterior, se queda esa.
@@ -255,13 +255,17 @@ function marcaDeModelo(mod, antes) {
   if (w === 'GOLF' || w === 'SCIROCCO') return 'VOLKSWAGEN';
   return !ms.size || ms.has(antes) ? antes : ms.size === 1 ? [...ms][0] : antes;
 }
+const MARCA_GUION = new RegExp('([A-Z)])(?:\\s+-\\s*|-\\s+)(?=(?:' + AUTO_MARCAS.join('|') + ')(?:[\\s/]|$))', 'g');
 function autosDe(desc) {
   const anio = y => !y ? '' : y.length === 2 ? (Number(y) > 50 ? 1900 : 2000) + Number(y) : Number(y);
   const tc = w => /^[IVX]+$/.test(w) || /^(TFSI|TSI|TDI|FSI|GTI|SW|HB)$/.test(w) || (w.length <= 3 && /\d/.test(w)) || /^\(/.test(w) ? w : w.charAt(0) + w.slice(1).toLowerCase();
   let s = String(desc || '').toUpperCase()
-    .replace(/^\s*(?:(?:PASTILLAS?|DISCOS?|TAMBOR(?:ES)?|PATIN(?:ES)?|BALATAS?)(?:\s+(?:DE\s+)?FRENOS?)?|(?:PAST?|D)\.\s*FR\.?)\s*/, '')
+    .replace(/&(?:AMP;)*GT;/g, '>').replace(/(\d)\s*-*>+/g, '$1- ').replace(/>+/g, ' ').replace(/-{2,}/g, '-') // "98-->" y "08>" son "98-" y "08-"
+    .replace(/^\s*(?:(?:PASTILLAS?|DISCOS?|TAMBOR(?:ES)?|PATIN(?:ES)?|BALATAS?)(?:\s+(?:DE\s+)?FRENOS?)?|(?:PAST?|D|TAMB?)\.\s*FR\.?)\s*/, '')
     .replace(/^.*?\b(DELANTER[OA]S?|TRASER[OA]S?|POSTERIOR(ES)?)\b(?=.*[A-Z])/, ' ')
-    .replace(/\b(DEL|TRAS|POST|DELANTER[OA]S?|TRASER[OA]S?)\b\.?/g, ' ').replace(/\b\d{2,3}\s*MM\b/g, ' ').replace(/\bV\d\b|\bT\/A\b/g, ' ')
+    .replace(/\b(DEL|TRAS|POST|DELANTER[OA]S?|TRASER[OA]S?)\b\.*/g, ' ').replace(/\b\d{2,3}(?:[.,]\d+)?(?:\s*X\s*\d{1,3}(?:[.,]\d+)?)?\s*MM\b\.*/g, ' ').replace(/\bT\/A\b/g, ' ')
+    .replace(MARCA_GUION, '$1/')                         // "BORA -AUDI/SEAT"
+    .replace(/(^|[\s\/])[.,;:]+(?=[\s\/]|$)/g, '$1')      // puntos sueltos
     .replace(/([A-Z]{4,})(\d{2}-)/g, '$1 $2')            // SCIROCCO08-17
     .replace(/(^|\s)(\d{2})\/(\d{2})(?=\s|$)/g, '$1$2-$3') // 16/23 son años
     .replace(/(\d\.\d)\s*L?(?=[A-Z\s]|$)/g, '$1 ');       // 2.0TDI
@@ -270,6 +274,9 @@ function autosDe(desc) {
     seg = seg.replace(/\s+/g, ' ').trim(); if (!seg) return;
     const mk = AUTO_MARCAS.find(m => seg === m || seg.startsWith(m + ' '));
     if (mk) { marca = mk === 'VW' ? 'VOLKSWAGEN' : mk; seg = seg.slice(mk.length).trim(); modelo = '' }
+    // "V6" es motor, salvo que sea el modelo mismo: "BRILLIANCE V3".
+    seg = seg.replace(/\bV\d\b/g, (x, i) => i || (!mk && /V[68]/.test(x)) ? ' ' : x).replace(/\s+/g, ' ').trim();
+    if (marca === 'AUDI') seg = seg.replace(/^A-(?=\d\b)/, 'A');
     // Años: "05-13", "14-", "-10", "2016" o "16" al final.
     const AN = /(?:^|\s)(?:(\d{4}|\d{2})\s?-\s?(\d{4}|\d{2})?|-\s?(\d{4}|\d{2})|((?:19|20)\d{2}|\d{2}(?=$)))(?=\s|$)/g;
     const grupos = []; let fin = 0, m;
@@ -470,7 +477,7 @@ async function leePDF(inp) {
     if (!CPDF.marca) { const t = pags.slice(0, 3).flat().map(i => i.s).join(' '); CPDF.marca = MARCAS_PDF.find(m => new RegExp('\\b' + m + '\\b', 'i').test(t)) || ''; $('pmarca').value = CPDF.marca }
     // Catálogo de discos y tambores: otra tabla, se lee en discospdf.js.
     if (esCatalogoDiscos(pags)) {
-      const bd = leerBloquesDiscos(pags); if (!bd.length) { el.innerHTML = '<p class="empty">Es un catálogo de discos, pero no pude leer su tabla.</p>'; return }
+      const bd = leerBloquesDiscos(pags); if (!bd.length) { el.innerHTML = '<p class="empty">Es un catálogo de discos y tambores, pero no pude leer su tabla.</p>'; return }
       if (!CPDF.marca) { el.innerHTML = '<p class="empty">Escribe arriba la marca de los autos (ej: Audi) y elige el PDF de nuevo.</p>'; return }
       el.innerHTML = '<p class="hint">Buscando tus códigos…</p>'; await armaDiscos(bd, doc); pintaPDF(); return;
     }
@@ -518,7 +525,7 @@ function pintaPDF() {
    ${r.img ? `<div style="display:flex;gap:10px;align-items:center;margin-top:6px"><img src="${r.img}" style="width:150px;max-height:110px;object-fit:contain;border:1px solid #eceef0;border-radius:7px;background:#fff">
     <label style="font-size:13px;display:flex;gap:6px;align-items:center"><input type="checkbox" ${r.conDib ? 'checked' : ''} onchange="CPDF.res[${i}].conDib=this.checked">${r.c.dibujo ? 'Reemplazar el dibujo que tiene' : 'Guardar como dibujo'}</label></div>` : ''}
    <div style="font-size:13px;margin-top:4px;color:#33363a">${esc(r.pos)}${r.medidas && !r.filas ? ' · ' + esc(r.medidas) : ''}${r.c.medidas && r.medidas && r.c.medidas !== r.medidas ? ` <small style="color:#8a6100">(antes: ${esc(r.c.medidas)})</small>` : ''}${r.c.pos && r.c.pos !== r.pos ? ` <small style="color:#8a6100">(antes: ${esc(r.c.pos)})</small>` : ''}</div>
-   ${r.filas ? `<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(92px,1fr));gap:6px;margin:6px 0">${r.filas.map(([n, v]) => `<div style="background:#f4f5f6;border-radius:7px;padding:5px 8px;font-size:14px;font-weight:700"><small style="display:block;font-weight:400;font-size:11.5px;color:#55595f">${n}</small>${esc(v)}</div>`).join('')}</div>` : ''}
+   ${r.filas ? `<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(92px,1fr));gap:6px;margin:6px 0">${r.filas.map(([n, v]) => `<div style="background:#f4f5f6;border-radius:7px;padding:5px 8px;font-size:14px;font-weight:700"><small style="display:block;font-weight:400;font-size:11.5px;color:#55595f">${esc(n)}</small>${esc(v)}</div>`).join('')}</div>` : ''}
    ${r.det ? `<div style="font-size:12.5px;color:#55595f">${esc(r.det)}</div>` : ''}
    <div class="cp">${esc(r.compat.map(a => a[0] + (a[1] ? ' ' + a[1] + (a[2] ? '-' + a[2] : '+') : '') + (a[3] ? ' (' + a[3].replace(/^(Delantera|Trasera|Chasis)/, t => t.toLowerCase()) + ')' : '')).join(' · '))}</div>
    ${r.comp0 && r.comp0.length ? `<div style="font-size:12.5px;color:#8a6100">Hoy en tu inventario: ${esc(r.comp0.join(' · '))}</div>` : ''}${r.past ? `<div style="font-size:12.5px;color:#55595f">${esc(r.past)}</div>` : ''}
