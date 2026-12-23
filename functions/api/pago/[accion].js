@@ -48,9 +48,10 @@ async function tablaEnvio() {
 async function envioDe(comuna, tabla, caja) {
   const p = String(comuna || '').replace(/\s*·\s*envío .*$/i, '').split('·').map(x => x.trim());
   const c = comunaDe(p[0]); if (!c) return null;
-  const tipo = /punto/i.test(p[1] || '') ? 'punto' : /contra/i.test(p[1] || '') ? 'contra' : 'domicilio';
+  const tipo = /punto/i.test(p[1] || '') ? 'punto' : /domicilio express/i.test(p[1] || '') ? 'express' : /contra/i.test(p[1] || '') ? 'contra' : 'domicilio';
   const E = await (tabla || tablaEnvio());
   if (tipo === 'contra') return (E.contra || []).some(x => { const y = comunaDe(x); return y && y.n === c.n }) ? { valor: Number(E.contraValor) || 0, txt: 'Despacho contra entrega (' + c.n + ')' } : null;
+  if (tipo === 'express') return TALLAS.hayExpress(E, c.n) ? { valor: Number(E.expressValor) || TALLAS.BASE.expressValor, txt: 'Domicilio express (' + c.n + ')' } : null;
   const valor = TALLAS.valor(E, c.r, caja, tipo === 'punto'); if (valor == null) return null;
   return { valor, bultos: caja.bultos, txt: (tipo === 'punto' ? 'Envío a punto Blue Express (' : 'Envío Blue Express a domicilio (') + c.n + ')' + (caja.bultos > 1 ? ' · ' + caja.bultos + ' bultos' : '') };
 }

@@ -303,7 +303,8 @@ function addG(){Q.grupos.push({titulo:'Nuevo producto',tipo:'otros',opciones:[{n
 function guardarQ(){Q.upd=0;const c=copia(Q);guardar('cot/'+Q.num,c);Q.upd=c.upd}
 // Contacto y despacho detallados (los pedidos de la tienda llegan con comuna y forma de envío; Charlie completa el resto hablando con el cliente).
 const TIPOS_D=['A domicilio','Domicilio express','Punto Blue Express','Contra entrega'];
-// Despacho express: valor fijo y solo en las comunas marcadas en Ajustes > Envío. La tienda no lo ofrece.
+// Despacho express: valor fijo y solo en las comunas marcadas en Ajustes > Envío. Lo entrega Charlie, sin Blue Express ni N° de seguimiento.
+const esExpress=q=>!!q.despacho&&q.despacho.tipo==='Domicilio express';
 const EXPRESS=()=>Number(envPrecios().expressValor)||0;
 function prepDC(q){
  const d=q.despacho=q.despacho||{direccion:'',valor:0};
@@ -352,7 +353,7 @@ function envBotones(){const d=Q.despacho;return TIPOS_D.filter(t=>t!=='Domicilio
 function envHint(){const d=Q.despacho;
  if(d.tipo==='Domicilio express'){const x=EXPRESS(),c=comunaDe(d.comuna);
   if(c&&envioDe(c.n,d.tipo)==null)return `<b style="color:#b30d29">Express no está marcado para ${esc(c.n)}</b> (Ajustes &gt; Envío). Esta cotización conserva su valor.`;
-  return (num(d.valor)===x?'🚀 Express: valor fijo. Si esta vez cobras otro, escríbelo en Valor.':`🚀 El express normal es ${fmt(x)}. <a href="#" onclick="envUsar();return false">Usar ${fmt(x)}</a>`)+(c?'':` Solo en ${esc(envPrecios().express.join(', '))}.`)}
+  return (d.promesa?`<b>En la tienda se le prometió que llega el ${esc(d.promesa)}</b>, pagando a tiempo.<br>`:'')+(num(d.valor)===x?'🚀 Express: valor fijo. Si esta vez cobras otro, escríbelo en Valor.':`🚀 El express normal es ${fmt(x)}. <a href="#" onclick="envUsar();return false">Usar ${fmt(x)}</a>`)+(c?'':` Solo en ${esc(envPrecios().express.join(', '))}.`)}
  if(!String(d.comuna||'').trim())return d.tipo?'Escribe la comuna y te muestro el valor del envío.':'';
  const c=comunaDe(d.comuna);if(!c)return 'No reconozco esa comuna. Elígela de la lista para calcular el envío.';
  const v=d.tipo?envioDe(d.comuna,d.tipo):null;
@@ -633,8 +634,8 @@ PINTA.venta=()=>{
  <p class="lab">4 · Entrega</p>${opciones('entrega',ENTREGAS,V.entrega)}
  ${V.entrega==='Envío a domicilio'?`<div class="f" style="margin-top:8px"><small>Dirección, número/depto y comuna</small><input value="${esc(V.direccion)}" oninput="Q.venta.direccion=this.value"></div>
   <div class="opt" style="margin-top:8px"><button class="${gratis(V)?'on':''}" onclick="Q.venta.envioCobro=gratis(Q.venta)?(Q.despacho&&Q.despacho.valor||0):0;PINTA.venta()">${gratis(V)?'✓ ':''}Envío gratis (lo pago yo)</button></div>
-  ${gratis(V)?`<p class="hint" style="text-align:left;margin:6px 0 0">El cliente no paga despacho. Anota abajo lo que pagas a Blue Express: se descuenta de la ganancia de esta venta.</p>`:''}
-  <div class="vg" style="margin-top:6px"><div class="f"><small>Cobro al cliente</small><input inputmode="numeric" value="${V.envioCobro?fmt(V.envioCobro):''}" onchange="Q.venta.envioCobro=num(this.value);this.value=fmt(Q.venta.envioCobro);pintaTV()"></div><div class="f"><small>Costo Blue Express (solo para ti)</small><input inputmode="numeric" value="${V.envioCosto!==''&&V.envioCosto!=null?fmt(V.envioCosto):''}" onchange="Q.venta.envioCosto=this.value.trim()===''?'':num(this.value);this.value=Q.venta.envioCosto!==''?fmt(Q.venta.envioCosto):'';pintaTV()"></div></div>`:''}
+  ${gratis(V)?`<p class="hint" style="text-align:left;margin:6px 0 0">El cliente no paga despacho. Anota abajo lo que pagas ${esExpress(Q)?'por la entrega':'a Blue Express'}: se descuenta de la ganancia de esta venta.</p>`:''}
+  <div class="vg" style="margin-top:6px"><div class="f"><small>Cobro al cliente</small><input inputmode="numeric" value="${V.envioCobro?fmt(V.envioCobro):''}" onchange="Q.venta.envioCobro=num(this.value);this.value=fmt(Q.venta.envioCobro);pintaTV()"></div><div class="f"><small>${esExpress(Q)?'Costo de la entrega':'Costo Blue Express'} (solo para ti)</small><input inputmode="numeric" value="${V.envioCosto!==''&&V.envioCosto!=null?fmt(V.envioCosto):''}" onchange="Q.venta.envioCosto=this.value.trim()===''?'':num(this.value);this.value=Q.venta.envioCosto!==''?fmt(Q.venta.envioCosto):'';pintaTV()"></div></div>`:''}
  <p class="lab">Documento</p><div class="opt"><button class="${V.factura?'on':''}" onclick="Q.venta.factura=!Q.venta.factura;PINTA.venta()">${V.factura?'✓ ':''}Pide factura (mostrar neto e IVA)</button></div>
  <p class="hint" style="text-align:left;margin:6px 0 0">${V.factura?'La orden mostrará el neto y el IVA por separado.':'La orden muestra solo el total, con IVA incluido.'}</p>
  <div class="f" style="margin-top:8px"><small>Nota en el comprobante (opcional)</small><input value="${esc(V.nota)}" oninput="Q.venta.nota=this.value"></div>
@@ -681,7 +682,7 @@ function cbHTML(q){
  <div class="dos">${docDato('Cliente',V.nombre,[V.tel,V.rut?'RUT '+V.rut:'',V.correo])}${docVeh(v)}</div>
  <div class="sec"><span>Detalle de la compra</span></div>
  ${T.L.map(l=>`<div class="it"><span class="nm"><small>${esc(l.titulo)}</small>${esc(l.nombre)}</span><b>${fmt(l.precio)}</b></div>`).join('')}
- ${envio?`<div class="it"><span class="nm"><small>Despacho</small>Envío a domicilio</span><b${T.env?'':' style="color:#1d8a4a"'}>${T.env?fmt(T.env):'GRATIS'}</b></div>`:''}
+ ${envio?`<div class="it"><span class="nm"><small>Despacho</small>${esExpress(q)?'Domicilio express':'Envío a domicilio'}</span><b${T.env?'':' style="color:#1d8a4a"'}>${T.env?fmt(T.env):'GRATIS'}</b></div>`:''}
  ${V.factura||pagado(q)?`<div class="re${pagado(q)?' pg':''}">${selloHTML(q)}${V.factura?`<div class="su"><div><span>Neto</span><b>${fmt(T.neto)}</b></div><div><span>IVA ${IVA()}%</span><b>${fmt(T.ivaM)}</b></div></div>`:''}</div>`:''}
  <div class="tt"><span>${pagado(q)?'TOTAL PAGADO':'TOTAL A PAGAR'}<small>IVA incluido</small></span><b>${fmt(T.total)}</b></div>
  <div class="dos">${docDato('Forma de pago',V.pago,[])}${docDato('Entrega',V.entrega,[envio?V.direccion:'',V.seguimiento?'Seguimiento Blue Express: '+V.seguimiento:''])}</div>
@@ -697,7 +698,8 @@ PINTA.comprobante=async()=>{
  titulo('VENTA N° '+Q.venta.orden,'Cotización N° '+Q.num+' · '+(vehTxt(Q.vehiculo)||''));ARCH={};
  $('view').innerHTML=`<div class="bd wide"><div class="cols"><div class="prev" id="pv"><p class="empty">Preparando comprobante…</p></div><div class="side">
   <div class="ban ok" style="margin:0 0 10px">Venta guardada. Cotización N° ${Q.num} marcada como vendida.</div>
-  ${Q.venta.entrega==='Envío a domicilio'?`<p class="lab" style="margin-top:0">Seguimiento Blue Express</p>
+  ${Q.venta.entrega==='Envío a domicilio'&&esExpress(Q)?`<p class="lab" style="margin-top:0">Domicilio express</p>
+  <button class="btn gr" style="margin-top:0" onclick="avisarExpress()">Avisar por WhatsApp que va en camino</button>`:Q.venta.entrega==='Envío a domicilio'?`<p class="lab" style="margin-top:0">Seguimiento Blue Express</p>
   <div class="f"><small>N° de seguimiento</small><input id="segN" value="${esc(Q.venta.seguimiento||'')}" placeholder="Ej: 1234567890" autocapitalize="characters"></div>
   <button class="btn gr" onclick="enviarSeguimiento()">Guardar y enviar seguimiento por WhatsApp</button>
   <p class="hint" style="text-align:left">También queda impreso en el comprobante.</p>`:''}
@@ -709,6 +711,8 @@ PINTA.comprobante=async()=>{
  catch(e){if($('pv'))$('pv').innerHTML='<p class="empty">No pude dibujar el comprobante: '+esc(e.message||e)+'</p>'}
 };
 
+function avisarExpress(){const V=Q.venta,nom=(V.nombre||Q.cliente||'').trim().split(' ')[0];
+ enviarTexto(V.tel||Q.telefono,`Hola${nom?' '+nom:''}, tu pedido de Frenos Ringsheim (orden N° ${V.orden}) ya va en camino a tu domicilio 🚀${V.direccion?`\n*Dirección:* ${V.direccion.replace(/^Domicilio express · /,'')}`:''}\nTe escribimos al llegar. ¡Gracias por tu compra!`,true)}
 function enviarSeguimiento(){const n=$('segN').value.trim();if(!n)return toast('Escribe el N° de seguimiento');
  const cambio=Q.venta.seguimiento!==n;Q.venta.seguimiento=n;guardar('cot/'+Q.num,copia(Q));const V=Q.venta;const nom=(V.nombre||Q.cliente||'').trim().split(' ')[0];
  const t=`Hola${nom?' '+nom:''}, tu pedido de Frenos Ringsheim (orden N° ${V.orden}) ya va en camino con Blue Express 🚚\n*N° de seguimiento:* ${n}\nPuedes revisarlo en blue.cl, sección Seguimiento.\n¡Gracias por tu compra!`;

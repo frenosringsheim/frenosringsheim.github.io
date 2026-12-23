@@ -516,8 +516,8 @@ function cwACot(wa) {
 }
 // La tienda manda la comuna así: "Maipú · Punto Blue Express · envío $2.990". El valor pasa al despacho de la cotización.
 function envioWeb(c) { c = String(c || ''); const m = c.match(/envío \$([\d.]+)/i); const p = c.replace(/\s*·\s*envío .*$/i, '').split('·').map(x => x.trim());
-  const tipo = /punto/i.test(p[1] || '') ? 'Punto Blue Express' : /contra/i.test(p[1] || '') ? 'Contra entrega' : p[1] ? 'A domicilio' : '';
-  return { tipo, calle: '', comuna: p[0] || '', ciudad: '', direccion: p[0] || '', valor: m ? +m[1].replace(/\./g, '') : 0 } }
+  const tipo = /punto/i.test(p[1] || '') ? 'Punto Blue Express' : /domicilio express/i.test(p[1] || '') ? 'Domicilio express' : /contra/i.test(p[1] || '') ? 'Contra entrega' : p[1] ? 'A domicilio' : '';
+  return { tipo, calle: '', comuna: p[0] || '', ciudad: '', direccion: p[0] || '', valor: m ? +m[1].replace(/\./g, '') : 0, ...(/llega \d\d-\d\d/.test(c) ? { promesa: /llega (\d\d-\d\d)/.exec(c)[1] } : {}) } }
 // Inicio: el aviso solo aparece si hay pedidos nuevos.
 { const _ini = PINTA.inicio; PINTA.inicio = () => { _ini(); const N = PWNUEVOS(), C = CWNUEVOS(); if (!N.length && !C.length) return; const big = document.querySelector('#view .big'); if (!big) return;
   // Carros abandonados: solo el aviso (las tarjetas están en Cotizaciones > Carros).
@@ -586,7 +586,7 @@ async function guardaDto() {
 { const _bt = bajarTienda; bajarTienda = async function () { await _bt(); if (VISTA === 'ajustes' && $('dtobox') && (!DE || JSON.stringify(DE) === DE0)) { DE = DE0 = null; pintaDto() } } }
 
 // ---------- Envío (Ajustes) ----------
-// Precios que el carro de la tienda usa para el envío: tarifas de Blue Express por región, embalaje por caja, contra entrega y domicilio express (los dos solo en las comunas marcadas; el express no sale en la tienda).
+// Precios que el carro de la tienda usa para el envío: tarifas de Blue Express por región, embalaje por caja, contra entrega y domicilio express (los dos solo en las comunas marcadas).
 // Se guardan en la planilla (pestaña "Envío") y la web los toma sola.
 const ENV_RM = ["Santiago", "Cerrillos", "Cerro Navia", "Conchalí", "El Bosque", "Estación Central", "Huechuraba", "Independencia", "La Cisterna", "La Florida", "La Granja", "La Pintana", "La Reina", "Las Condes", "Lo Barnechea", "Lo Espejo", "Lo Prado", "Macul", "Maipú", "Ñuñoa", "Pedro Aguirre Cerda", "Peñalolén", "Providencia", "Pudahuel", "Quilicura", "Quinta Normal", "Recoleta", "Renca", "San Joaquín", "San Miguel", "San Ramón", "Vitacura", "Puente Alto", "Pirque", "San José de Maipo", "Colina", "Lampa", "Tiltil", "San Bernardo", "Buin", "Calera de Tango", "Paine", "Melipilla", "Alhué", "Curacaví", "María Pinto", "San Pedro", "Talagante", "El Monte", "Isla de Maipo", "Padre Hurtado", "Peñaflor"];
 let EE = null, EE0 = null; // borrador de Ajustes
@@ -608,7 +608,7 @@ function pintaEnv() {
   <div class="chs">${ENV_RM.map((c, i) => `<button class="${E.contra.includes(c) ? 'on' : ''}" onclick="envTog(${i})">${esc(c)}</button>`).join('')}</div>
   <div class="f" style="margin-top:8px"><small>Valor del despacho contra entrega ($, 0 = gratis)</small><input inputmode="numeric" value="${esc(fmt(E.contraValor || 0))}" oninput="EE.contraValor=num(this.value)"></div>
   <p class="lab">Domicilio express</p>
-  <p class="hint" style="text-align:left;margin-top:0">${E.express.length ? `Marcadas: <b>${E.express.length}</b> (${esc(E.express.join(', '))}).` : 'Ninguna comuna marcada: no se ofrece express.'} Lo ves al cotizar y en el link de pago de esa cotización. La tienda no lo ofrece.</p>
+  <p class="hint" style="text-align:left;margin-top:0">${E.express.length ? `Marcadas: <b>${E.express.length}</b> (${esc(E.express.join(', '))}).` : 'Ninguna comuna marcada: no se ofrece express.'} En esas comunas sale en el carro de la tienda y al cotizar, siempre pagado antes. La tienda promete entrega el siguiente día hábil pagando antes de las 14:00.</p>
   <div class="chs">${ENV_RM.map((c, i) => `<button class="${E.express.includes(c) ? 'on' : ''}" onclick="envTog(${i},'express')">${esc(c)}</button>`).join('')}</div>
   <div class="f" style="margin-top:8px"><small>Valor del domicilio express ($)</small><input inputmode="numeric" value="${esc(fmt(E.expressValor || 0))}" oninput="EE.expressValor=num(this.value)"></div>
   ${TW.envio && TW.envio.actualizado ? `<p class="hint" style="text-align:left">Última vez guardado: ${esc(TW.envio.actualizado)}.</p>` : ''}
