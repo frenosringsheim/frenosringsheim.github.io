@@ -525,13 +525,13 @@ function origenDe(c){const o=[];if(c.pedidoWeb)o.push('pedido web '+c.pedidoWeb)
 const diaTxt=f=>{const h=hoyISO();return f===h?'Hoy':f===masDias(h,-1)?'Ayer':dmy(f)};
 function tarjetaVenta(c){const V=c.venta,T=totVenta(c);return `<div class="res vend${pagado(c)?' pag':''}">${pagado(c)?'<span class="selloC">PAGADO</span>':''}<b>Orden ${V.orden} · ${esc(V.nombre||c.cliente||'Cliente')}</b><span class="chip ${pagado(c)?'cV':'cX'}">${esc(V.pago||'Vendida')}${pagado(c)||V.pago==='Pendiente'?'':' · sin pagar'}</span>${T&&T.total?`<b style="float:right">${fmt(T.total)}</b>`:''}
   <small>${esc([vehTxt(c.vehiculo),c.vehiculo.patente,V.entrega].filter(Boolean).join(' · '))}</small>
-  <small class="orig">↳ ${esc(origenDe(c))}</small>${codsVenta(c)}
+  <small class="orig">↳ ${esc(origenDe(c))}</small>${codsVenta(c)}${pasoHTML(c)}
   <div class="acts"><button class="rd" onclick="abrirNum(${c.num});ir('comprobante')">Comprobante</button><button onclick="abrirNum(${c.num});abrirVenta()">Orden de venta</button><button onclick="abrir(${c.num})">Cotización</button>${V.entrega==='Envío a domicilio'?`<button onclick="etiqueta(${c.num})">Etiqueta</button>`:''}<button onclick="marcarPagado(${c.num})">${pagado(c)?'Quitar pagado':'Marcar pagado'}</button>${telCot(c)?`<button class="cwwa" onclick="escribir(${c.num})">Escribir por WhatsApp</button>`:''}</div></div>`}
 function pintaL(){
  const b=norm(BUSCA.trim());
- const ok=c=>!b||norm([c.num,c.vehiculo.patente,vehTxt(c.vehiculo),c.cliente,c.venta&&c.venta.orden,c.venta&&c.venta.nombre,...(c.venta?lineasVenta(c).flatMap(l=>[l.codigo,l.sku]):[])].join(' ')).includes(b);
- if(FILTRO==='Vendida'){const L=COTS().filter(c=>estadoDe(c)==='Vendida'&&c.venta&&c.venta.orden&&ok(c)).sort((x,y)=>String(y.venta.fecha||'').localeCompare(String(x.venta.fecha||''))||y.venta.orden-x.venta.orden);
-  let dia='';$('ll').innerHTML=L.length?L.map(c=>{const f=String(c.venta.fecha||c.fecha||'').slice(0,10);const h=f!==dia?`<p class="lab">${esc(diaTxt(f))}</p>`:'';dia=f;return h+tarjetaVenta(c)}).join(''):`<p class="empty">${b?'No hay coincidencias':'Aún no hay ventas'}</p>`;return}
+ const ok=c=>!b||norm([c.num,c.vehiculo.patente,vehTxt(c.vehiculo),c.cliente,c.venta&&c.venta.orden,c.venta&&c.venta.nombre,c.venta&&segDe(c.venta),...(c.venta?lineasVenta(c).flatMap(l=>[l.codigo,l.sku]):[])].join(' ')).includes(b);
+ if(FILTRO==='Vendida'){const L=COTS().filter(c=>esVenta(c)&&(!FPASO||pasoDe(c)===FPASO)&&ok(c)).sort((x,y)=>String(y.venta.fecha||'').localeCompare(String(x.venta.fecha||''))||y.venta.orden-x.venta.orden);
+  let dia='';$('ll').innerHTML=L.length?L.map(c=>{const f=String(c.venta.fecha||c.fecha||'').slice(0,10);const h=f!==dia?`<p class="lab">${esc(diaTxt(f))}</p>`:'';dia=f;return h+tarjetaVenta(c)}).join(''):`<p class="empty">${b?'No hay coincidencias':FPASO?'No hay ventas en este paso':'Aún no hay ventas'}</p>`;return}
  if(FILTRO==='Pendientes'){const W=typeof PWNUEVOS==='function'?PWNUEVOS().filter(p=>!b||norm([p.id,p.patente,p.nombre].join(' ')).includes(b)):[];
   const A=COTS().filter(c=>estadoDe(c)==='Abierta'&&ok(c));const seg=A.filter(sinResp);
   $('ll').innerHTML=(W.length?`<p class="lab">Pedidos web</p>`+W.map(pwTarjeta).join(''):'')
@@ -702,11 +702,7 @@ PINTA.comprobante=async()=>{
  $('view').innerHTML=`<div class="bd wide"><div class="cols"><div class="prev" id="pv"><p class="empty">Preparando comprobante…</p></div><div class="side">
   <div class="ban ok" style="margin:0 0 10px">Venta guardada. Cotización N° ${Q.num} marcada como vendida.</div>
   <div class="card" style="margin:0 0 10px;padding:8px 12px"><p class="lab" style="margin:0">Piezas vendidas · solo para ti</p>${codsVenta(Q)}</div>
-  ${Q.venta.entrega==='Envío a domicilio'&&esExpress(Q)?`<p class="lab" style="margin-top:0">Domicilio express</p>
-  <button class="btn gr" style="margin-top:0" onclick="avisarExpress()">Avisar por WhatsApp que va en camino</button>`:Q.venta.entrega==='Envío a domicilio'?`<p class="lab" style="margin-top:0">Seguimiento Blue Express</p>
-  <div class="f"><small>N° de seguimiento</small><input id="segN" value="${esc(Q.venta.seguimiento||'')}" placeholder="Ej: 1234567890" autocapitalize="characters"></div>
-  <button class="btn gr" onclick="enviarSeguimiento()">Guardar y enviar seguimiento por WhatsApp</button>
-  <p class="hint" style="text-align:left">También queda impreso en el comprobante.</p>`:''}
+  <div class="card" style="margin:0 0 14px;padding:8px 12px 10px"><p class="lab" style="margin:0">En qué va</p><div id="pasoC">${pasoHTML(Q)}</div></div>
   ${botonesEnvio('waCB')}
   ${Q.venta.entrega==='Envío a domicilio'?`<p class="lab">Etiqueta de despacho</p><button class="btn red" style="margin-top:0" onclick="etiqueta(${Q.num})">Etiqueta 10x15 cm (PDF)</button>`:''}
   <div class="g2" style="margin-top:12px"><button class="btn sl" onclick="ir('venta')">Editar venta</button><button class="btn sl" onclick="ir('ventas')">Ver ventas</button></div>
@@ -714,13 +710,6 @@ PINTA.comprobante=async()=>{
  try{const url=await dibujar(cbHTML(Q),'Orden-'+Q.venta.orden+'-Cotizacion-'+Q.num);if($('pv'))$('pv').innerHTML=`<img src="${url}" alt="Comprobante">`}
  catch(e){if($('pv'))$('pv').innerHTML='<p class="empty">No pude dibujar el comprobante: '+esc(e.message||e)+'</p>'}
 };
-
-function avisarExpress(){const V=Q.venta,nom=(V.nombre||Q.cliente||'').trim().split(' ')[0];
- enviarTexto(V.tel||Q.telefono,`Hola${nom?' '+nom:''}, tu pedido de Frenos Ringsheim (orden N° ${V.orden}) ya va en camino a tu domicilio 🚀${V.direccion?`\n*Dirección:* ${V.direccion.replace(/^Domicilio express · /,'')}`:''}\nTe escribimos al llegar. ¡Gracias por tu compra!`,true)}
-function enviarSeguimiento(){const n=$('segN').value.trim();if(!n)return toast('Escribe el N° de seguimiento');
- const cambio=Q.venta.seguimiento!==n;Q.venta.seguimiento=n;guardar('cot/'+Q.num,copia(Q));const V=Q.venta;const nom=(V.nombre||Q.cliente||'').trim().split(' ')[0];
- const t=`Hola${nom?' '+nom:''}, tu pedido de Frenos Ringsheim (orden N° ${V.orden}) ya va en camino con Blue Express 🚚\n*N° de seguimiento:* ${n}\nPuedes revisarlo en blue.cl, sección Seguimiento.\n¡Gracias por tu compra!`;
- enviarTexto(V.tel||Q.telefono,t,true);if(cambio)setTimeout(()=>PINTA.comprobante(),400)}
 
 // ---------- Ventas, gastos, IVA y ganancia ----------
 const GCAT=['Publicidad Instagram','Envíos','Comisión link de pago','Otros'];
