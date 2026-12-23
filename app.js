@@ -236,7 +236,6 @@ PINTA.inicio=()=>{
    <div class="k" style="cursor:pointer" onclick="ir('ventas')"><small>Vendido del mes</small><b>${fmt(r.total)}</b><i>${r.n} venta${r.n===1?'':'s'}</i></div>
   </div>
   ${cajaBox(r,true)}
-  ${sr.length?`<div class="ban"><b>${sr.length} sin respuesta</b> · toca "Recordar" para escribirle al cliente</div>`+sr.slice(0,5).map(c=>`<div class="res" style="border-left:4px solid var(--rojo)"><b>N° ${c.num} · ${esc(vehTxt(c.vehiculo)||'Sin vehículo')}</b><small>${esc([c.vehiculo.patente,c.cliente,dmy(c.fecha),(()=>{const T=totales(c);return T.hay?(T.unico?'':'desde ')+fmt(T.total):''})()].filter(Boolean).join(' · '))}</small><span class="chip cS" style="float:right">Sin respuesta</span><div class="acts">${c.telefono?`<button class="rd" onclick="recordar(${c.num})">Recordar</button>`:''}<button onclick="abrir(${c.num})">Abrir</button><button onclick="dupNum(${c.num})">Duplicar</button><button class="rd" onclick="abrirNum(${c.num});abrirVenta()">Pasar a venta</button><button onclick="marcar(${c.num},'Perdida')">Perdida</button></div></div>`).join(''):''}
  </div>`;
  estadoSync(...SYNC);
 };

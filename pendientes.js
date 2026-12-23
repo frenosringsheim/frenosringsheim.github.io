@@ -1,0 +1,70 @@
+'use strict';
+// =====================================================================
+// Frenos Ringsheim · Cotizador · Pendientes de hoy (archivo agregado)
+// - Inicio junta en una lista lo que espera algo de Charlie, con lo más urgente arriba y su botón para resolverlo ahí mismo.
+// - No guarda una lista aparte: sale de los pedidos web, ventas, cotizaciones, garantías y carros de siempre.
+// - Al cobrar o recordar por WhatsApp se anota la fecha (venta.cobroF, cot.seguidoF) y la línea vuelve si no hay respuesta.
+// - La misma cuenta la hace pendientes_() en Tienda.gs para el aviso de la mañana: si cambia una regla aquí, cambia allá.
+// =====================================================================
+const PEND_VER = 3; // líneas a la vista por grupo
+const DIAS_LLEGA = 4, DIAS_LLEGA_RM = 1; // enviada sin marcar "Entregada": Blue Express, y express o contra entrega
+let PABRE = {};
+
+const diasA = f => Math.max(0, Math.round((new Date(hoyISO()) - new Date(String(f || hoyISO()).slice(0, 10))) / 864e5));
+const pasoF = c => (c.venta.avanceF && c.venta.avanceF[pasoDe(c)]) || c.venta.fecha;
+const contraEnt = c => !!c.despacho && c.despacho.tipo === 'Contra entrega' && conEnvio(c);
+// Contra entrega se cobra al entregar: antes de eso no es una deuda.
+const porCobrarHoy = c => !pagado(c) && !(contraEnt(c) && pasoDe(c) !== 'entregada') && c.venta.cobroF !== hoyISO();
+const sinMarcar = c => pasoDe(c) === 'enviada' && diasA(pasoF(c)) >= (llevaNum(c) ? DIAS_LLEGA : DIAS_LLEGA_RM);
+const venceYa = c => !!c.valida && c.valida <= masDias(hoyISO(), 1);
+const porSeguir = c => estadoDe(c) === 'Abierta' && (sinResp(c) || venceYa(c)) && !(c.seguidoF && diasA(c.seguidoF) < DIAS_SEG);
+
+function pendientes() {
+  const C = COTS(), V = C.filter(esVenta).sort((a, b) => a.venta.orden - b.venta.orden);
+  const bt = (t, fn, c = '') => `<button class="${c}" onclick="${fn}">${t}</button>`;
+  const nom = c => c.venta && c.venta.nombre || c.cliente || 'Cliente', tot = c => fmt(totVenta(c).total);
+  const sub = (...x) => x.map(y => String(y || '').trim()).filter(Boolean).join(' · ');
+  const piezas = c => lineasVenta(c).map(l => sub(tituloCorto(l.titulo), l.codigo)).join(', ');
+  const G = [
+    ['r', 'Pedidos nuevos de la tienda', "ir('web')", PWNUEVOS().map(p => ({ t: p.nombre || p.id, m: fmt(p.total), s: sub(p.id, p.vehiculo, (p.comuna || '').split('·')[0]),
+      b: bt('Pasar a cotización', `pwACot('${esc(p.id)}')`, 'pgo') + (p.wa ? bt('WhatsApp', `pwEscribir('${esc(p.id)}')`, 'cwwa') : '') }))],
+    ['r', 'Por cobrar', 'verPorCobrar()', V.filter(porCobrarHoy).map(c => ({ t: nom(c), m: tot(c), s: sub('Orden ' + c.venta.orden, 'vendida ' + haceDias(diasA(c.venta.fecha)), c.venta.cobroF ? 'le cobraste ' + haceDias(diasA(c.venta.cobroF)) : ''),
+      b: (telCot(c) ? bt('Cobrar por WhatsApp', `cobrarWA(${c.num})`, 'cwwa') : '') + bt('Ya me pagó', `marcarPagado(${c.num})`, 'pgo') }))],
+    ['n', 'Por comprar al proveedor', "verPaso('comprar')", V.filter(c => pasoDe(c) === 'comprar').map(c => ({ t: nom(c), s: sub('Orden ' + c.venta.orden, piezas(c)), b: bt('Ya la compré', `ponPaso(${c.num},'comprada')`, 'pgo') })), bt('Armar pedido', 'abrePedido()', 'pgr')],
+    ['n', 'Compradas sin entregar', "verPaso('comprada')", V.filter(c => pasoDe(c) === 'comprada').map(c => ({ t: nom(c), s: sub('Orden ' + c.venta.orden, conEnvio(c) ? (c.despacho && c.despacho.tipo) || 'Envío' : 'Retiro', 'comprada ' + haceDias(diasA(pasoF(c)))),
+      b: conEnvio(c) ? bt(llevaNum(c) ? 'Ya la envié' : 'Va en camino', `pideEnvio(${c.num})`, 'pgo') + bt('Etiqueta', `etiqueta(${c.num})`) : bt('Ya la retiró', `ponPaso(${c.num},'entregada')`, 'pgo') }))],
+    ['a', 'Enviadas sin confirmar que llegaron', "verPaso('enviada')", V.filter(sinMarcar).map(c => ({ t: nom(c), s: sub('Orden ' + c.venta.orden, 'enviada ' + haceDias(diasA(pasoF(c))), llevaNum(c) && segDe(c.venta) ? 'N° ' + segDe(c.venta) : ''),
+      b: bt('Ya la recibió', `ponPaso(${c.num},'entregada')`, 'pgo') + (telCot(c) ? bt('Preguntar por WhatsApp', `preguntaLlego(${c.num})`, 'cwwa') : '') }))],
+    ['a', 'Cotizaciones por seguir', "FILTRO='Pendientes';ir('lista')", C.filter(porSeguir).sort((a, b) => a.valida < b.valida ? -1 : 1).map(c => { const T = totales(c); return { t: c.cliente || 'N° ' + c.num, m: T.hay ? (T.unico ? '' : 'desde ') + fmt(T.total) : '', s: sub(c.cliente ? 'N° ' + c.num : '', vehTxt(c.vehiculo), c.valida === hoyISO() ? 'vence hoy' : venceYa(c) ? 'vence mañana' : 'enviada ' + haceDias(diasA(c.fecha))),
+      b: (c.telefono ? bt('Recordar', `recordar(${c.num})`, 'cwwa') : '') + bt('Abrir', `abrir(${c.num})`) + bt('Perdida', `marcar(${c.num},'Perdida')`) } })],
+    ['a', 'Garantías abiertas', "GFIL=GBUS='';ir('casos')", todosCasos().filter(x => x.k.est !== 'listo').sort((x, y) => x.k.fecha < y.k.fecha ? -1 : 1).map(({ c, k }) => ({ t: nom(c), s: sub('Orden ' + c.venta.orden, k.motivo, CASOS[k.est].toLowerCase(), 'abierta ' + haceDias(diasCaso(k))),
+      b: k.est === 'revisar' ? bt('Lo vi con el proveedor', `casoProv(${c.num},'${esc(k.id)}')`, 'pgo') : bt('Ya quedó resuelto', `casoCierra(${c.num},'${esc(k.id)}')`, 'pgo') }))],
+    ['a', 'Carros abandonados', "ir('web')", CWNUEVOS().map(c => ({ t: c.nombre || waBonito(c.wa), m: fmt(c.total), s: sub(c.vehiculo, c.comuna), b: bt('Escribir por WhatsApp', `cwEscribir('${esc(c.wa)}')`, 'cwwa') + bt('Descartar', `cwMarcar('${esc(c.wa)}','Descartado')`) }))]
+  ];
+  return G.map(([c, t, ver, L, x]) => ({ c, t, ver, L, x: x || '' })).filter(g => g.L.length);
+}
+function pendHTML() {
+  const G = pendientes(), n = G.reduce((s, g) => s + g.L.length, 0);
+  if (!n) return `<div class="pdok"><b>Estás al día ✅</b><small>No tienes nada pendiente por ahora.</small></div>`;
+  return `<div class="pdc"><b>Pendientes de hoy</b><span class="nb">${n}</span></div><div class="pdg">${G.map(g => { const ab = PABRE[g.t], L = ab ? g.L : g.L.slice(0, PEND_VER), r = g.L.length - L.length;
+    return `<section class="pd pd-${g.c}"><div class="pdh"><a onclick="${g.ver}">${g.t}</a><i>${g.L.length}</i>${g.x}</div>${L.map(x => `<div class="pdl"><div class="pdt"><b>${esc(x.t)}</b>${x.m ? `<b>${x.m}</b>` : ''}</div><small>${esc(x.s)}</small><div class="acts">${x.b}</div></div>`).join('')}${r > 0 || ab ? `<button class="pdm" onclick="PABRE['${g.t}']=${!ab};repintaInicio()">${ab ? 'Ver menos' : `Ver ${r} más`}</button>` : ''}</section>` }).join('')}</div>`;
+}
+function repintaInicio() { if (VISTA !== 'inicio') return; const y = scrollY; PINTA.inicio(); scrollTo(0, y) }
+function verPaso(p) { FPASO = p; VBUS = ''; ir('ventas') }
+
+// ---------- WhatsApp ----------
+const holaC = c => { const n = (c.venta.nombre || c.cliente || '').trim().split(' ')[0]; return `Hola${n ? ' ' + n : ''}, te escribe Frenos Ringsheim por tu compra de ${queCot(c).que}${queCot(c).autoT} (orden N° ${c.venta.orden}).` };
+function cobrarWA(n) {
+  const c = buscar(n), V = c.venta, t = totVenta(c).total, link = V.pago === 'Link de pago' && V.mpLink && num(V.mpTotal) === t;
+  V.cobroF = hoyISO(); guardar('cot/' + n, c);
+  enviarTexto(telCot(c), `${holaC(c)} Queda pendiente el pago de ${fmt(t)}.${link ? `\nPuedes pagarlo aquí: ${V.mpLink}` : ' ¿Te mando los datos para la transferencia?'}\n¡Gracias!`, true);
+  toast('Anotado: si no te paga, mañana vuelve a aparecer', 4500);
+}
+function preguntaLlego(n) { const c = buscar(n); enviarTexto(telCot(c), `${holaC(c)} ¿Te llegó todo bien?`, true) }
+{ const _r = recordar; recordar = function (n) { const c = buscar(n); c.seguidoF = hoyISO(); guardar('cot/' + n, c); _r(n); if (VISTA === 'inicio') toast(`Anotado: si no responde, vuelve a aparecer en ${DIAS_SEG} días`, 4500) } }
+
+// ---------- Inicio ----------
+// Cualquier cambio guardado desde Inicio (compré, envié, me pagó...) actualiza la lista al momento.
+{ const _g = guardar; guardar = function (k, v) { _g(k, v); if (VISTA === 'inicio') setTimeout(repintaInicio) } }
+{ const _i = PINTA.inicio; PINTA.inicio = () => { _i(); const a = document.querySelector('#view .atj'); if (a) a.insertAdjacentHTML('afterend', `<div id="pend">${pendHTML()}</div>`) } }
+if (VISTA === 'inicio') PINTA.inicio();
