@@ -728,7 +728,7 @@ PINTA.ventas=()=>{
  const sem=[0,0,0,0,0].map(()=>({v:0,c:0}));r.V.forEach(({c,T})=>{const d=Number(String(c.venta.fecha).slice(8,10))||1;const i=Math.min(4,Math.floor((d-1)/7));sem[i].v+=T.total;if(T.listo&&pagado(c))sem[i].c+=T.caja});
  const mx=Math.max(1,...sem.map(x=>Math.max(x.v,x.c)));const h=v=>Math.round(v/mx*100);
  const cmp=(a,b)=>`${fmt(a)} vs ${fmt(b)}`+(b?` <b style="color:${a>=b?'var(--verde)':'#b30d29'}">${a>=b?'▲':'▼'} ${Math.abs(Math.round((a-b)*100/b))}%</b>`:' <span style="color:var(--gris)">sin datos</span>');
- $('view').innerHTML=`<div class="bd">
+ $('view').innerHTML=`<div class="bd vancha">
  <div style="display:flex;align-items:center;justify-content:space-between;margin:2px 0 8px"><button class="btn sl" style="width:auto;padding:6px 16px;margin:0" onclick="RMES=mesMas(RMES,-1);PINTA.ventas()">‹</button><b style="font:800 20px 'Barlow Condensed';letter-spacing:.04em;text-transform:uppercase">${mesTxt(m)}</b><button class="btn sl" style="width:auto;padding:6px 16px;margin:0" onclick="RMES=mesMas(RMES,1);PINTA.ventas()">›</button></div>
  ${cajaBox(r,false)}
  <div class="kp">
@@ -739,12 +739,14 @@ PINTA.ventas=()=>{
  </div>
  ${r.gratis.length?`<p class="hint" style="text-align:left;margin-top:8px">🚚 ${r.gratis.length} envío${r.gratis.length>1?'s':''} gratis este mes · pagaste ${fmt(r.gratisCosto)} a Blue Express (ya descontado de la ganancia)</p>`:''}
  ${r.comision?`<p class="hint" style="text-align:left;margin-top:8px">💳 Comisiones de link de pago este mes: ${fmt(r.comision)} (ya descontadas de la ganancia)</p>`:''}
- <div class="card" style="padding:12px 14px">
+ ${tableroHTML(r,m)}
+ <div class="vdos"><div><p class="lab">Resumen del mes</p>
+ <div class="card" style="padding:12px 14px;margin-top:0">
   <div style="display:flex;justify-content:space-between;align-items:center"><b style="font:800 16px 'Barlow Condensed';letter-spacing:.06em">VENTAS POR SEMANA</b><small style="font-size:11.5px;color:var(--gris)"><span class="dot" style="background:#f0a6b3"></span>Vendido <span class="dot" style="background:#2fb36a"></span>En caja</small></div>
   <div class="sems">${sem.map((x,i)=>`<div><div class="bars"><i style="height:${h(x.v)}%;background:#f0a6b3" title="Vendido ${fmt(x.v)}"></i><i style="height:${h(x.c)}%;background:#2fb36a" title="En caja ${fmt(x.c)}"></i></div><small>Sem ${i+1}</small></div>`).join('')}</div>
   <p style="margin:10px 0 0;padding-top:8px;border-top:1px solid #e3e5e8;font-size:13px;line-height:1.6">Comparado con ${mesTxt(mesMas(m,-1))}:<br>Vendido ${cmp(r.total,ant.total)}<br>Ganancia en caja ${cmp(r.final,ant.final)}</p>
  </div>
- <p class="lab">Gastos del negocio</p>
+ </div><div><p class="lab">Gastos del negocio</p>
  <div class="card" style="padding:10px;margin-top:0">
   ${r.G.length?r.G.map(g=>`<div style="display:flex;align-items:center;gap:8px;padding:7px 2px;border-bottom:1px solid #eef0f2"><div style="flex:1"><b style="font-size:14px">${esc(g.cat)}</b><small style="display:block;color:#6d7177;font-size:12px">${dmy(g.fecha)}${g.nota?' · '+esc(g.nota):''}</small></div><b style="font:700 17px 'Barlow Condensed'">${fmt(num(g.monto))}</b><button class="x" title="Quitar" onclick="borrarGasto('${g.id}')">✕</button></div>`).join(''):'<p class="empty" style="margin:6px 0;padding:8px">Sin gastos este mes.</p>'}
   <div class="vg" style="margin-top:10px"><div class="f"><small>Tipo</small><select id="g_cat">${GCAT.map(c=>`<option>${c}</option>`).join('')}</select></div><div class="f"><small>Monto pagado (con IVA)</small><input id="g_monto" inputmode="numeric" placeholder="$0" onchange="this.value=num(this.value)?fmt(num(this.value)):''"></div>
@@ -752,15 +754,8 @@ PINTA.ventas=()=>{
   <button class="btn red" style="margin-top:8px" onclick="agregarGasto()">AGREGAR GASTO</button>
   <p class="hint" style="margin:6px 0 0">El costo Blue de cada envío ya se descuenta en cada venta; no lo anotes aquí.</p>
  </div>
- ${r.deben.length?`<p class="lab">Por cobrar · ${fmt(r.porCobrar)}</p>`+r.deben.sort((a,b)=>b.c.venta.orden-a.c.venta.orden).map(filaVenta).join(''):''}
- <p class="lab">Ventas pagadas de ${mesTxt(m)}</p>
- ${r.V.some(x=>pagado(x.c))?r.V.filter(x=>pagado(x.c)).sort((a,b)=>b.c.venta.orden-a.c.venta.orden).map(filaVenta).join(''):'<p class="empty" style="padding:14px">Sin ventas pagadas este mes.</p>'}
- </div>`;
+ </div></div></div>`;
 };
-const filaVenta=({c,T})=>`<div class="res vend${pagado(c)?' pag':''}">${pagado(c)?'<span class="selloC">PAGADO</span>':''}<b>Orden ${c.venta.orden} · ${esc(c.venta.nombre||c.cliente||'Cliente')}</b><span class="chip ${pagado(c)?'cV':'cX'}">${esc(c.venta.pago)}${pagado(c)||c.venta.pago==='Pendiente'?'':' · sin pagar'}</span>${T.com?`<span class="chip cX">Comisión ${fmt(T.com)}</span>`:''}${gratis(c.venta)?`<span class="chip cA">Envío gratis${c.venta.envioCosto!==''&&c.venta.envioCosto!=null?' · pagaste '+fmt(num(c.venta.envioCosto)):''}</span>`:''}
-  <small>${esc([dmy(c.venta.fecha),vehTxt(c.vehiculo),c.vehiculo.patente,'Cotización '+c.num].filter(Boolean).join(' · '))}</small>
-  <small>Total <b style="color:var(--graf)">${fmt(T.total)}</b> · ${T.listo?`${pagado(c)?'ganancia en caja':'ganarás'} <b style="color:var(--verde)">${fmt(T.caja)}</b>`:'<b style="color:#b30d29">faltan costos</b>'}</small>${codsVenta(c)}
-  <div class="acts"><button class="rd" onclick="abrirNum(${c.num});ir('comprobante')">Comprobante</button><button onclick="abrirNum(${c.num});ir('venta')">Editar</button><button onclick="marcarPagado(${c.num})">${pagado(c)?'Quitar pagado':'Marcar pagado'}</button></div></div>`;
 function cajaBox(r,link){return `<div class="tbox" style="display:block;margin-top:${link?'12px':'0'};${link?'cursor:pointer':''}" ${link?`onclick="RMES=null;ir('ventas')"`:''}>
  ${link?`<div style="display:flex;justify-content:space-between;padding:0 0 4px"><small style="font:700 12.5px 'Barlow Condensed';letter-spacing:.08em;color:#c8102e">ESTE MES · SOLO PARA TI</small><small style="font-size:12px;color:#c8102e;font-weight:700">Ver resumen ›</small></div>`:''}
  <div style="display:flex;justify-content:space-between;align-items:baseline;color:var(--verde);font:800 22px 'Barlow Condensed';letter-spacing:.03em"><span>GANANCIA EN CAJA</span><span>${fmt(r.final)}</span></div>
