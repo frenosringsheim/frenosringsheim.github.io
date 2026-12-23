@@ -712,7 +712,7 @@ PINTA.comprobante=async()=>{
 };
 
 // ---------- Ventas, gastos, IVA y ganancia ----------
-const GCAT=['Publicidad Instagram','Envíos','Comisión link de pago','Otros'];
+const GCAT=['Publicidad Instagram','Publicidad Google Ads','Envíos','Comisión link de pago','Otros'];
 let RMES=null;
 function resumen(m){
  const V=COTS().filter(c=>c.venta&&c.venta.orden&&String(c.venta.fecha).slice(0,7)===m).map(c=>({c,T:totVenta(c)}));
