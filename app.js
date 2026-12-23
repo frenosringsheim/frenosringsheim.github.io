@@ -65,7 +65,7 @@ async function subirUno(k,v){
   const extra={};if(Number(AJ().siguiente||0)<=q.num)extra.siguiente=q.num+1;if(q.venta&&q.venta.orden&&Number(AJ().siguienteOrden||0)<=q.venta.orden)extra.siguienteOrden=q.venta.orden+1;
   if(Object.keys(extra).length){const a=await api('guardarAjustes',extra);DB.r.aj=limpiaAj(a)}return}
  if(k.startsWith('gas/')){const m=String(v.fecha).slice(0,7);const a=await api('guardarAjustes',{['gastos-'+m]:JSON.stringify(gastosMes(m))});DB.r.aj=limpiaAj(a);return}
- if(k==='aj'){const a=await api('guardarAjustes',{validez:v.validez,iva:v.iva,instagram:v.instagram});DB.r.aj=limpiaAj(a);return}
+ if(k==='aj'){const a=await api('guardarAjustes',{validez:v.validez,iva:v.iva,instagram:v.instagram,provWa:v.provWa});DB.r.aj=limpiaAj(a);return}
 }
 function limpiaAj(a){const o={};for(const k in a)if(!k.startsWith('gastos-'))o[k]=a[k];o._gastos={};for(const k in a)if(k.startsWith('gastos-'))o._gastos[k.slice(7)]=a[k];return o}
 async function subir(){
@@ -793,9 +793,9 @@ function pintaInv(){
 // ---------- Ajustes ----------
 PINTA.ajustes=()=>{
  titulo('AJUSTES','');const A=AJ();
- const c=(t,k,m)=>`<div class="f" style="margin-top:8px"><small>${t}</small><input id="aj_${k}" value="${esc(A[k])}" ${m?'inputmode="numeric"':''}></div>`;
+ const c=(t,k,m)=>`<div class="f" style="margin-top:8px"><small>${t}</small><input id="aj_${k}" value="${esc(A[k]==null?'':A[k])}" ${m?'inputmode="numeric"':''}></div>`;
  $('view').innerHTML=`<div class="bd">
-  ${c('Días de validez de la cotización','validez',1)}${c('IVA (%)','iva',1)}${c('Instagram en la cotización','instagram')}
+  ${c('Días de validez de la cotización','validez',1)}${c('IVA (%)','iva',1)}${c('Instagram en la cotización','instagram')}${c('WhatsApp del proveedor (para el pedido, solo para ti)','provWa',1)}
   <p class="hint" style="text-align:left">Próxima cotización: N° ${sigCot()} · Próxima orden de venta: N° ${sigOrden()}</p>
   <button class="btn red" onclick="guardaAj()">GUARDAR AJUSTES</button>
   <p class="lab">Respaldo</p>
@@ -807,7 +807,9 @@ PINTA.ajustes=()=>{
   <button class="btn sl" onclick="if(confirm('¿Cerrar sesión en este equipo? Te pedirá el PIN de nuevo.')){LS.set('rs-pin','');location.reload()}">Cerrar sesión (pedir PIN)</button>
  </div>`;
 };
-function guardaAj(){const a=copia(DB.r.aj||{});a.validez=num($('aj_validez').value)||10;a.iva=num($('aj_iva').value)||19;a.instagram=$('aj_instagram').value.trim();guardar('aj',a);toast('Ajustes guardados')}
+// El WhatsApp se guarda solo con dígitos: con "+" adelante la planilla lo tomaría como fórmula.
+function guardaAj(){const w=telWA($('aj_provWa').value);if($('aj_provWa').value.trim()&&w.length<11)return toast('Revisa el WhatsApp del proveedor: faltan números');
+ const a=copia(DB.r.aj||{});a.validez=num($('aj_validez').value)||10;a.iva=num($('aj_iva').value)||19;a.instagram=$('aj_instagram').value.trim();a.provWa=w;guardar('aj',a);toast('Ajustes guardados')}
 function respaldo(){const b=new Blob([JSON.stringify(DB.r,null,1)],{type:'application/json'});const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download='respaldo-ringsheim-'+hoyISO()+'.json';document.body.appendChild(a);a.click();a.remove()}
 
 // ---------- Inicio ----------

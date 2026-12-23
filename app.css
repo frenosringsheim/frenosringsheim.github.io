@@ -239,3 +239,9 @@ body.inicio .top{display:none}
 .cauto{padding:12px 14px;margin:0 0 10px}.cauto.toca{border-left:4px solid #b30d29}.cah{display:flex;justify-content:space-between;align-items:baseline;gap:10px}.cah b{font:800 18px/1.2 'Barlow Condensed';letter-spacing:.02em}.cah span{font-weight:700;color:#55595f;white-space:nowrap}
 .cpz{display:flex;justify-content:space-between;align-items:flex-start;gap:8px;margin-top:9px;padding-top:9px;border-top:1px solid #eef0f2;font-size:14.5px}.cpz>div{min-width:0;overflow-wrap:anywhere}.cpz small{display:block;font-size:12.5px;color:#55595f}.cpz a{color:var(--rojo);font-weight:700;cursor:pointer}.cpz .chip{margin:0;flex:none}
 @media(min-width:900px){.cgrid{grid-template-columns:repeat(auto-fill,minmax(290px,1fr))}.cdts{grid-template-columns:repeat(4,auto)}.cfic .btn{max-width:280px}}
+
+/* Pedido al proveedor */
+#etqm .ped{max-width:460px}.ped .ta{min-height:0;height:auto;font:500 15px/1.45 Barlow}
+.pedv{display:flex;gap:10px;align-items:flex-start;padding:8px 0;border-top:1px solid #eef0f2;font-size:14.5px;cursor:pointer}.pedv input{width:20px;height:20px;margin:1px 0 0;flex:none;accent-color:var(--rojo)}
+.pedv>span{min-width:0;overflow-wrap:anywhere}.pedv small{display:block;font-size:12.5px;line-height:1.4;color:#55595f}.pedv em{font-style:normal;font-weight:700;color:#b30d29}
+@media(min-width:900px){.pedb{max-width:380px}}
