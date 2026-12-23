@@ -17,7 +17,7 @@ const NO_MEDIDA = /^(CODIGO|Aplicaci|A[nñ]o |Notas|Pastilla|Disco|Patin|Pat[ií
 // Los que ya vienen con el texto entero (Audi) quedan tal cual.
 function uneLetras(items) {
   const v = items.filter(i => i.s.trim()); if (v.filter(i => i.s.trim().length === 1).length < v.length * .4) return items;
-  const u = v.filter((i, k) => !v.slice(0, k).some(j => j.s === i.s && j.r === i.r && Math.abs(j.x - i.x) < 1 && Math.abs(j.y - i.y) < 1)
+  const u = v.filter((i, k) => !v.slice(0, k).some(j => j.s === i.s && j.r === i.r && Math.abs(j.x - i.x) < .6 && Math.abs(j.y - i.y) < .6)
     // letras sueltas encima de la misma palabra entera ("2","0","1","6" sobre "2016")
     && !v.some(j => j !== i && j.s.length > i.s.length && j.r === i.r && j.s.includes(i.s) && (i.r ? Math.abs(j.x - i.x) < 1 && i.y > j.y - 1 && i.y < j.y + j.w : Math.abs(j.y - i.y) < 1 && i.x > j.x - 1 && i.x < j.x + j.w))), out = [];
   // a = avance del texto, b = línea. Los encabezados girados avanzan hacia arriba.
