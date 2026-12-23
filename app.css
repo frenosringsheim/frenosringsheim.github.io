@@ -184,3 +184,16 @@ body.inicio .top{display:none}
 /* Ajustes > Envío: precios por talla */
 .envt3 td:not(:first-child),.envt3 th:not(:first-child){width:74px;padding-left:3px;padding-right:3px;text-align:center}.envt3 input{width:100%;padding-left:4px;padding-right:6px;font-size:14px}
 .res small.cods{margin-top:4px}.cods{display:block;font-size:12.5px;line-height:1.45;color:#55595f}.cods b,.codo b{color:var(--graf);user-select:all;-webkit-user-select:all}.codo{display:block;font-size:12px;font-weight:500;color:#55595f}
+
+/* Seguimiento de ventas: en qué va cada una */
+.paso{margin-top:10px;padding-top:10px;border-top:1px solid #eef0f2}#pasoC .paso{margin-top:4px;padding-top:4px;border-top:0}
+.pbar{display:flex}.pbar button{flex:1;min-width:0;position:relative;border:0;background:none;padding:0 1px 4px;font:600 12px/1.2 Barlow;color:#6d7177;cursor:pointer}
+.pbar i{display:block;width:18px;height:18px;box-sizing:border-box;margin:0 auto 4px;border-radius:50%;border:2px solid #c9cdd2;background:#fff;position:relative;z-index:1}
+.pbar button+button:before{content:"";position:absolute;top:8px;right:50%;width:100%;height:2px;background:#d5d8dc}
+.pbar .ok i,.pbar .on i{border-color:var(--verde);background:var(--verde)}.pbar .on i{box-shadow:0 0 0 4px rgba(29,138,74,.2)}
+.pbar button.ok:before,.pbar button.on:before{background:var(--verde)}.pbar .on{color:#1d6b3c;font-weight:700}
+.pinf{margin:4px 0 0;font-size:12.5px;color:#55595f}.pinf b{font-size:13px;color:var(--graf);user-select:all;-webkit-user-select:all}
+.paso .acts .pgo{background:var(--graf);border-color:var(--graf);color:#fff}
+.paso+.acts{margin-top:10px;padding-top:10px;border-top:1px solid #eef0f2}
+.pfil{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-top:8px}.pfil button{border:1px solid #d5d8dc;border-radius:10px;background:#fff;padding:6px 2px;font:600 12px/1.2 Barlow;color:#55595f;cursor:pointer}.pfil b{display:block;font:800 19px/1.1 'Barlow Condensed';color:var(--graf)}.pfil .on{border-color:var(--rojo);background:#fdf1f3;color:var(--rojo)}.pfil .on b{color:var(--rojo)}
+.res .selloC:has(~.paso){top:44px}@media(max-width:600px){.res .selloC:has(~.paso){top:16px}}
