@@ -18,6 +18,9 @@ document.head.insertAdjacentHTML('beforeend', `<style>
 .ph2 img,.ph2 .up{width:100%;aspect-ratio:1;object-fit:cover;border-radius:7px;display:block;margin-bottom:6px;background:#f4f5f6}.ph2 .up{display:grid;place-items:center;color:#9a9ea4;font-weight:700}
 .ph2 label{display:block;border:1px solid #d5d8dc;border-radius:9px;padding:7px;margin-top:6px;font-weight:700;color:#1c1e21;cursor:pointer;background:linear-gradient(180deg,#fff,#eceef0)}.ph2 input{display:none}
 .sw.dt{background:#fde3e5;color:#b3121f}.dtsw{display:flex;align-items:center;justify-content:space-between;gap:10px;border:1.5px solid #d5d8dc;border-radius:12px;padding:12px;background:#fff;margin-top:8px}.dtsw b{font-size:16px}.dtsw small{display:block;color:#55595f;font-size:12.5px;font-weight:400}.tog{width:54px;height:30px;border-radius:99px;border:0;background:#cfd2d6;position:relative;cursor:pointer;flex:none}.tog::after{content:'';position:absolute;top:3px;left:3px;width:24px;height:24px;border-radius:50%;background:#fff;transition:left .15s}.tog.on{background:#1f8f4e}.tog.on::after{left:27px}.chs{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}.chs button{border:1.5px solid #d5d8dc;background:#fff;border-radius:99px;padding:6px 11px;font:600 13.5px Barlow,sans-serif;cursor:pointer}.chs button.on{border-color:var(--rojo);background:rgba(200,16,46,.07);color:var(--rojo)}
+.pbx{display:inline-block;margin-top:6px;border:1.5px solid #d5d8dc;background:#fff;color:#55595f;border-radius:9px;padding:7px 12px;font:700 13px Barlow,sans-serif;cursor:pointer;white-space:nowrap}.pbx.on{border-color:var(--rojo);background:var(--rojo);color:#fff}.pbx:disabled{opacity:.5}
+.pubar{display:flex;align-items:center;justify-content:space-between;gap:10px;border:1.5px solid #d5d8dc;border-radius:12px;background:#fff;padding:9px 12px;margin-top:8px;font-size:15px}.pubar small{display:block;color:#55595f;font-size:12.5px}.pubar .pbx{margin:0;padding:10px 14px;font-size:14px}.pubar.ok{background:#e3f4e9;border-color:#b9e0c7}
+.pubs{max-height:46vh;overflow:auto}.pubs small{display:block;color:#7a7e84;font-size:12px;font-weight:400}.pubs .mal{color:#b3121f;font-weight:600}
 .cwwa{background:#1faa59!important;color:#fff!important;border-color:#1a9a50!important}
 .calf{display:grid;grid-template-columns:52px 1fr;gap:8px;align-items:center}.calf img{width:52px;height:52px;border-radius:7px;object-fit:cover;background:#eee}
 </style>`);
@@ -88,33 +91,87 @@ function INVU() {
 }
 let IBUS2 = '', ICOD = null;
 // Filtros de la lista y cuántos códigos se dibujan (de a INVPAG, para que abra rápido en el celular).
-const INVPAG = 30; let IFIL = { tipo: '', pos: '', auto: '' }, IMAX = INVPAG, ILISTA = [], IRELOJ = 0;
+const INVPAG = 30; let IFIL = { tipo: '', pos: '', auto: '' }, IMAX = INVPAG, ILISTA = [], ISEL = [], IRELOJ = 0;
 const tipoInv = c => ['pastillas', 'discos', 'tambores', 'patines', 'liquido'].find(v => norm(c.tipo).toLowerCase().startsWith(v.slice(0, 5))) || '';
 const posInv = c => /^tras/i.test(c.pos) ? 'Trasera' : /^del/i.test(c.pos) ? 'Delantera' : '';
 const marcasInv = c => c.comp.length ? c.comp.map(x => norm(x[0]).trim()) : [...c.vehCot].map(v => norm(v).split(' ')[0]);
 TAB.tprod = 'inventario'; TAB.tcargar = 'inventario'; TAB.tprecios = 'inventario';
 PINTA.inventario = () => {
   titulo('INVENTARIO', 'Cotizaciones, ventas y tu lista de precios');
-  ILISTA = INVU().map(c => ({ c, tipo: tipoInv(c), pos: posInv(c), autos: marcasInv(c), txt: norm([c.cod, c.nombre, ...c.cal.map(x => x.sku + ' ' + x.marca + ' ' + x.descripcion), ...c.comp.map(x => x[0] + ' ' + x[1]), ...c.vehCot].join(' ')) }));
+  armaIL();
   $('view').innerHTML = `<div class="bd"><div class="g2"><button class="btn red" onclick="ir('tcargar')">CARGAR LISTA DE PRECIOS</button><button class="btn sl" onclick="ICOD=null;ir('tprod')">+ Producto a mano</button></div>
   <div class="g2" style="margin-top:8px"><button class="btn sl" onclick="ir('tprecios')">Cambiar precios por SKU</button><button class="btn sl" onclick="ir('tpdf')">Leer catálogo PDF</button></div>
   <input class="search" style="margin-top:10px" placeholder="Código, SKU, marca o vehículo" value="${esc(IBUS2)}" oninput="IBUS2=this.value;clearTimeout(IRELOJ);IRELOJ=setTimeout(()=>{IMAX=INVPAG;pintaInvU()},200)">
   <div class="fils">${selInv('tipo', 'Todo tipo', [...new Set(ILISTA.map(x => x.tipo))].filter(Boolean).map(t => [t, tipoTxt(t)]))}${selInv('pos', 'Delantera y trasera', [['Delantera', 'Delantera'], ['Trasera', 'Trasera']])}${selInv('auto', 'Todas las marcas', [...new Set(ILISTA.flatMap(x => x.autos))].filter(Boolean).sort().map(m => [m, m]))}</div><div id="ilst"></div></div>`;
   pintaInvU();
 };
+function armaIL() { ILISTA = INVU().map(c => ({ c, tipo: tipoInv(c), pos: posInv(c), autos: marcasInv(c), txt: norm([c.cod, c.nombre, ...c.cal.map(x => x.sku + ' ' + x.marca + ' ' + x.descripcion), ...c.comp.map(x => x[0] + ' ' + x[1]), ...c.vehCot].join(' ')) })) }
 function selInv(k, todos, ops) { return `<select aria-label="${todos}" class="${IFIL[k] ? 'on' : ''}" onchange="IFIL.${k}=this.value;this.className=this.value?'on':'';IMAX=INVPAG;pintaInvU()"><option value="">${todos}</option>${ops.map(([v, t]) => `<option value="${esc(v)}"${IFIL[k] === v ? ' selected' : ''}>${esc(t)}</option>`).join('')}</select>` }
 function limpiaInv() { IBUS2 = ''; IFIL = { tipo: '', pos: '', auto: '' }; IMAX = INVPAG; PINTA.inventario() }
 function pintaInvU() {
   if (!$('ilst')) return;
   const b = norm(IBUS2).trim(), F = IFIL, hay = b || F.tipo || F.pos || F.auto;
-  const L = ILISTA.filter(x => (!b || x.txt.includes(b)) && (!F.tipo || x.tipo === F.tipo) && (!F.pos || x.pos === F.pos) && (!F.auto || x.autos.includes(F.auto))).map(x => x.c);
-  $('ilst').innerHTML = (L.length ? `<p class="cta">${L.length} código${L.length === 1 ? '' : 's'}${hay ? ' · <a onclick="limpiaInv()">Limpiar filtros</a>' : ''}</p>` : '') + (L.length ? L.slice(0, IMAX).map(c => { const f0 = c.cal.find(x => x.foto) || c.cal[0]; const img = (f0 && f0.foto) || portada(f0 && f0.marca, c.tipo);
+  const L = ISEL = ILISTA.filter(x => (!b || x.txt.includes(b)) && (!F.tipo || x.tipo === F.tipo) && (!F.pos || x.pos === F.pos) && (!F.auto || x.autos.includes(F.auto))).map(x => x.c);
+  $('ilst').innerHTML = (L.length ? `<p class="cta">${L.length} código${L.length === 1 ? '' : 's'}${hay ? ' · <a onclick="limpiaInv()">Limpiar filtros</a>' : ''}</p>` : '') + barraPub(L) + (L.length ? L.slice(0, IMAX).map(c => { const f0 = c.cal.find(x => x.foto) || c.cal[0]; const img = (f0 && f0.foto) || portada(f0 && f0.marca, c.tipo);
     const autos = c.comp.length ? c.comp.map(x => `${x[0]} ${x[1]}${x[2] ? ' ' + x[2] + (x[3] ? '-' + x[3] : '+') : ''}`) : [...c.vehCot];
     return `<div class="card inv" onclick="ICOD='${esc(c.cod)}';ir('tprod')" style="cursor:pointer"><div class="ch" style="display:flex;gap:10px;align-items:center">${img ? `<img src="${esc(img)}" alt="" style="width:46px;height:46px;border-radius:7px;object-fit:cover">` : ''}<div style="flex:1"><b style="font:800 16px 'Barlow Condensed';color:var(--rojo);letter-spacing:.04em">${esc(c.cod)}</b><small style="display:block;color:#55595f;font-size:12px">${esc(c.nombre || tipoTxt(c.tipo, c.pos))}${c.medidas ? ' · ' + esc(c.medidas) : ''}</small></div><span style="color:var(--rojo);font-weight:700;font-size:13px">Editar ›</span></div>
     <div class="sr"><div class="hd">MARCA · SKU</div><span class="hd">NETO PROV.</span><span class="hd">VENTA</span><span class="hd">ÚLT. COSTO</span></div>
-    ${c.cal.map(x => `<div class="sr"><div><b>${esc(x.marca)}</b><small>${esc(x.sku)} · <span class="sw ${x.en ? 'si' : 'no'}">${x.en ? 'En tienda' : 'Oculto en web'}</span>${dtoAplica(x, c.tipo) ? ` <span class="sw dt">-${DTO().pct}%</span>` : ''}</small></div><span>${x.neto ? fmt(x.neto) : '—'}</span><span>${x.precio ? fmt(x.precio) : '—'}</span><span>${x.costo ? fmt(x.costo) + `<small>${dmy(x.fechaCosto)}</small>` : '—'}</span></div>`).join('')}
+    ${c.cal.map(x => `<div class="sr"><div><b>${esc(x.marca)}</b><small>${esc(x.sku)} · <span class="sw ${x.en ? 'si' : 'no'}">${x.en ? 'En tienda' : 'Oculto en web'}</span>${dtoAplica(x, c.tipo) ? ` <span class="sw dt">-${DTO().pct}%</span>` : ''}</small>${botonPub(c, x)}</div><span>${x.neto ? fmt(x.neto) : '—'}</span><span>${x.precio ? fmt(x.precio) : '—'}</span><span>${x.costo ? fmt(x.costo) + `<small>${dmy(x.fechaCosto)}</small>` : '—'}</span></div>`).join('')}
     ${autos.length ? `<div class="cp">Compatible: ${esc(autos.join(' · '))}</div>` : ''}</div>` }).join('') + (L.length > IMAX ? `<button class="btn sl" onclick="IMAX+=INVPAG;pintaInvU()">Ver más (quedan ${L.length - IMAX})</button>` : '')
     : `<p class="empty">${hay ? 'Sin coincidencias. <a onclick="limpiaInv()">Limpiar filtros</a>' : 'Aún no hay productos. Carga tu lista de precios o guarda cotizaciones.'}</p>`);
+}
+
+// ---------- Publicar en la web desde la lista ----------
+// Solo cambia "En tienda" (pestaña Tienda de la planilla): no toca precios, autos ni fotos.
+// "Publicar" es por SKU. "Publicar todo" toma solo lo que está filtrado en pantalla y siempre muestra la lista antes.
+let PUB = null, PUBN = [], PUBT = 0, PUBOC = false; // PUB: ventana abierta · PUBN: lo último publicado (para deshacer) · PUBOC: guardando
+// Por qué no se puede mostrar en la web (el puente exige código y precio, y que esté en la planilla).
+const pubFalta = (c, x) => !(TW.inventario || []).some(r => r.sku === x.sku) ? 'todavía no está en la planilla' : !x.precio ? 'le falta el precio' : c.cod === 'SIN CÓDIGO' ? 'le falta el código' : '';
+// Misma marca y código ya a la venta con otro SKU: el cliente vería dos precios con el mismo nombre.
+const pubRep = (c, x) => c.cal.find(y => y.en && y.sku !== x.sku && norm(y.marca).trim() === norm(x.marca).trim());
+const pubPrecio = (c, x) => precioWeb(x, x.dto, c.tipo || x.tipo).precio;
+function botonPub(c, x) {
+  return x.en ? `<button class="pbx" ${PUBOC ? 'disabled' : ''} data-sku="${esc(x.sku)}" onclick="event.stopPropagation();ocultaUno(this.dataset.sku)">Ocultar</button>`
+    : `<button class="pbx on" ${PUBOC ? 'disabled' : ''} data-sku="${esc(x.sku)}" onclick="event.stopPropagation();publicaUno(this.dataset.sku)">Publicar en web</button>`;
+}
+function barraPub(L) {
+  const n = L.reduce((s, c) => s + c.cal.filter(x => !x.en).length, 0);
+  return (PUBN.length && Date.now() - PUBT < 6e5 ? `<div class="pubar ok"><span><b>${PUBN.length === 1 ? 'Publicaste 1 producto' : `Publicaste ${PUBN.length} productos`}</b><small>Se ve en la tienda en unos minutos</small></span><button class="pbx" ${PUBOC ? 'disabled' : ''} onclick="enviaPub(PUBN, false)">Deshacer</button></div>` : '')
+    + (n ? `<div class="pubar"><span><b>${n === 1 ? '1 oculto en web' : `${n} ocultos en web`}</b><small>de lo que ves en esta lista</small></span><button class="pbx on" ${PUBOC ? 'disabled' : ''} onclick="abrePub()">${n === 1 ? 'Publicar' : 'Publicar todo'}</button></div>` : '');
+}
+const buscaSku = sku => { for (const c of INVU()) { const x = c.cal.find(y => y.sku === sku); if (x) return { c, x } } return null };
+function publicaUno(sku) {
+  const r = buscaSku(sku); if (!r) return;
+  const f = pubFalta(r.c, r.x); if (f) return toast('No se puede publicar: ' + f, 4500);
+  const y = pubRep(r.c, r.x); if (y && !confirm(`Ya vendes ${r.c.cod} ${r.x.marca} a ${fmt(pubPrecio(r.c, y))}. Si publicas esta también, el cliente verá dos precios con el mismo nombre. ¿Publicar igual?`)) return;
+  enviaPub([sku], true);
+}
+function ocultaUno(sku) {
+  const r = buscaSku(sku); if (r && confirm(`¿Ocultar ${r.c.cod} ${r.x.marca} de la web? Sigue en tu inventario.`)) enviaPub([sku], false);
+}
+// Las repetidas parten sin marcar: se pueden marcar a mano.
+function abrePub() {
+  const van = new Set(); PUB = [];
+  ISEL.forEach(c => [...c.cal].filter(x => !x.en).sort((a, b) => a.precio - b.precio).forEach(x => {
+    const falta = pubFalta(c, x), k = c.cod + '|' + norm(x.marca).trim(), rep = !falta && (!!pubRep(c, x) || van.has(k)); if (!falta) van.add(k);
+    PUB.push({ sku: x.sku, cod: c.cod, marca: x.marca, precio: pubPrecio(c, x), falta, rep, autos: c.comp.length, on: !falta && !rep }) }));
+  ventana(`<p class="lab" style="margin-top:0">Publicar en la web</p><div class="pubs">${PUB.map((p, i) => `<label class="rad"><input type="checkbox" ${p.on ? 'checked' : ''} ${p.falta ? 'disabled' : ''} onchange="PUB[${i}].on=this.checked;cuentaPub()"><span><b>${esc(p.cod)}</b> ${esc(p.marca)}${p.falta ? '' : ' · ' + fmt(p.precio)}<small>${esc(p.sku)}</small>${p.falta ? `<small class="mal">No se puede: ${p.falta}</small>` : p.rep ? '<small class="mal">Repetido: misma marca y código que otro</small>' : ''}${!p.falta && !p.autos ? '<small class="mal">Sin autos compatibles</small>' : ''}</span></label>`).join('')}</div>
+  <button class="btn red" id="pubb" onclick="const L=PUB.filter(p=>p.on).map(p=>p.sku);cierraV();enviaPub(L,true)"></button><button class="btn sl" style="color:var(--gris)" onclick="cierraV()">Cancelar</button>`);
+  cuentaPub();
+}
+function cuentaPub() { const n = PUB.filter(p => p.on).length, b = $('pubb'); b.disabled = !n; b.textContent = n ? `PUBLICAR ${n} PRODUCTO${n === 1 ? '' : 'S'}` : 'MARCA AL MENOS UNO' }
+// Repinta solo la lista: no se pierden el filtro, lo escrito ni el lugar donde ibas.
+function repintaPub() { if (VISTA !== 'inventario') return; const y = scrollY; armaIL(); pintaInvU(); scrollTo(0, y) }
+async function enviaPub(skus, en) {
+  if (PUBOC || !skus.length) return;
+  PUBOC = true; repintaPub(); toast(en ? 'Publicando…' : 'Ocultando…', 45000);
+  try {
+    const r = await apiT('publicarWeb', skus, en);
+    TW = r.web; LS.set('rs-tw', TW); PUBN = en ? r.skus : []; PUBT = Date.now();
+    const n = r.skus.length;
+    toast(en ? (n ? `Listo: ${n} publicado${n === 1 ? '' : 's'}. Se ve en la tienda en unos minutos.` : 'No se publicó ninguno') : `Listo: ${n} oculto${n === 1 ? '' : 's'} en la web`, 5000);
+  } catch (e) { toast('No se pudo: ' + e.message, 6000) }
+  PUBOC = false; repintaPub();
 }
 
 // ---------- Ficha de un código ----------
