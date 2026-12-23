@@ -46,7 +46,10 @@
     '10': { d: [6100, 8300, 10000], p: [5300, 7500, 9200] },
     '11': { d: [9500, 14000, 21500], p: [8700, 13200, 20700] },
     '12': { d: [9500, 14000, 21500], p: [8700, 13200, 20700] }
-  }, embalaje: 300, contra: [], contraValor: 0 };
+  }, embalaje: 300, contra: [], contraValor: 0, express: ['La Florida', 'Macul', 'Peñalolén', 'San Joaquín', 'La Granja', 'La Cisterna'], expressValor: 6000 };
+  // Domicilio express (lo lleva Charlie): solo en las comunas de E.express.
+  const kc = t => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase().trim();
+  const hayExpress = (E, comuna) => (E.express || BASE.express).some(x => kc(x) === kc(comuna));
   // Suma de las cajas en esa región. null solo si falta la tabla de tarifas.
   function valor(E, region, c, punto) {
     const R = E.blue && E.blue[region], T = R && R[punto ? 'p' : 'd']; if (!T) return null; let s = 0;
@@ -57,5 +60,5 @@
   const cantNombre = n => Number((/\(x(\d+)\)/i.exec(n || '') || [])[1]) || 1;
   // '2L+S' → '2 cajas L + 1 caja S'
   const txt = k => k.split('+').map(x => { const n = parseInt(x, 10) || 1; return `${n} caja${n > 1 ? 's' : ''} ${x.slice(-1)}` }).join(' + ');
-  G.TALLAS = { caja, valor, cantNombre, txt, REGIONES, BASE };
+  G.TALLAS = { caja, valor, cantNombre, txt, REGIONES, BASE, hayExpress };
 })(globalThis);

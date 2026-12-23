@@ -56,7 +56,7 @@ footer{padding:4px 16px 28px;font-size:14px;color:var(--mut)}
 <a class="btn gr" id="trw" target="_blank" rel="noopener">Enviar comprobante por WhatsApp</a>
 <p class="sm">Confirmamos tu pedido cuando recibimos la transferencia.</p></div></form>
 <footer>Frenos Ringsheim · WhatsApp +56 9 8746 2153 · www.frenosringsheim.cl</footer></main>
-<script src="tallas.js?v=2"></script>
+<script src="tallas.js?v=3"></script>
 <script>{
 const $=i=>document.getElementById(i),clp=n=>'$'+String(n).replace(/\B(?=(\d{3})+(?!\d))/g,'.'),esc=t=>String(t).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';'),norm=t=>String(t||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toUpperCase().trim();
 const wa=t=>'https://wa.me/56987462153?text='+encodeURIComponent(t),dmy=f=>f.split('-').reverse().join('-');
@@ -67,8 +67,8 @@ const id=decodeURIComponent(location.pathname.split('/').pop()),tk=id.replace(/^
 let D,sel=[],tipo='domicilio',comCot='';
 const post=async(a,b)=>{const r=await fetch('/api/pago/'+a,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(b)});const d=await r.json().catch(()=>({}));if(!r.ok)throw new Error(d.error||'No pudimos conectar. Intenta de nuevo.');return d};
 function aviso(tit,txt,ok,boton){$('fm').hidden=true;$('msj').hidden=false;$('msj').innerHTML=`<div class="av${ok?' ok':''}"><b>${esc(tit)}</b><p>${esc(txt)}</p></div><a class="btn gr" target="_blank" rel="noopener" href="${esc(wa(boton))}">Escribir por WhatsApp</a>`}
-// Express: solo si Charlie lo cotizó, en la comuna cotizada (o en la Región Metropolitana si no puso comuna).
-const hayExp=()=>{const c=D.despacho;return c.tipo==='express'&&c.valor>0&&!!$('com').value&&(comCot?norm(comCot)===norm($('com').value):$('reg').value==='13')};
+// Express: solo si Charlie lo cotizó, en la comuna cotizada (o en las comunas con express si no puso comuna).
+const hayExp=()=>{const c=D.despacho;return c.tipo==='express'&&c.valor>0&&!!$('com').value&&(comCot?norm(comCot)===norm($('com').value):TALLAS.hayExpress(D.envio,$('com').value))};
 // Envío según las cajas de lo que lleva. Si es lo mismo que se cotizó, manda el valor cotizado; si saca un producto, nunca sube.
 const caja=()=>TALLAS.caja(D.grupos.map((g,i)=>({g,o:g.opciones.find(o=>o.i===sel[i]),s:sel[i]})).filter(x=>x.s!==-1&&x.g.opciones.length).map(({g,o})=>({titulo:g.titulo,tipo:g.tipo,cant:o?TALLAS.cantNombre(o.nombre):Math.max(...g.opciones.map(x=>TALLAS.cantNombre(x.nombre)))})));
 const tabla=t=>TALLAS.valor(D.envio,$('reg').value,caja(),t==='punto');

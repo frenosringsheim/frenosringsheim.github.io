@@ -85,8 +85,8 @@ const TK = /^[a-z0-9]{10,20}$/;
 async function envioCot(q, tipo, comuna, tabla, caja, completo) {
   const c = comunaDe(comuna); if (!c || !/^(domicilio|punto|express)$/.test(tipo)) return null;
   const d = q.despacho || {}, dc = comunaDe(d.comuna);
-  // Express: solo si Charlie lo cotizó, en la comuna cotizada (o en la Región Metropolitana si no puso comuna).
-  if (tipo === 'express') return d.tipo === 'express' && d.valor > 0 && (dc ? dc.n === c.n : c.r === '13') ? { valor: d.valor, txt: 'Despacho a domicilio express (' + c.n + ')', comuna: c.n } : null;
+  // Express: solo si Charlie lo cotizó, en la comuna cotizada (o en las comunas con express si no puso comuna).
+  if (tipo === 'express') return d.tipo === 'express' && d.valor > 0 && (dc ? dc.n === c.n : TALLAS.hayExpress(await tabla, c.n)) ? { valor: d.valor, txt: 'Despacho a domicilio express (' + c.n + ')', comuna: c.n } : null;
   const cot = dc && dc.n === c.n && d.tipo === tipo && d.valor > 0;
   let e = await envioDe(c.n + ' · ' + tipo, tabla, caja);
   if (cot && !(e && d.auto && !completo && e.valor < d.valor)) e = { bultos: caja.bultos, txt: (tipo === 'punto' ? 'Envío a punto Blue Express (' : 'Envío Blue Express a domicilio (') + c.n + ')', ...e, valor: d.valor };
@@ -141,7 +141,7 @@ export async function onRequestPost({ request, env, params }) {
       if (!TK.test(String(b.tk || ''))) return json({ error: 'Este link no es válido' }, 400, h);
       if (a === 'cotizar') { try { return json(await cobroCotizacion(env, b), 200, h); } catch (e) { return json({ error: String(e.message || e) }, 409, h); } }
       const tabla = tablaEnvio(); const q = await puente(env, 'cotPago', { tk: b.tk }); const E = await tabla;
-      return json({ ...q, envio: { blue: E.blue, embalaje: E.embalaje }, comunas: COMUNAS_CL }, 200, h);
+      return json({ ...q, envio: { blue: E.blue, embalaje: E.embalaje, express: E.express || TALLAS.BASE.express }, comunas: COMUNAS_CL }, 200, h);
     }
     if (a === 'link') {
       if (!env.PIN_HASH || (await sha(b.pin || '')) !== env.PIN_HASH) return json({ error: 'PIN incorrecto' }, 401, h);

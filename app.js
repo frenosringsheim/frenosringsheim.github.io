@@ -303,8 +303,8 @@ function addG(){Q.grupos.push({titulo:'Nuevo producto',tipo:'otros',opciones:[{n
 function guardarQ(){Q.upd=0;const c=copia(Q);guardar('cot/'+Q.num,c);Q.upd=c.upd}
 // Contacto y despacho detallados (los pedidos de la tienda llegan con comuna y forma de envío; Charlie completa el resto hablando con el cliente).
 const TIPOS_D=['A domicilio','Domicilio express','Punto Blue Express','Contra entrega'];
-// Despacho express: valor fijo en cualquier comuna. Solo en el cotizador, la tienda no lo ofrece.
-const EXPRESS=6000;
+// Despacho express: valor fijo y solo en las comunas marcadas en Ajustes > Envío. La tienda no lo ofrece.
+const EXPRESS=()=>Number(envPrecios().expressValor)||0;
 function prepDC(q){
  const d=q.despacho=q.despacho||{direccion:'',valor:0};
  if(d.calle==null){d.calle=d.direccion||'';d.comuna=d.comuna||'';d.ciudad=d.ciudad||''}
@@ -345,12 +345,14 @@ function cajaQ(q){return TALLAS.caja((q.grupos||[]).map(g=>({g,O:g.opciones.filt
 const bultosDe=q=>q.despacho&&BLUE(q.despacho.tipo)&&q.despacho.bultos||1;
 function cajaTxt(c){const n=(x,a,b)=>x?`${x} ${x>1?b:a}`:'';return [n(c.dis,'juego de discos o tambores','juegos de discos o tambores'),n(c.pas,'juego de pastillas o patines','juegos de pastillas o patines'),n(c.liq,'líquido de frenos','líquidos de frenos')].filter(Boolean).join(' + ')}
 // Valor del envío para esa comuna y forma (null = no se puede calcular).
-function envioDe(com,tipo){if(tipo==='Domicilio express')return EXPRESS;const c=comunaDe(com);if(!c)return null;const E=envPrecios();
+function envioDe(com,tipo){const c=comunaDe(com);if(tipo==='Domicilio express')return !c||TALLAS.hayExpress(envPrecios(),c.n)?EXPRESS():null;if(!c)return null;const E=envPrecios();
  if(tipo==='Contra entrega')return E.contra.some(x=>comunaDe(x)&&comunaDe(x).n===c.n)?Number(E.contraValor)||0:null;
  return TALLAS.valor(E,c.r,cajaQ(Q),tipo==='Punto Blue Express')}
-function envBotones(){const d=Q.despacho;return TIPOS_D.map(t=>{const v=envioDe(d.comuna,t);return `<button class="${d.tipo===t?'on':''}" onclick="envTipo('${t}')">${t}${v!=null?`<br><small style="font-weight:700">${v?fmt(v):'Gratis'}</small>`:''}</button>`}).join('')}
+function envBotones(){const d=Q.despacho;return TIPOS_D.filter(t=>t!=='Domicilio express'||d.tipo===t||envioDe(d.comuna,t)!=null).map(t=>{const v=envioDe(d.comuna,t);return `<button class="${d.tipo===t?'on':''}" onclick="envTipo('${t}')">${t}${v!=null?`<br><small style="font-weight:700">${v?fmt(v):'Gratis'}</small>`:''}</button>`}).join('')}
 function envHint(){const d=Q.despacho;
- if(d.tipo==='Domicilio express')return num(d.valor)===EXPRESS?'🚀 Express: valor fijo. Si esta vez cobras otro, escríbelo en Valor.':`🚀 El express normal es ${fmt(EXPRESS)}. <a href="#" onclick="envUsar();return false">Usar ${fmt(EXPRESS)}</a>`;
+ if(d.tipo==='Domicilio express'){const x=EXPRESS(),c=comunaDe(d.comuna);
+  if(c&&envioDe(c.n,d.tipo)==null)return `<b style="color:#b30d29">Express no está marcado para ${esc(c.n)}</b> (Ajustes &gt; Envío). Esta cotización conserva su valor.`;
+  return (num(d.valor)===x?'🚀 Express: valor fijo. Si esta vez cobras otro, escríbelo en Valor.':`🚀 El express normal es ${fmt(x)}. <a href="#" onclick="envUsar();return false">Usar ${fmt(x)}</a>`)+(c?'':` Solo en ${esc(envPrecios().express.join(', '))}.`)}
  if(!String(d.comuna||'').trim())return d.tipo?'Escribe la comuna y te muestro el valor del envío.':'';
  const c=comunaDe(d.comuna);if(!c)return 'No reconozco esa comuna. Elígela de la lista para calcular el envío.';
  const v=d.tipo?envioDe(d.comuna,d.tipo):null;
@@ -360,6 +362,8 @@ function envHint(){const d=Q.despacho;
 // Pone el valor solo si está vacío o lo había puesto la app (si lo escribiste tú, no lo toca).
 function envCalc(){const d=Q.despacho;const c=comunaDe(d.comuna);
  if(c&&!d.tipo){d.tipo='A domicilio'}
+ // Cambió la comuna a una sin express: pasa a domicilio, con su valor.
+ if(c&&d.tipo==='Domicilio express'&&envioDe(c.n,d.tipo)==null){d.tipo='A domicilio';d.valor=0;d.auto=true;toast('Express no llega a '+c.n+': quedó a domicilio')}
  const v=d.tipo?envioDe(d.comuna,d.tipo):null;
  const C=BLUE(d.tipo)?cajaQ(Q):{k:'',bultos:1};
  if(v!=null&&(d.auto||!num(d.valor))){d.valor=v;d.auto=true}
@@ -370,7 +374,7 @@ function envCalc(){const d=Q.despacho;const c=comunaDe(d.comuna);
 function envProd(){const d=Q.despacho;if(BLUE(d.tipo)&&comunaDe(d.comuna))envCalc()}
 function envTipo(t){const d=Q.despacho;const era=d.tipo;d.tipo=d.tipo===t?'':t;
  // Al entrar o salir de express el valor se pone de nuevo, para no dejar el de la otra forma de envío.
- if(d.tipo==='Domicilio express'||(era==='Domicilio express'&&num(d.valor)===EXPRESS)){d.valor=0;d.auto=true}
+ if(d.tipo==='Domicilio express'||(era==='Domicilio express'&&(d.auto||num(d.valor)===EXPRESS()))){d.valor=0;d.auto=true}
  if(!d.tipo&&d.auto){d.valor=0;d.auto=false}PINTA.editar();envCalc()}
 function envUsar(){Q.despacho.auto=true;Q.despacho.valor=0;envCalc()}
 // ---------- Precio de la tienda hoy (con su descuento activo) ----------

@@ -586,7 +586,7 @@ async function guardaDto() {
 { const _bt = bajarTienda; bajarTienda = async function () { await _bt(); if (VISTA === 'ajustes' && $('dtobox') && (!DE || JSON.stringify(DE) === DE0)) { DE = DE0 = null; pintaDto() } } }
 
 // ---------- Envío (Ajustes) ----------
-// Precios que el carro de la tienda usa para el envío: tarifas de Blue Express por región, embalaje por caja y contra entrega (solo comunas marcadas).
+// Precios que el carro de la tienda usa para el envío: tarifas de Blue Express por región, embalaje por caja, contra entrega y domicilio express (los dos solo en las comunas marcadas; el express no sale en la tienda).
 // Se guardan en la planilla (pestaña "Envío") y la web los toma sola.
 const ENV_RM = ["Santiago", "Cerrillos", "Cerro Navia", "Conchalí", "El Bosque", "Estación Central", "Huechuraba", "Independencia", "La Cisterna", "La Florida", "La Granja", "La Pintana", "La Reina", "Las Condes", "Lo Barnechea", "Lo Espejo", "Lo Prado", "Macul", "Maipú", "Ñuñoa", "Pedro Aguirre Cerda", "Peñalolén", "Providencia", "Pudahuel", "Quilicura", "Quinta Normal", "Recoleta", "Renca", "San Joaquín", "San Miguel", "San Ramón", "Vitacura", "Puente Alto", "Pirque", "San José de Maipo", "Colina", "Lampa", "Tiltil", "San Bernardo", "Buin", "Calera de Tango", "Paine", "Melipilla", "Alhué", "Curacaví", "María Pinto", "San Pedro", "Talagante", "El Monte", "Isla de Maipo", "Padre Hurtado", "Peñaflor"];
 let EE = null, EE0 = null; // borrador de Ajustes
@@ -607,16 +607,21 @@ function pintaEnv() {
   <p class="hint" style="text-align:left;margin-top:0">${E.contra.length ? `Marcadas: <b>${E.contra.length}</b>. En esas comunas el carro ofrece "Contra entrega".` : 'Ninguna comuna marcada: el carro no ofrece contra entrega.'} Toca una comuna para marcarla o quitarla.</p>
   <div class="chs">${ENV_RM.map((c, i) => `<button class="${E.contra.includes(c) ? 'on' : ''}" onclick="envTog(${i})">${esc(c)}</button>`).join('')}</div>
   <div class="f" style="margin-top:8px"><small>Valor del despacho contra entrega ($, 0 = gratis)</small><input inputmode="numeric" value="${esc(fmt(E.contraValor || 0))}" oninput="EE.contraValor=num(this.value)"></div>
+  <p class="lab">Domicilio express</p>
+  <p class="hint" style="text-align:left;margin-top:0">${E.express.length ? `Marcadas: <b>${E.express.length}</b> (${esc(E.express.join(', '))}).` : 'Ninguna comuna marcada: no se ofrece express.'} Lo ves al cotizar y en el link de pago de esa cotización. La tienda no lo ofrece.</p>
+  <div class="chs">${ENV_RM.map((c, i) => `<button class="${E.express.includes(c) ? 'on' : ''}" onclick="envTog(${i},'express')">${esc(c)}</button>`).join('')}</div>
+  <div class="f" style="margin-top:8px"><small>Valor del domicilio express ($)</small><input inputmode="numeric" value="${esc(fmt(E.expressValor || 0))}" oninput="EE.expressValor=num(this.value)"></div>
   ${TW.envio && TW.envio.actualizado ? `<p class="hint" style="text-align:left">Última vez guardado: ${esc(TW.envio.actualizado)}.</p>` : ''}
   <button class="btn red" id="env_g" onclick="guardaEnv()">GUARDAR PRECIOS DE ENVÍO</button>`;
 }
-function envTog(i) { const c = ENV_RM[i], a = EE.contra, k = a.indexOf(c); if (k >= 0) a.splice(k, 1); else a.push(c); pintaEnv() }
+function envTog(i, lista = 'contra') { const c = ENV_RM[i], a = EE[lista], k = a.indexOf(c); if (k >= 0) a.splice(k, 1); else a.push(c); pintaEnv() }
 async function guardaEnv() {
   const E = EE;
   if (Object.values(E.blue).some(r => [...r.d, ...r.p].some(v => !(v > 0)))) return toast('Falta una tarifa de Blue Express');
+  if (!(E.expressValor > 0)) return toast('Falta el valor del domicilio express');
   const b = $('env_g'); b.disabled = true; b.textContent = 'Guardando…';
   try {
-    TW.envio = await apiT('guardarEnvioWeb', { blue: E.blue, embalaje: E.embalaje || 0, contra: E.contra, contraValor: E.contraValor || 0 });
+    TW.envio = await apiT('guardarEnvioWeb', { blue: E.blue, embalaje: E.embalaje || 0, contra: E.contra, contraValor: E.contraValor || 0, express: E.express, expressValor: E.expressValor });
     LS.set('rs-tw', TW); EE = EE0 = null; pintaEnv(); toast('Precios de envío guardados. El carro de la tienda los usa en unos minutos.', 5000);
   } catch (e) { toast('No se pudo guardar: ' + e.message, 6000); b.disabled = false; b.textContent = 'GUARDAR PRECIOS DE ENVÍO' }
 }
