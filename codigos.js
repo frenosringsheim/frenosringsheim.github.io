@@ -347,7 +347,7 @@ function bqAgregar() {
     if (ex) { g.opciones.forEach(o => { if (!ex.opciones.some(y => y.sku && y.sku === o.sku)) { ex.opciones.push(o); n++ } }); ex.opciones = ex.opciones.filter(o => o.nombre || o.precio) }
     else { Q.grupos.push(g); n += g.opciones.length } }
   Q.grupos = Q.grupos.filter(g => g.opciones.length);
-  BQS.e = { user: {} }; PINTA.editar(); toast(n ? `Listo, agregué ${n} calidad${n === 1 ? '' : 'es'}` : 'Esas calidades ya estaban en la cotización');
+  BQS.e = { user: {} }; PINTA.editar(); envProd(); toast(n ? `Listo, agregué ${n} calidad${n === 1 ? '' : 'es'}` : 'Esas calidades ya estaban en la cotización');
 }
 { const _ed = PINTA.editar; PINTA.editar = () => {
   _ed();
