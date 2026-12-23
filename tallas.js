@@ -6,7 +6,7 @@
 //   Cada litro de líquido de frenos cuenta como un juego de pastillas, menos el primero si el pedido lleva pastillas: ese va en la misma caja sin sumar.
 (G => {
   const norm = t => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase();
-  const DISCOS = /DISCO|TAMBOR/, PASTILLAS = /PASTILL|PATIN|BALATA|ZAPATA/, LIQUIDO = /LIQUIDO|DOT ?[345]/;
+  const DISCOS = /DISCO|TAMBOR/, PASTILLAS = /PASTILL|PATIN|BALATA|ZAPATA/, LIQUIDO = /LIQUIDO|DOT ?[345]|\bATE-SL/;
   // L = [{titulo, tipo, cant}]: el título manda; si no dice qué es, se usa el tipo. Lo que no se reconoce cuenta como un juego de pastillas.
   // Devuelve lo contado, las cajas (S, M, L), cuántos bultos son y k, la forma corta: 'M', '2L', 'L+S' ('' = sin productos).
   function caja(L) {

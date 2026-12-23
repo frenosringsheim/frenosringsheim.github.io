@@ -460,13 +460,16 @@ function pwACot(id) {
 }
 // Arma la cotización con los productos de un pedido web o de un carro abandonado.
 function pedidoACot(p, extra) {
-  const skuDe = {}; INVU().forEach(c => c.cal.forEach(x => skuDe[c.cod + '|' + String(x.marca).toLowerCase()] = x));
+  // Dos filas con el mismo código y marca: la planilla manda el SKU exacto (i.sku). Sin él, vale la más barata, igual que en la tienda.
+  const skuDe = {}, porSku = {}; INVU().forEach(c => c.cal.forEach(x => { const k = c.cod + '|' + String(x.marca).toLowerCase(); porSku[x.sku] = x; if (!skuDe[k] || x.precio < skuDe[k].precio) skuDe[k] = x }));
   const gs = {}; // cada producto del pedido es un producto aparte (no son calidades alternativas)
-  for (const i of p.items || []) {
+  for (const i0 of p.items || []) {
+    // El líquido ATE está solo en la web y llega con su código como nombre.
+    const i = /^ATE-SL/i.test(i0.cod) ? Object.assign({}, i0, { categoria: 'liquido' }) : i0;
     const pos = /tras/i.test(i.nombre) ? 'tras' : /delant/i.test(i.nombre) ? 'del' : ''; const m = /discos|tambores|patines/.test(i.categoria);
     const tit = (TIT_PW[i.categoria] || i.nombre) + (pos ? ' ' + (pos === 'tras' ? (m ? 'traseros' : 'traseras') : (m ? 'delanteros' : 'delanteras')) : '') + (i.categoria === 'discos' || i.categoria === 'tambores' ? ' · par' : '');
-    const s = skuDe[i.cod + '|' + String(i.marca).toLowerCase()] || {};
-    (gs[i.cod + '|' + i.marca] = gs[i.cod + '|' + i.marca] || { titulo: tit, tipo: i.categoria || 'otros', opciones: [] }).opciones.push({ nombre: (i.marca + (i.cant > 1 ? ' (x' + i.cant + ')' : '')).toUpperCase(), sku: s.sku || '', codigo: i.cod, descripcion: i.nombre, neto: (s.neto || Math.round(i.precio / (1 + IVA() / 100))) * i.cant, precio: i.precio * i.cant });
+    const s = porSku[i.sku] || skuDe[i.cod + '|' + String(i.marca).toLowerCase()] || {}, kg = i.cod + '|' + i.marca + '|' + (i.v || '');
+    (gs[kg] = gs[kg] || { titulo: tit, tipo: i.categoria || 'otros', opciones: [] }).opciones.push({ nombre: (i.marca + (i.cant > 1 ? ' (x' + i.cant + ')' : '')).toUpperCase(), sku: s.sku || '', codigo: i.cod, descripcion: i.nombre, neto: (s.neto || Math.round(i.precio / (1 + IVA() / 100))) * i.cant, precio: i.precio * i.cant });
   }
   const v = String(p.vehiculo || '').toUpperCase().split(' ');
   Q = Object.assign({ num: null, estado: 'Abierta', origen: 'web', vehiculo: { patente: p.patente, marca: v[0] || '', modelo: v.slice(1, -1).join(' ') || '', anio: /^\d{4}$/.test(v[v.length - 1]) ? v[v.length - 1] : '' }, grupos: Object.values(gs), cliente: p.nombre || '', telefono: p.wa || '', descuento: 0, despacho: envioWeb(p.comuna), carrito: '' }, extra);

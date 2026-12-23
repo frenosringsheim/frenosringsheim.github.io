@@ -121,7 +121,7 @@ const TIPOS=[
  {k:'discos',re:/DISCO/,t:'Discos de freno',f:0,par:1,o:2},
  {k:'tambores',re:/TAMBOR/,t:'Tambores de freno',f:0,par:1,o:3},
  {k:'patines',re:/PATIN|BALATA|ZAPATA/,t:'Patines de freno',f:0,par:0,o:4},
- {k:'liquido',re:/LIQUIDO|DOT ?[345]/,t:'Líquido de frenos',f:0,par:0,o:6,sinPos:1},
+ {k:'liquido',re:/LIQUIDO|DOT ?[345]|\bATE-SL/,t:'Líquido de frenos',f:0,par:0,o:6,sinPos:1},
 ];
 const IVA=()=>Number(AJ().iva)||19;
 // Neto + IVA, redondeado siempre hacia arriba a la centena (tolera 1,2 pesos de redondeo del proveedor).
