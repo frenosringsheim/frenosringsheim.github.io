@@ -61,7 +61,7 @@ async function bajarTienda() {
 
 // ---------- Portadas automáticas según marca + tipo ----------
 const URL_PORTADAS = 'img/productos/';
-const PORTADA = { 'gtx gold ceramic|pastillas': 'gtx-gold-ceramic-pastillas', 'gtx|pastillas': 'ital-brakes-gtx-pastillas', 'gtx classic|pastillas': 'ital-brakes-gtx-pastillas', 'gtx silver ceramic|pastillas': 'ital-brakes-gtx-pastillas', 'gtx|discos': 'gtx-discos', 'gtx|tambores': 'gtx-discos', 'gtx|patines': 'gtx-patines', 'pm|pastillas': 'pm-pastillas', 'pm|discos': 'pm-discos', 'pm|tambores': 'pm-discos', 'brembo|pastillas': 'brembo-pastillas', 'brembo|discos': 'brembo-discos', 'ap|pastillas': 'ap-pastillas' };
+const PORTADA = { 'gtx gold ceramic|pastillas': 'gtx-gold-ceramic-pastillas', 'gtx|pastillas': 'ital-brakes-gtx-pastillas', 'gtx classic|pastillas': 'ital-brakes-gtx-pastillas', 'gtx silver ceramic|pastillas': 'ital-brakes-gtx-pastillas', 'gtx|discos': 'gtx-discos', 'gtx high carbon|discos': 'gtx-discos', 'gtx|tambores': 'gtx-discos', 'gtx|patines': 'gtx-patines', 'pm|pastillas': 'pm-pastillas', 'pm|discos': 'pm-discos', 'pm|tambores': 'pm-discos', 'brembo|pastillas': 'brembo-pastillas', 'brembo|discos': 'brembo-discos', 'ap|pastillas': 'ap-pastillas' };
 const marcaReal = m => { const n = String(m || '').toLowerCase().replace(/ital[- ]?brakes?\s*/, '').trim(); return n || String(m || '').toLowerCase() };
 const portada = (marca, tipo) => { const k = PORTADA[marcaReal(marca) + '|' + String(tipo || '').toLowerCase()]; return k ? URL_PORTADAS + k + '.jpg' : '' };
 const tipoTxt = (t, pos) => { const b = { pastillas: 'Pastillas', discos: 'Discos', tambores: 'Tambores', patines: 'Patines', liquido: 'Líquido' }[String(t).toLowerCase()] || (t || 'Producto'); if (!pos) return b; const m = /discos|tambores|patines/i.test(t); return b + ' ' + (/^tras/i.test(pos) ? (m ? 'traseros' : 'traseras') : (m ? 'delanteros' : 'delanteras')) };
@@ -188,14 +188,46 @@ async function subeFoto(inp, que) {
 
 // ---------- Cargar lista de precios ----------
 // Lee el mismo formato del carrito del proveedor. Los autos salen de la descripción.
+// Entiende "DISCO DE FRENO DELANTERO AUDI A6 1.8 TFSI 14- / 2.0TDI 12-" y la forma corta "D.FR.AUDI A3 05-13/ GOLF V -10/ ... DEL.".
+// Cada tramo entre "/" puede traer solo el modelo (la marca se busca en tu inventario) o solo el motor (mismo modelo del tramo anterior).
+const AUTO_MARCAS = ['ACURA', 'ALFA ROMEO', 'AUDI', 'BAIC', 'BMW', 'BRILLIANCE', 'BYD', 'CADILLAC', 'CHANGAN', 'CHERY', 'CHEVROLET', 'CHRYSLER', 'CITROEN', 'CUPRA', 'DAIHATSU', 'DFSK', 'DODGE', 'DONGFENG', 'DS', 'EXEED', 'FAW', 'FIAT', 'FORD', 'FOTON', 'GAC', 'GEELY', 'GREAT WALL', 'HAVAL', 'HONDA', 'HYUNDAI', 'INFINITI', 'ISUZU', 'IVECO', 'JAC', 'JAGUAR', 'JEEP', 'JETOUR', 'KIA', 'LAND ROVER', 'LEXUS', 'LIFAN', 'MAHINDRA', 'MAXUS', 'MAZDA', 'MERCEDES BENZ', 'MERCEDES', 'MG', 'MINI', 'MITSUBISHI', 'NISSAN', 'OMODA', 'OPEL', 'PEUGEOT', 'PORSCHE', 'RAM', 'RENAULT', 'SAMSUNG', 'SEAT', 'SKODA', 'SSANGYONG', 'SUBARU', 'SUZUKI', 'TOYOTA', 'VOLKSWAGEN', 'VOLVO', 'VW'];
+// Marca de un modelo que viene suelto, según la Compatibilidad que ya tienes. Si calza con la marca anterior, se queda esa.
+function marcaDeModelo(mod, antes) {
+  const w = norm(mod).split(/[\s(]/)[0], ms = new Set();
+  ((typeof TW !== 'undefined' && TW.compat) || []).forEach(c => { if (norm(c[2]).split(/[\s(]/)[0] === w) ms.add(norm(c[1])) });
+  if (w === 'GOLF' || w === 'SCIROCCO') return 'VOLKSWAGEN';
+  return !ms.size || ms.has(antes) ? antes : ms.size === 1 ? [...ms][0] : antes;
+}
 function autosDe(desc) {
-  let s = String(desc || '').toUpperCase().replace(/^.*?\b(DELANTER[OA]S?|TRASER[OA]S?|POSTERIOR(ES)?)\b/, '');
-  const out = [];
-  s.split('/').forEach(seg => { seg = seg.replace(/\b\d{2,3}\s*MM\b/g, ' ').replace(/\b\d\.\d\s*L?\b|\bV\d\b|\bT\/A\b/g, ' ').trim(); if (!seg) return;
-    const m = seg.match(/^(.*?)\s+(\d{2}|\d{4})\s*-?\s*(?:(\d{2}|\d{4}))?\s*$/); const anio = y => !y ? '' : y.length === 2 ? (Number(y) > 50 ? 1900 : 2000) + Number(y) : Number(y);
-    const nom = (m ? m[1] : seg).trim().split(/\s+/); if (nom.length < 2) return;
-    const tc = w => w.length <= 3 && /\d/.test(w) ? w : w.charAt(0) + w.slice(1).toLowerCase();
-    out.push([tc(nom[0]), nom.slice(1).map(tc).join(' '), m ? anio(m[2]) : '', m ? anio(m[3]) : '', '']) });
+  const anio = y => !y ? '' : y.length === 2 ? (Number(y) > 50 ? 1900 : 2000) + Number(y) : Number(y);
+  const tc = w => /^[IVX]+$/.test(w) || /^(TFSI|TSI|TDI|FSI|GTI|SW|HB)$/.test(w) || (w.length <= 3 && /\d/.test(w)) || /^\(/.test(w) ? w : w.charAt(0) + w.slice(1).toLowerCase();
+  let s = String(desc || '').toUpperCase()
+    .replace(/^\s*(?:(?:PASTILLAS?|DISCOS?|TAMBOR(?:ES)?|PATIN(?:ES)?|BALATAS?)(?:\s+(?:DE\s+)?FRENOS?)?|(?:PAST?|D)\.\s*FR\.?)\s*/, '')
+    .replace(/^.*?\b(DELANTER[OA]S?|TRASER[OA]S?|POSTERIOR(ES)?)\b(?=.*[A-Z])/, ' ')
+    .replace(/\b(DEL|TRAS|POST|DELANTER[OA]S?|TRASER[OA]S?)\b\.?/g, ' ').replace(/\b\d{2,3}\s*MM\b/g, ' ').replace(/\bV\d\b|\bT\/A\b/g, ' ')
+    .replace(/([A-Z]{4,})(\d{2}-)/g, '$1 $2')            // SCIROCCO08-17
+    .replace(/(^|\s)(\d{2})\/(\d{2})(?=\s|$)/g, '$1$2-$3') // 16/23 son años
+    .replace(/(\d\.\d)\s*L?(?=[A-Z\s]|$)/g, '$1 ');       // 2.0TDI
+  const out = []; let marca = '', modelo = '';
+  s.split('/').forEach(seg => {
+    seg = seg.replace(/\s+/g, ' ').trim(); if (!seg) return;
+    const mk = AUTO_MARCAS.find(m => seg === m || seg.startsWith(m + ' '));
+    if (mk) { marca = mk === 'VW' ? 'VOLKSWAGEN' : mk; seg = seg.slice(mk.length).trim(); modelo = '' }
+    // Años: "05-13", "14-", "-10", "2016" o "16" al final.
+    const AN = /(?:^|\s)(?:(\d{4}|\d{2})\s?-\s?(\d{4}|\d{2})?|-\s?(\d{4}|\d{2})|((?:19|20)\d{2}|\d{2}(?=$)))(?=\s|$)/g;
+    const grupos = []; let fin = 0, m;
+    while ((m = AN.exec(seg))) { grupos.push([seg.slice(fin, m.index).trim(), anio(m[1] || m[4]), anio(m[2] || m[3])]); fin = AN.lastIndex }
+    if (!grupos.length) grupos.push([seg, '', '']);
+    grupos.forEach(([txt, d, h], i) => {
+      const k = txt.search(/(^|\s)\d\.\d(\s|$)/), nom = (k < 0 ? txt : txt.slice(0, k)).trim(), mot = k < 0 ? '' : txt.slice(k).trim();
+      if (nom) { if (!i && !mk) marca = marca ? marcaDeModelo(nom, marca) : ''; modelo = nom }
+      if (!marca && !mk && modelo) { const p = modelo.split(' '); if (p.length < 2) return; marca = p[0]; modelo = p.slice(1).join(' ') }
+      if (!marca || !modelo) return;
+      // "2.0 3.0" son dos motores: una fila para cada uno.
+      const motores = mot ? mot.split(/\s+(?=\d\.\d)/) : [''];
+      motores.forEach(x => out.push([marca, (modelo + ' ' + x).trim()].map(t => t.split(' ').map(tc).join(' ')).concat(d, h, '')));
+    });
+  });
   return out;
 }
 let LISTA = [];
@@ -211,8 +243,10 @@ function revisaLista() {
   if (!r.items) return toast('No encontré productos. Revisa que el texto tenga las líneas "SKU:"', 4500);
   LISTA = []; r.grupos.forEach(g => g.opciones.forEach(o => LISTA.push({ codigo: o.codigo, sku: o.sku, marca: o.nombre, descripcion: o.descripcion, tipo: g.tipo, pos: /tras/i.test(g.titulo) ? 'Trasera' : /delant/i.test(g.titulo) ? 'Delantera' : '', neto: o.neto, precio: o.precio, compat: autosDe(o.descripcion) })));
   const ya = new Set(INVU().flatMap(c => c.cal.map(x => x.sku)));
+  // Mismo código y marca con otro SKU (en tu inventario o en este listado): el cliente vería dos precios con el mismo nombre.
+  const otroSku = x => { const k = norm(x.codigo + '|' + x.marca); return x.codigo ? [...INVU().flatMap(c => c.cal.map(y => ({ sku: y.sku, k: norm(c.cod + '|' + y.marca) }))), ...LISTA.map(y => ({ sku: y.sku, k: norm(y.codigo + '|' + y.marca) }))].filter(y => y.k === k && y.sku !== x.sku).map(y => y.sku)[0] : '' };
   $('lres').innerHTML = `<p class="lab">Así lo leí (revisa)</p><div class="card" style="margin-top:0;padding:4px 10px 8px"><table class="tb"><tr><th>Código · SKU</th><th>Calidad</th><th>Neto</th><th>Venta</th><th>Autos</th></tr>
-  ${LISTA.map(x => `<tr><td><b>${esc(x.codigo || '—')}</b><br><small style="color:#7a7e84">${esc(x.sku)}</small>${ya.has(x.sku) ? '<br><small style="color:#8a6100">ya está: actualiza precio</small>' : ''}</td><td>${esc(x.marca)}</td><td>${fmt(x.neto)}${PAR(x.tipo) ? '<br><small style="color:#8a6100">par (2 x ' + fmt(x.neto / 2) + ')</small>' : ''}</td><td><b>${fmt(x.precio)}</b></td><td style="font-size:12.5px">${esc(x.compat.map(c => c[0] + ' ' + c[1] + (c[2] ? ' ' + c[2] + '+' : '')).join(' · ') || '—')}</td></tr>`).join('')}</table></div>
+  ${LISTA.map(x => `<tr><td><b>${esc(x.codigo || '—')}</b><br><small style="color:#7a7e84">${esc(x.sku)}</small>${ya.has(x.sku) ? '<br><small style="color:#8a6100">ya está: actualiza precio</small>' : ''}${otroSku(x) ? `<br><small style="color:#b3121f">repetido: misma marca que ${esc(otroSku(x))}</small>` : ''}</td><td>${esc(x.marca)}</td><td>${fmt(x.neto)}${PAR(x.tipo) ? '<br><small style="color:#8a6100">par (2 x ' + fmt(x.neto / 2) + ')</small>' : ''}</td><td><b>${fmt(x.precio)}</b></td><td style="font-size:12.5px">${esc(x.compat.map(c => c[0] + ' ' + c[1] + (c[2] ? ' ' + c[2] + (c[3] ? '-' + c[3] : '+') : c[3] ? ' hasta ' + c[3] : '')).join(' · ') || '—')}</td></tr>`).join('')}</table></div>
   <button class="btn red" id="lbtn" onclick="cargaLista()">CARGAR ${LISTA.length} PRODUCTO${LISTA.length === 1 ? '' : 'S'} AL INVENTARIO</button>`;
 }
 async function cargaLista() {
