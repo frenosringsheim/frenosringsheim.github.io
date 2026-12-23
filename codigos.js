@@ -64,6 +64,8 @@ function bqCatalogo() {
     if (!c.cod || c.cod === 'SIN CÓDIGO') continue;
     const cal = c.cal.filter(x => x.sku).map(x => { const w = x.en ? precioWeb(x, x.dto, c.tipo || x.tipo) : { precio: Number(x.precio) || 0, pct: 0 }; // en la tienda: con su descuento, igual que la web
         return { sku: x.sku, marca: String(x.marca || '').trim(), neto: Number(x.neto) || 0, precio: w.precio, normal: Number(x.precio) || 0, pct: w.pct, en: !!x.en } })
+      // Dos filas con la misma marca: si una está oculta en la web y la otra no, solo se ofrece la visible.
+      .filter((x, i, L) => x.en || !L.some(y => y.en && norm(y.marca) === norm(x.marca)))
       .sort((a, b) => (a.precio || 9e9) - (b.precio || 9e9));
     const tipo = bqTipo(c.tipo || (c.cal[0] && c.cal[0].tipo) || (/DISCO/i.test(c.cal[0] && c.cal[0].descripcion) ? 'discos' : 'pastillas'));
     const comp = c.comp.length ? c.comp.map(x => [x[0], x[1], Number(x[2]) || '', Number(x[3]) || '']) : [...c.vehCot].map(v => { const p = v.split(' '); const y = /^\d{4}$/.test(p[p.length - 1]) ? p.pop() : ''; return [p[0] || '', p.slice(1).join(' '), y, y] });
