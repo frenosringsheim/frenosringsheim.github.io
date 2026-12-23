@@ -460,8 +460,8 @@ function pwACot(id) {
 }
 // Arma la cotización con los productos de un pedido web o de un carro abandonado.
 function pedidoACot(p, extra) {
-  // Dos filas con el mismo código y marca: la planilla manda el SKU exacto (i.sku). Sin él, vale la más barata, igual que en la tienda.
-  const skuDe = {}, porSku = {}; INVU().forEach(c => c.cal.forEach(x => { const k = c.cod + '|' + String(x.marca).toLowerCase(); porSku[x.sku] = x; if (!skuDe[k] || x.precio < skuDe[k].precio) skuDe[k] = x }));
+  // Dos filas con el mismo código y marca: la planilla manda el SKU exacto (i.sku). Sin él, vale la visible en la tienda; si hay dos, la más barata.
+  const skuDe = {}, porSku = {}; INVU().forEach(c => c.cal.forEach(x => { const k = c.cod + '|' + String(x.marca).toLowerCase(); porSku[x.sku] = x; const y = skuDe[k]; if (!y || (x.en && !y.en) || (x.en === y.en && x.precio < y.precio)) skuDe[k] = x }));
   const gs = {}; // cada producto del pedido es un producto aparte (no son calidades alternativas)
   for (const i0 of p.items || []) {
     // El líquido ATE está solo en la web y llega con su código como nombre.
