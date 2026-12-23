@@ -1,6 +1,6 @@
 // Guarda la app en el equipo para que abra al instante, incluso sin internet.
-const V='rs-v57';
-const ARCHIVOS=['./','index.html','app.css?v=26','tallas.js?v=4','app.js?v=39','tienda.js?v=20','codigos.js?v=7','avisos.js?v=3','pagos.js?v=1','docs.js?v=9','linkpago.js?v=5','seguimiento.js?v=4','clientes.js?v=2','manifest.json','img/logo.png','img/marca.jpg','img/fondo.jpg','img/apple-touch-icon.png','img/favicon.png','img/icon-192.png','lib/html2canvas.min.js','lib/jspdf.umd.min.js',
+const V='rs-v58';
+const ARCHIVOS=['./','index.html','app.css?v=27','tallas.js?v=4','app.js?v=39','tienda.js?v=20','codigos.js?v=7','avisos.js?v=3','pagos.js?v=1','docs.js?v=9','linkpago.js?v=5','seguimiento.js?v=4','clientes.js?v=2','reporte.js?v=1','manifest.json','img/logo.png','img/marca.jpg','img/fondo.jpg','img/apple-touch-icon.png','img/favicon.png','img/icon-192.png','lib/html2canvas.min.js','lib/jspdf.umd.min.js',
  'fonts/Barlow-400.woff2','fonts/Barlow-500.woff2','fonts/Barlow-600.woff2','fonts/Barlow-700.woff2','fonts/BarlowCondensed-600.woff2','fonts/BarlowCondensed-700.woff2','fonts/BarlowCondensed-800.woff2'];
 self.addEventListener('install',e=>{e.waitUntil(caches.open(V).then(c=>c.addAll(ARCHIVOS.map(u=>new Request(u,{cache:'reload'})))).then(()=>self.skipWaiting()))});
 self.addEventListener('activate',e=>{e.waitUntil(caches.keys().then(ks=>Promise.all(ks.filter(k=>k!==V).map(k=>caches.delete(k)))).then(()=>self.clients.claim()))});
