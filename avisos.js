@@ -4,7 +4,7 @@
 // - Ajustes > "Avisos en este equipo": activar, probar y quitar.
 // - Los equipos que reciben avisos se guardan en la planilla (Ajustes > pushSubs).
 // - El puente de la tienda avisa cuando entra un pedido web (Cloudflare manda el aviso).
-// - Tocar un aviso abre la app en la pantalla del pedido (?ir=lista&f=Web).
+// - Tocar un aviso de pedido abre "Tienda web" (?ir=lista&f=Web).
 // En iPhone funciona con la app agregada a la pantalla de inicio (iOS 16.4 o más).
 // =====================================================================
 const PUSH_OK = () => 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
@@ -49,7 +49,11 @@ async function pintaAvisos() {
 { const _aj = PINTA.ajustes; PINTA.ajustes = () => { _aj(); const lab = [...document.querySelectorAll('#view .lab')].find(x => x.textContent === 'Este equipo');
   if (lab) lab.insertAdjacentHTML('beforebegin', '<p class="lab">Avisos</p><div id="avbox"></div>'); pintaAvisos() } }
 // Al tocar un aviso: abre la pantalla que dice el aviso.
-function irDesdeAviso(u) { try { const p = new URL(u, location.href).searchParams; const v = p.get('ir'); if (!v || !PINTA[v]) return; if (p.get('f')) FILTRO = p.get('f'); ir(v) } catch (e) {} }
+function irDesdeAviso(u) { try { const p = new URL(u, location.href).searchParams; const v = p.get('ir'), f = p.get('f'); if (!v || !PINTA[v]) return;
+  // Los avisos de pedidos y carros apuntan a la lista: ahora viven en "Tienda web".
+  if (v === 'lista' && (f === 'Web' || f === 'Carros' || (f === 'Pendientes' && PWNUEVOS().length))) return ir('web');
+  if (v === 'lista' && f === 'Vendida') return ir('ventas');
+  if (f) FILTRO = f; ir(v) } catch (e) {} }
 if (PUSH_OK()) navigator.serviceWorker.addEventListener('message', e => { if (e.data && e.data.tipo === 'aviso') { if (typeof bajarTienda === 'function') bajarTienda().then(() => irDesdeAviso(e.data.url)); else irDesdeAviso(e.data.url) } });
 if (new URLSearchParams(location.search).get('ir')) { const u = location.href; history.replaceState(null, '', location.pathname); setTimeout(() => irDesdeAviso(u), 300); if (typeof bajarTienda === 'function') bajarTienda().then(() => irDesdeAviso(u)) }
 if (VISTA === 'ajustes') PINTA.ajustes();

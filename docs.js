@@ -116,5 +116,5 @@ function ponPagado(n, pago) {
   toast('Orden ' + Q.venta.orden + ' marcada como PAGADA' + (pago === 'Link de pago' && !num(Q.venta.recibido) ? '. Para descontar la comisión, anota el monto recibido en la orden de venta.' : ''), 5000); repintaVentas();
 }
 function repintaVentas() {
-  if ($('ll') && typeof pintaL === 'function') pintaL(); else if (PINTA.ventas) PINTA.ventas();
+  if (VISTA === 'ventas') pintaVentas(); else if (VISTA === 'lista') pintaL();
 }
