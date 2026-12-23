@@ -3,7 +3,7 @@
 // Frenos Ringsheim · Cotizador · Reporte del mes (archivo agregado)
 // - Vive en Finanzas, junto a las cuentas: qué se vende más, qué deja más ganancia y qué se cotizó y no se vendió.
 // - Se arma solo con las cotizaciones y ventas del mes elegido. No guarda nada.
-// - La ganancia es la misma de Finanzas (en caja, solo ventas pagadas), pero por producto: sin envío ni comisión del link.
+// - La ganancia es la misma de Finanzas (en caja, solo ventas pagadas), pero por producto: sin envío ni comisión del link. El costo de una garantía se resta a su producto.
 // =====================================================================
 let FVER = 'cuentas', RTODO = false;
 const REP_FILAS = 8; // cuántos "no vendidos" se muestran antes de "Ver todos"
@@ -17,22 +17,29 @@ const marcaDe = nombre => limpio(String(nombre || '').replace(/\(\s*X\s*\d+\s*\)
 const unidadesDe = (tipo, nombre) => tipo === 'discos' || tipo === 'tambores' ? Math.max(1, Math.round(cantDe({ nombre }) / 2)) : cantDe({ nombre }) || 1;
 
 // ---------- Cálculo ----------
+const nomProd = l => limpio((NOM_TIPO[tipoDe(l)] || tituloCorto(l.titulo)) + ' ' + marcaDe(l.nombre));
 // Lo vendido, junto por tipo y marca ("Pastillas GTX CLASSIC"), con sus códigos debajo.
 function reporteVendido(m) {
   const P = {}; let unidades = 0, sinCosto = 0, porCobrar = 0;
   for (const { c, T } of resumen(m).V) {
     const pg = pagado(c); if (!pg) porCobrar++;
     for (const l of T.L) {
-      const tipo = tipoDe(l), marca = marcaDe(l.nombre), nom = limpio((NOM_TIPO[tipo] || tituloCorto(l.titulo)) + ' ' + marca), k = norm(nom), u = unidadesDe(tipo, l.nombre);
-      const p = P[k] = P[k] || { nom, n: 0, cobrado: 0, gan: 0, ganN: 0, cods: {} };
+      const tipo = tipoDe(l), nom = nomProd(l), k = norm(nom), u = unidadesDe(tipo, l.nombre);
+      const p = P[k] = P[k] || { nom, n: 0, cobrado: 0, gan: 0, ganN: 0, dev: 0, cods: {} };
       p.n += u; unidades += u; const cod = l.codigo || l.sku; if (cod) p.cods[cod] = (p.cods[cod] || 0) + u;
       if (!pg) continue;
       if (!l.costo) { sinCosto++; continue }
       p.gan += l.precio - Math.round(l.costo * (1 + IVA() / 100)); p.ganN += u; p.cobrado += l.precio;
     }
   }
+  // Garantías resueltas en el mes: su costo baja la ganancia de la pieza. Si no calza con un solo producto de la lista, va aparte.
+  let casos = 0;
+  for (const { k } of casosMes(m)) {
+    const cs = costoCaso(k), p = k.piezas.length === 1 && P[norm(nomProd({ titulo: k.piezas[0].t, nombre: k.piezas[0].n }))];
+    if (p && p.ganN) { p.gan -= cs; p.dev += cs } else casos += cs;
+  }
   const L = Object.values(P);
-  return { unidades, sinCosto, porCobrar,
+  return { unidades, sinCosto, porCobrar, casos,
     masV: L.slice().sort((a, b) => b.n - a.n || b.gan - a.gan),
     masG: L.filter(p => p.ganN).sort((a, b) => b.gan - a.gan) };
 }
@@ -76,8 +83,8 @@ function pintaReporte() {
   titulo('FINANZAS', 'Reporte del mes · solo para ti');
   const mxV = Math.max(1, ...S.masV.map(p => p.n)), mxG = Math.max(1, ...S.masG.map(p => p.gan));
   const vend = S.masV.map(p => `<div class="rf"><div><b>${esc(p.nom)}</b><span>${p.n}</span></div>${barra(p.n, mxV, 'v')}<small>${codsRep(p) || 'Sin código guardado'}</small></div>`).join('');
-  const gana = S.masG.map(p => `<div class="rf"><div><b>${esc(p.nom)}</b><span${p.gan < 0 ? ' class="neg"' : ''}>${fmt(p.gan)}</span></div>${barra(p.gan, mxG, 'g')}<small>${p.gan < 0 ? 'Pierdes plata' : `De cada $1.000 te quedan <b>${fmt(p.gan / p.cobrado * 1000)}</b>`}${p.ganN > 1 ? ` · ${fmt(p.gan / p.ganN)} cada una` : ''}</small></div>`).join('');
-  const avG = [S.porCobrar ? plural(S.porCobrar, 'venta por cobrar todavía no suma', 'ventas por cobrar todavía no suman') + '.' : '', S.sinCosto ? `Falta tu costo en ${plural(S.sinCosto, 'producto', 'productos')}.` : ''].filter(Boolean).join(' ');
+  const gana = S.masG.map(p => `<div class="rf"><div><b>${esc(p.nom)}</b><span${p.gan < 0 ? ' class="neg"' : ''}>${fmt(p.gan)}</span></div>${barra(p.gan, mxG, 'g')}<small>${p.gan < 0 ? 'Pierdes plata' : `De cada $1.000 te quedan <b>${fmt(p.gan / p.cobrado * 1000)}</b>`}${p.ganN > 1 ? ` · ${fmt(p.gan / p.ganN)} cada una` : ''}</small>${p.dev ? `<small>Garantías: <b>${fmt(-p.dev)}</b>, ya incluido</small>` : ''}</div>`).join('');
+  const avG = [S.porCobrar ? plural(S.porCobrar, 'venta por cobrar todavía no suma', 'ventas por cobrar todavía no suman') + '.' : '', S.sinCosto ? `Falta tu costo en ${plural(S.sinCosto, 'producto', 'productos')}.` : '', S.casos ? `Otras garantías del mes: ${fmt(-S.casos)}, no están en esta lista.` : ''].filter(Boolean).join(' ');
   const filas = RTODO ? K.filas : K.filas.slice(0, REP_FILAS);
   const noV = filas.map(f => `<div class="rf rno" onclick="abrir(${f.num})"><div><b>${esc(f.tit)}</b><span>${f.min === f.max ? fmt(f.min) : fmt(f.min) + ' a ' + fmt(f.max)}</span></div>
    <small>${f.veces > 1 ? `<b class="rvz">Cotizada ${f.veces} veces</b> · la última: ` : ''}${esc([f.auto || 'Sin auto anotado', f.cli].filter(Boolean).join(' · '))}</small>

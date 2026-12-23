@@ -239,6 +239,13 @@ body.inicio .top{display:none}
 .cauto{padding:12px 14px;margin:0 0 10px}.cauto.toca{border-left:4px solid #b30d29}.cah{display:flex;justify-content:space-between;align-items:baseline;gap:10px}.cah b{font:800 18px/1.2 'Barlow Condensed';letter-spacing:.02em}.cah span{font-weight:700;color:#55595f;white-space:nowrap}
 .cpz{display:flex;justify-content:space-between;align-items:flex-start;gap:8px;margin-top:9px;padding-top:9px;border-top:1px solid #eef0f2;font-size:14.5px}.cpz>div{min-width:0;overflow-wrap:anywhere}.cpz small{display:block;font-size:12.5px;color:#55595f}.cpz a{color:var(--rojo);font-weight:700;cursor:pointer}.cpz .chip{margin:0;flex:none}
 @media(min-width:900px){.cgrid{grid-template-columns:repeat(auto-fill,minmax(290px,1fr))}.cdts{grid-template-columns:repeat(4,auto)}.cfic .btn{max-width:280px}}
+/* Garantías y cambios */
+.g-revisar{--c:#b36b00;--f:#fff4d6}.g-proveedor{--c:#1f5fa8;--f:#e3effb}.g-listo{--c:#1d8a4a;--f:#e3f4e9}
+.vt1>small{white-space:nowrap}.gnt{margin-top:5px}.gsal{display:flex;justify-content:space-between;align-items:baseline;gap:8px;margin-top:8px;font-size:14px;color:var(--c)}.gsal span{font-size:12.5px;color:#55595f}.gsal span b{color:#b30d29}
+.gchip{align-self:flex-start;display:inline-block;margin-top:8px;background:var(--f);color:var(--c);border:1px solid var(--c);border-radius:8px;padding:2px 9px;font-size:12.5px;font-weight:700;cursor:pointer}
+.gcas .opt button{min-width:0;flex:1 1 40%;font-size:14px;padding:9px 6px}.gven{display:block;width:100%;text-align:left;border:1px solid var(--borde);border-radius:10px;background:#fff;padding:8px 11px;margin-top:6px;cursor:pointer}.gven small{display:block;font-size:12.5px;color:#55595f}.gcos{margin:8px 2px 0;font-size:14px}.gcos b{color:#b30d29}
+.gnvo{margin-top:10px}.atj{grid-template-columns:repeat(4,1fr);gap:6px}.atj button{font-size:13px}
+@media(min-width:900px){.gnvo{margin:0;width:auto;flex:none;padding:11px 20px}}
 
 /* Finanzas > Reporte del mes */
 .rtab{margin:0 0 10px}.rtab button{min-width:0;padding:9px 6px}.rpoc{margin:0 0 10px;text-align:left}
