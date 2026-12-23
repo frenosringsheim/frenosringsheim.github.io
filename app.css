@@ -197,3 +197,23 @@ body.inicio .top{display:none}
 .paso+.acts{margin-top:10px;padding-top:10px;border-top:1px solid #eef0f2}
 .pfil{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-top:8px}.pfil button{border:1px solid #d5d8dc;border-radius:10px;background:#fff;padding:6px 2px;font:600 12px/1.2 Barlow;color:#55595f;cursor:pointer}.pfil b{display:block;font:800 19px/1.1 'Barlow Condensed';color:var(--graf)}.pfil .on{border-color:var(--rojo);background:#fdf1f3;color:var(--rojo)}.pfil .on b{color:var(--rojo)}
 .res .selloC:has(~.paso){top:44px}@media(max-width:600px){.res .selloC:has(~.paso){top:16px}}
+
+/* Pantalla Ventas: tarjetas compactas */
+.vgrid{display:grid;grid-template-columns:1fr;gap:10px}
+.e-comprar{--c:#b36b00;--f:#fff4d6}.vt{display:flex;flex-direction:column;min-width:0;background:rgba(255,255,255,.92);border:1px solid var(--borde);border-top:4px solid var(--c);border-radius:12px;padding:10px 12px;overflow-wrap:anywhere}
+.e-comprada{--c:#2563a8;--f:#e6f0fb}.e-enviada{--c:#6d46a8;--f:#f0eafa}.e-entregada{--c:#1d8a4a;--f:#e3f4e9}
+.vt small{display:block;font-size:12.5px;line-height:1.4;color:#55595f}
+.vt1{display:flex;justify-content:space-between;align-items:center;gap:6px}
+.est{background:var(--f);color:var(--c);border-radius:99px;padding:3px 10px;font-size:12.5px;font-weight:700;white-space:nowrap}
+.vpg{background:#c8102e;color:#fff;border-radius:99px;padding:3px 10px;font-size:12.5px;font-weight:700;white-space:nowrap}
+.vseg{display:flex;gap:4px;margin:8px 0}.vseg i{flex:1;height:4px;border-radius:9px;background:#e3e5e8}.vseg .x{background:var(--c)}
+.vnom{font-size:15.5px;line-height:1.25}
+.vpz{position:relative;flex:1;margin:6px 0;padding:6px 0;border-top:1px solid #eef0f2;border-bottom:1px solid #eef0f2}.vpz small+small{margin-top:4px}.vpz b{color:var(--graf);user-select:all;-webkit-user-select:all}
+.vpz small{position:relative}.vsello{position:absolute;right:2px;top:50%;transform:translateY(-50%) rotate(-12deg);border:3px double rgba(29,138,74,.38);color:rgba(29,138,74,.38);border-radius:8px;padding:2px 12px;font:800 27px/1 'Barlow Condensed';letter-spacing:.14em;pointer-events:none}
+.vpl{display:flex;justify-content:space-between;align-items:baseline;gap:6px;margin-top:auto}.vpl>b{font:800 20px 'Barlow Condensed'}.vpl span{font-size:12.5px;color:#55595f}.vpl span b{color:var(--verde)}.vpl em{font-style:normal;font-weight:700;color:#b30d29}
+.vgo{margin-top:8px;border:0;border-radius:9px;background:var(--graf);color:#fff;font-weight:700;font-size:14px;padding:9px;cursor:pointer}
+.vln{display:flex;flex-wrap:wrap;gap:4px 12px;margin-top:9px}.vln a{font-size:12.5px;font-weight:700;color:#3a3d42;text-decoration:underline;text-underline-offset:2px;cursor:pointer}
+.pfil button{border-top:4px solid var(--c)}.pfil button b{color:var(--c)}.pfil .on{border-color:var(--c);background:var(--f);color:var(--graf)}.pfil .on b{color:var(--c)}
+@media(min-width:900px){.vpz:has(.vsello){padding-bottom:52px}.vsello{top:auto;bottom:9px;transform:rotate(-8deg)}}
+@media(min-width:900px){.bd.vancha{max-width:1240px}.vgrid{grid-template-columns:repeat(auto-fill,minmax(245px,1fr))}
+.vdos{display:grid;grid-template-columns:1fr 1fr;gap:20px;align-items:start}}
