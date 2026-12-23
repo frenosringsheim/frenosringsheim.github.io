@@ -66,5 +66,13 @@ function preguntaLlego(n) { const c = buscar(n); enviarTexto(telCot(c), `${holaC
 // ---------- Inicio ----------
 // Cualquier cambio guardado desde Inicio (compré, envié, me pagó...) actualiza la lista al momento.
 { const _g = guardar; guardar = function (k, v) { _g(k, v); if (VISTA === 'inicio') setTimeout(repintaInicio) } }
-{ const _i = PINTA.inicio; PINTA.inicio = () => { _i(); const a = document.querySelector('#view .atj'); if (a) a.insertAdjacentHTML('afterend', `<div id="pend">${pendHTML()}</div>`) } }
+// En el computador va a dos columnas: pendientes y últimas cotizaciones a la izquierda, el mes a la derecha. En el celular, una sola columna.
+function ultimasHTML() {
+  const L = COTS().slice(0, 6); if (!L.length) return '';
+  return `<div class="ult"><div class="pdc"><b>Últimas cotizaciones</b><a onclick="FILTRO='Todas';ir('lista')">Ver todas</a></div><div class="card">${L.map(c => { const T = totales(c), v = esVenta(c), e = estadoDe(c), n = c.num;
+    return `<a class="ulf" onclick="${v ? `abrirNum(${n});ir('comprobante')` : `abrir(${n})`}"><b>N° ${n}</b><span>${esc(vehTxt(c.vehiculo) || 'Sin vehículo')}</span><span>${esc(c.cliente || '')}</span><small>${dmy(c.fecha).slice(0, 5)}</small><b>${v ? fmt(totVenta(c).total) : T.hay ? (T.unico ? '' : 'desde ') + fmt(T.total) : ''}</b><i class="chip ${CHIP[e]}">${e}</i></a>` }).join('')}</div></div>`;
+}
+{ const _i = PINTA.inicio; PINTA.inicio = () => { _i(); const bd = document.querySelector('#view .bd'), kp = bd && bd.querySelector('.kp'); if (!kp) return;
+  bd.classList.add('ini'); const m = document.createElement('div'), l = document.createElement('div'); m.className = 'inim'; l.className = 'inil';
+  m.innerHTML = `<div id="pend">${pendHTML()}</div>${ultimasHTML()}`; kp.before(m, l); l.append(kp, ...bd.querySelectorAll(':scope > .tbox')) } }
 if (VISTA === 'inicio') PINTA.inicio();
