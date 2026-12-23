@@ -43,7 +43,7 @@ function leerBloquesDiscos(paginas) {
         out.push({
           cod: code.length === 1 ? claveDisco(code[0].s) : '?', txt: code.length === 1 ? code[0].s : '', pag: ip + 1, tipo: (tit ? /^TAMBOR/.test(tit.s) : code.length === 1 && /^\*?T/.test(code[0].s)) ? 'tambores' : 'discos', pos: tit && !/DELANTER/.test(tit.s) && /TRASER|^TAMBOR/.test(tit.s) ? 'Trasera' : 'Delantera',
           med: { diam: n('Diametro') || n('Diámetro'), eje: n('Eje'), alto: n('Altura'), esp: n('Espesor'), min: n('Espesor Mínimo'), pernos: n('Nº Pernos'), mano: mano ? n(mano) : '' },
-          todas: mide.map(c => [nomMed(c), n(c)]).filter(x => x[1] && !/\s/.test(x[1])), // dos números juntos: columnas pegadas, no se guarda
+          todas: mide.map(c => [nomMed(c), n(c)]).filter(x => x[1] && !/\s|,\d{3}/.test(x[1])), // dos números juntos: columnas pegadas, no se guarda
           sol: sol && { x: sol.x0 - 5.5, y: f0.y + 2.8 }, notas: [...new Set(fs.flatMap(f => val(f, 'Notas')))],
           apps: fs.map(f => { const a = y => (/\d{4}/.exec(val(f, y).join(' ')) || [''])[0]; const P = c => val(f, c).join(' ').match(/P\d{3,4}/g) || [];
             return { modelo: uneLineas(f.v['Aplicación']), desde: +a('Año Desde') || '', hasta: +a('Año Hasta') || '', past: { del: P('Pastilla Delantera'), tras: P('Pastilla Trasera'), pat: patin ? val(f, patin).join(' ').match(/S\d{3,4}/g) || [] : [] } } }).filter(a => a.modelo)
@@ -54,7 +54,8 @@ function leerBloquesDiscos(paginas) {
   return out;
 }
 // "Diametro Interior" -> "diámetro interior", "Nº Pernos" -> "pernos", "⌀ Tambor" -> "diámetro tambor".
-const nomMed = c => c.replace(/[⌀Øø]/g, 'Diámetro').replace(/^N[º°o.]*\s*(de\s+)?/i, '').toLowerCase().replace(/diametro/g, 'diámetro').replace(/minimo/g, 'mínimo').replace(/maximo/g, 'máximo').replace(/\s+/g, ' ').trim();
+const nomMed = c => c.replace(/[⌀Øø]/g, 'Diámetro').replace(/^N[º°o.]*\s*(de\s+)?/i, '').toLowerCase().replace(/diametro/g, 'diámetro').replace(/minimo/g, 'mínimo').replace(/maximo/g, 'máximo').replace(/\s+/g, ' ').trim()
+  .replace(/^ancho$|^(ancho )?(de )?(la )?pista( de frenado)?$/, 'pista de frenado'); // así la llama Charlie en la ficha del tambor
 const mmDe = (n, v) => /^(pernos|agujeros|orificios|hoyos)/.test(n) || !/^[\d,]+$/.test(v) ? '' : ' mm';
 // Junta las líneas de una celda: "QUAT-" + "TRO" = "QUATTRO", "1.8-" + "1.8T" = "1.8-1.8T".
 function uneLineas(its) {
@@ -79,7 +80,7 @@ function autosCatalogo(texto, marca) {
 const bonitoAuto = s => s.trim().split(/\s+/).map(w => /\d/.test(w) || /^(TFSI|FSI|TSI|TDI|GLE|GTE|GT|TT|RS|GTI|SQ\d)$/i.test(w) || w.length <= 2 ? w.toUpperCase().replace(/^(\d\.\d)([IT])$/, (_, a, b) => a + (b === 'I' ? 'i' : 'T')) : w.charAt(0).toUpperCase() + w.slice(1).toLowerCase()).join(' ');
 // Medidas cortas (máx. 60 letras en la planilla) y detalle para la ficha de la tienda.
 const medDisco = m => m.diam ? [`Ø ${m.diam}${m.esp ? ' x ' + m.esp : ''} mm`, m.alto && `alto ${m.alto} mm`, m.pernos && `${m.pernos} pernos`].filter(Boolean).join(' · ') : '';
-const medTambor = t => { const q = r => (t.find(x => r.test(x[0]) && mmDe(...x)) || [])[1], d = q(/^diámetro/), a = t.find(x => /^(ancho|altura|alto)/.test(x[0])), p = (t.find(x => x[0] === 'pernos') || [])[1];
+const medTambor = t => { const q = r => (t.find(x => r.test(x[0]) && mmDe(...x)) || [])[1], d = q(/^diámetro/), a = t.find(x => /^(pista|ancho|altura|alto)/.test(x[0])), p = (t.find(x => x[0] === 'pernos') || [])[1];
   return d ? [`Ø ${d} mm`, a && `${a[0]} ${a[1]} mm`, p && `${p} pernos`].filter(Boolean).join(' · ').slice(0, 60) : '' };
 // En una sola frase: la planilla junta los saltos de línea. La tienda la separa en filas (medDisco en tienda/fuente/plantillas.js): si cambia aquí, cambia allá.
 const detTambor = t => t.length ? `Tambor: ${t.map(([n, v]) => n === 'pernos' ? `${v} pernos` : `${n} ${v}${mmDe(n, v)}`).join(', ')}. Antes de confirmar revisamos con tu patente que le quede a tu auto.` : '';
