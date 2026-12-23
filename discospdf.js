@@ -70,8 +70,8 @@ function autosCatalogo(texto, marca) {
 const bonitoAuto = s => s.trim().split(/\s+/).map(w => /\d/.test(w) || /^(TFSI|FSI|TSI|TDI|GLE|GTE|GT|TT|RS|GTI|SQ\d)$/i.test(w) || w.length <= 2 ? w.toUpperCase().replace(/^(\d\.\d)([IT])$/, (_, a, b) => a + (b === 'I' ? 'i' : 'T')) : w.charAt(0).toUpperCase() + w.slice(1).toLowerCase()).join(' ');
 // Medidas cortas (máx. 60 letras en la planilla) y detalle para la ficha de la tienda.
 const medDisco = m => m.diam ? [`Ø ${m.diam}${m.esp ? ' x ' + m.esp : ''} mm`, m.alto && `alto ${m.alto} mm`, m.pernos && `${m.pernos} pernos`].filter(Boolean).join(' · ') : '';
-// En una sola frase: la planilla junta los saltos de línea.
-const detDisco = (m, sv, tipo) => { if (!m.diam) return ''; const L = [`diámetro ${m.diam} mm`, m.esp && `espesor ${m.esp} mm${m.min ? ` (mínimo ${m.min} mm)` : ''}`, m.alto && `altura ${m.alto} mm`, m.eje && `centro (eje) ${m.eje} mm`, m.pernos && `${m.pernos} pernos`].filter(Boolean);
+// En una sola frase: la planilla junta los saltos de línea. La tienda la separa en filas (medDisco en tienda/fuente/plantillas.js): si cambia aquí, cambia allá.
+const detDisco = (m, sv, tipo) => { if (!m.diam) return ''; const L = [`diámetro ${m.diam} mm`, m.eje && `eje ${m.eje} mm`, m.alto && `altura ${m.alto} mm`, m.esp && `espesor ${m.esp} mm`, m.min && `espesor mínimo ${m.min} mm`, m.pernos && `${m.pernos} pernos`].filter(Boolean);
   return `${tipo === 'tambores' ? 'Tambor' : 'Disco' + (sv ? ' ' + sv.toLowerCase() : '')}: ${L.join(', ')}. Antes de confirmar revisamos con tu patente que le quede a tu auto.` };
 // Sólido o ventilado viene como dibujo: cuadrado lleno u ondas. Se mide cuánta tinta hay en esa celda.
 async function tipoDisco(doc, b, cache) {
@@ -102,7 +102,8 @@ async function armaDiscos(bloques, doc) {
     const desc = !c.desc || /^(Disco|Tambor)[a-zó ]*: diámetro /.test(c.desc) ? detDisco(b0.med, sv, b0.tipo) : c.desc;
     const lst = (n, S) => S.size ? `${n}: ${[...S].map(x => x + (tengo.has(claveDisco(x)) ? '' : ' (no la tienes)')).join(', ')}` : '';
     res.push({ b0, cod: c.cod, cat: b0.txt, pags: [...new Set(bs.map(b => b.pag))], c, tipo: b0.tipo, pos: b0.pos, medidas: medDisco(b0.med), desc, img: '', conDib: false, compat, quedan, antes: c.comp.length, ok: true,
-      det: [sv, b0.med.min && 'espesor mínimo ' + b0.med.min + ' mm', b0.med.eje && 'centro (eje) ' + b0.med.eje + ' mm', b0.notas.join(', ')].filter(Boolean).join(' · '),
+      filas: [['Diámetro', b0.med.diam, ' mm'], ['Eje', b0.med.eje, ' mm'], ['Altura', b0.med.alto, ' mm'], ['Espesor', b0.med.esp, ' mm'], ['Espesor mínimo', b0.med.min, ' mm'], ['N° de pernos', b0.med.pernos, ''], ['Sólido / Ventilado', sv, '']].map(([n, v, u]) => [n, v ? v + u : '—']),
+      det: b0.notas.length ? 'Nota: ' + b0.notas.join(', ') : '',
       past: [lst('Pastillas delanteras que calzan', past.del), lst('Pastillas traseras', past.tras)].filter(Boolean).join(' · '),
       comp0: c.comp.filter(x => norm(x[0]) === norm(CPDF.marca || '')).map(x => x[1] + (x[2] ? ' ' + x[2] + (x[3] ? '-' + x[3] : '+') : x[3] ? ' hasta ' + x[3] : '')) });
   }
