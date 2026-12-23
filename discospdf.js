@@ -9,7 +9,14 @@
 const claveDisco = c => String(c || '').toUpperCase().replace(/[\s*-]/g, '').replace(/^([A-Z]+)0+(?=\d)/, '$1');
 const COD_DISCO = /^\*?[A-Z]{1,2}\d{3,4}[A-Z]?$/;
 const TIT_DISCO = /^(DISCOS|TAMBORES)(?:\b|DE)/;
-const esCatalogoDiscos = pags => pags.some(p => p.some(t => t.r && t.s.trim() === 'CODIGO') && (p.some(t => t.r && /^Di[aá]metro/i.test(t.s.trim())) || p.some(t => !t.r && TIT_DISCO.test(t.s.trim()))));
+// Cada catálogo escribe sus encabezados a su manera ("CODIGO"/"CÓDIGO", "Sólido/…"/"Sól/Vent"). Aquí quedan todos con un solo nombre.
+const sinTilde = s => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/\s+/g, ' ').trim();
+const ENCAB = [[/^cod(igo)?s?\.?$/, 'CODIGO'], [/^aplicacion(es)?$/, 'Aplicación'], [/^ano desde$/, 'Año Desde'], [/^ano hasta$/, 'Año Hasta'], [/^diametro$/, 'Diametro'], [/^eje$/, 'Eje'], [/^altura$/, 'Altura'], [/^espesor$/, 'Espesor'], [/^espesor minimo$/, 'Espesor Mínimo'],
+  [/^minimo$/, 'Mínimo'], [/^maximo$/, 'Máximo'], [/^n[º°o.]* ?(de )?pernos$/, 'Nº Pernos'], [/^notas?$/, 'Notas'], [/^sol(ido)?\.? ?\/ ?vent(ilado)?\.?$/, 'Sólido/Ventilado']];
+const nomEncab = t => { const n = sinTilde(t), e = ENCAB.find(([r]) => r.test(n)); return e ? e[1] : t.trim() };
+const igualaEncab = items => items.map(i => i.r ? Object.assign({}, i, { s: nomEncab(i.s) }) : i);
+const esCatalogoDiscos = pags0 => esTablaDiscos(pags0.map(igualaEncab));
+const esTablaDiscos = pags => pags.some(p => p.some(t => t.r && t.s.trim() === 'CODIGO') && (p.some(t => t.r && /^Di[aá]metro/i.test(t.s.trim())) || p.some(t => !t.r && TIT_DISCO.test(t.s.trim()))));
 // Columnas del catálogo que no son medidas.
 const NO_MEDIDA = /^(CODIGO|Aplicaci|A[nñ]o |Notas|Pastilla|Disco|Patin|Pat[ií]n|Zapata|Tambor|S[oó]lido|Marca|$)/i;
 
@@ -32,7 +39,7 @@ function uneLetras(items) {
 function leerBloquesDiscos(paginas) {
   const out = [];
   paginas.forEach((items, ip) => {
-    items = items.filter(i => i.s.trim()).map(i => Object.assign({}, i, { s: i.s.trim() }));
+    items = igualaEncab(items).filter(i => i.s.trim()).map(i => Object.assign({}, i, { s: i.s.trim() }));
     const titulos = items.filter(i => !i.r && TIT_DISCO.test(i.s)).sort((a, b) => b.y - a.y);
     items.filter(i => i.r && i.s === 'CODIGO').sort((a, b) => b.y - a.y).forEach(H => {
       const tit = titulos.filter(t => t.y > H.y).pop(), prox = titulos.find(t => t.y < H.y);
@@ -83,6 +90,7 @@ function autosCatalogo(texto, marca) {
   if (!s.includes('(')) s = s.replace(/\s(\S+)\)/, ' ($1)');            // le falta abrir el paréntesis
   s = s.replace(/\s\d\d…\s*$/, ' ').replace(/(\d[.,]\d)([A-Z]{2,4})(quattro)?/i, '$1 $2 $3 ').replace(/^\s*D\.\s*FR\.?/i, ' ').replace(new RegExp('^\\s*' + String(marca || '-').replace(/\W/g, '.') + '\\s', 'i'), ' ')
     .replace(/\((.*?)\)/g, (_, x) => { x.split(/[.,\/\s-]+/).filter(Boolean).forEach(k => (/^[A-Z]\d$/.test(k) ? gen : cha).push(k)); return ' ' })
+    .replace(/\s\.(\d)0(?=\s)/, ' $1.0')                                // "S6 .20" es 2.0 mal escrito
     .replace(/\s\d\d\/\d\d\s*$/, ' ')                                   // "03/12" repite los años
     .replace(/\s(\d)-(\d)-(\d)-(\d)(?=\s)/, ' $1.$2-$3.$4');            // "1-8-2-0" es 1.8-2.0
   const M = /\d[.,]\d(?!\d)/g, pos = []; let m; while ((m = M.exec(s))) pos.push(m.index);
@@ -90,9 +98,11 @@ function autosCatalogo(texto, marca) {
   const base = limpia(pos.length ? s.slice(0, pos[0]) : s), g = gen.filter(x => !new RegExp('\\b' + x + '\\b').test(base)).join(' ');
   const w = base.split(' '), nom = [w[0], g, ...w.slice(1)].filter(Boolean).join(' ');
   const mot = pos.length ? pos.map((p, i) => limpia(s.slice(p, pos[i + 1] || s.length)).replace(',', '.')) : [''];
-  return mot.map(x => [bonitoAuto(nom + ' ' + x), cha.length ? 'Chasis ' + cha.join(', ') : '']);
+  // "1.5 GLI 1.5" es el mismo motor dicho dos veces: queda el que trae la versión.
+  const uni = mot.filter((x, i) => !(/^\d\.\d$/.test(x) && mot.slice(0, i).some(y => y.startsWith(x))));
+  return uni.map(x => [bonitoAuto(nom + ' ' + x), cha.length ? 'Chasis ' + cha.join(', ') : '']);
 }
-const bonitoAuto = s => s.trim().split(/\s+/).map(w => /\d/.test(w) || /^[^AEIOU\d]{3}$/i.test(w) || /^(TFSI|FSI|TSI|TDI|GLE|GTE|GT|TT|RS|GTI|SQ\d)$/i.test(w) || w.length <= 2 ? w.toUpperCase().replace(/^(\d\.\d)([IT])$/, (_, a, b) => a + (b === 'I' ? 'i' : 'T')) : w.charAt(0).toUpperCase() + w.slice(1).toLowerCase()).join(' ');
+const bonitoAuto = s => s.trim().split(/\s+/).map(w => /\d/.test(w) || /^[^AEIOU\d]{3}$/i.test(w) || /^(GLI|TFSI|FSI|TSI|TDI|GLE|GTE|GT|TT|RS|GTI|SQ\d)$/i.test(w) || w.length <= 2 ? w.toUpperCase().replace(/^(\d\.\d)([IT])$/, (_, a, b) => a + (b === 'I' ? 'i' : 'T')) : w.charAt(0).toUpperCase() + w.slice(1).toLowerCase()).join(' ');
 // Medidas cortas (máx. 60 letras en la planilla) y detalle para la ficha de la tienda.
 const medDisco = m => m.diam ? [`Ø ${m.diam}${m.esp ? ' x ' + m.esp : ''} mm`, m.alto && `alto ${m.alto} mm`, m.pernos && `${m.pernos} pernos`].filter(Boolean).join(' · ') : '';
 const medTambor = t => { const q = r => (t.find(x => r.test(x[0]) && mmDe(...x)) || [])[1], d = q(/^diámetro/), a = t.find(x => /^(pista|ancho)/.test(x[0])) || t.find(x => /^(altura|alto)/.test(x[0])), p = (t.find(x => x[0] === 'pernos') || [])[1];
