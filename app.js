@@ -117,8 +117,8 @@ async function entrarPin(){
 
 // ---------- Precios ----------
 const TIPOS=[
- {k:'pastillas',re:/PASTILL/,t:'Pastillas de freno',f:1,par:0,o:1},
- {k:'discos',re:/DISCO/,t:'Discos de freno',f:0,par:1,o:2},
+ {k:'pastillas',re:/PASTILL|\bPAST?\. ?FR\b/,t:'Pastillas de freno',f:1,par:0,o:1},
+ {k:'discos',re:/DISCO|\bD\. ?FR\b/,t:'Discos de freno',f:0,par:1,o:2},
  {k:'tambores',re:/TAMBOR/,t:'Tambores de freno',f:0,par:1,o:3},
  {k:'patines',re:/PATIN|BALATA|ZAPATA/,t:'Patines de freno',f:0,par:0,o:4},
  {k:'liquido',re:/LIQUIDO|DOT ?[345]|\bATE-SL/,t:'Líquido de frenos',f:0,par:0,o:6,sinPos:1},

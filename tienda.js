@@ -61,7 +61,7 @@ async function bajarTienda() {
 
 // ---------- Portadas automáticas según marca + tipo ----------
 const URL_PORTADAS = 'img/productos/';
-const PORTADA = { 'gtx gold ceramic|pastillas': 'gtx-gold-ceramic-pastillas', 'gtx|pastillas': 'ital-brakes-gtx-pastillas', 'gtx classic|pastillas': 'ital-brakes-gtx-pastillas', 'gtx silver ceramic|pastillas': 'ital-brakes-gtx-pastillas', 'gtx|discos': 'gtx-discos', 'gtx|tambores': 'gtx-discos', 'gtx|patines': 'gtx-patines', 'pm|pastillas': 'pm-pastillas', 'pm|discos': 'pm-discos', 'pm|tambores': 'pm-discos', 'brembo|pastillas': 'brembo-pastillas', 'brembo|discos': 'brembo-discos', 'ap|pastillas': 'ap-pastillas' };
+const PORTADA = { 'gtx gold ceramic|pastillas': 'gtx-gold-ceramic-pastillas', 'gtx|pastillas': 'ital-brakes-gtx-pastillas', 'gtx classic|pastillas': 'ital-brakes-gtx-pastillas', 'gtx silver ceramic|pastillas': 'ital-brakes-gtx-pastillas', 'gtx|discos': 'gtx-discos', 'gtx high carbon|discos': 'gtx-discos', 'gtx|tambores': 'gtx-discos', 'gtx|patines': 'gtx-patines', 'pm|pastillas': 'pm-pastillas', 'pm|discos': 'pm-discos', 'pm|tambores': 'pm-discos', 'brembo|pastillas': 'brembo-pastillas', 'brembo|discos': 'brembo-discos', 'ap|pastillas': 'ap-pastillas' };
 const marcaReal = m => { const n = String(m || '').toLowerCase().replace(/ital[- ]?brakes?\s*/, '').trim(); return n || String(m || '').toLowerCase() };
 const portada = (marca, tipo) => { const k = PORTADA[marcaReal(marca) + '|' + String(tipo || '').toLowerCase()]; return k ? URL_PORTADAS + k + '.jpg' : '' };
 const tipoTxt = (t, pos) => { const b = { pastillas: 'Pastillas', discos: 'Discos', tambores: 'Tambores', patines: 'Patines', liquido: 'Líquido' }[String(t).toLowerCase()] || (t || 'Producto'); if (!pos) return b; const m = /discos|tambores|patines/i.test(t); return b + ' ' + (/^tras/i.test(pos) ? (m ? 'traseros' : 'traseras') : (m ? 'delanteros' : 'delanteras')) };
@@ -188,14 +188,46 @@ async function subeFoto(inp, que) {
 
 // ---------- Cargar lista de precios ----------
 // Lee el mismo formato del carrito del proveedor. Los autos salen de la descripción.
+// Entiende "DISCO DE FRENO DELANTERO AUDI A6 1.8 TFSI 14- / 2.0TDI 12-" y la forma corta "D.FR.AUDI A3 05-13/ GOLF V -10/ ... DEL.".
+// Cada tramo entre "/" puede traer solo el modelo (la marca se busca en tu inventario) o solo el motor (mismo modelo del tramo anterior).
+const AUTO_MARCAS = ['ACURA', 'ALFA ROMEO', 'AUDI', 'BAIC', 'BMW', 'BRILLIANCE', 'BYD', 'CADILLAC', 'CHANGAN', 'CHERY', 'CHEVROLET', 'CHRYSLER', 'CITROEN', 'CUPRA', 'DAIHATSU', 'DFSK', 'DODGE', 'DONGFENG', 'DS', 'EXEED', 'FAW', 'FIAT', 'FORD', 'FOTON', 'GAC', 'GEELY', 'GREAT WALL', 'HAVAL', 'HONDA', 'HYUNDAI', 'INFINITI', 'ISUZU', 'IVECO', 'JAC', 'JAGUAR', 'JEEP', 'JETOUR', 'KIA', 'LAND ROVER', 'LEXUS', 'LIFAN', 'MAHINDRA', 'MAXUS', 'MAZDA', 'MERCEDES BENZ', 'MERCEDES', 'MG', 'MINI', 'MITSUBISHI', 'NISSAN', 'OMODA', 'OPEL', 'PEUGEOT', 'PORSCHE', 'RAM', 'RENAULT', 'SAMSUNG', 'SEAT', 'SKODA', 'SSANGYONG', 'SUBARU', 'SUZUKI', 'TOYOTA', 'VOLKSWAGEN', 'VOLVO', 'VW'];
+// Marca de un modelo que viene suelto, según la Compatibilidad que ya tienes. Si calza con la marca anterior, se queda esa.
+function marcaDeModelo(mod, antes) {
+  const w = norm(mod).split(/[\s(]/)[0], ms = new Set();
+  ((typeof TW !== 'undefined' && TW.compat) || []).forEach(c => { if (norm(c[2]).split(/[\s(]/)[0] === w) ms.add(norm(c[1])) });
+  if (w === 'GOLF' || w === 'SCIROCCO') return 'VOLKSWAGEN';
+  return !ms.size || ms.has(antes) ? antes : ms.size === 1 ? [...ms][0] : antes;
+}
 function autosDe(desc) {
-  let s = String(desc || '').toUpperCase().replace(/^.*?\b(DELANTER[OA]S?|TRASER[OA]S?|POSTERIOR(ES)?)\b/, '');
-  const out = [];
-  s.split('/').forEach(seg => { seg = seg.replace(/\b\d{2,3}\s*MM\b/g, ' ').replace(/\b\d\.\d\s*L?\b|\bV\d\b|\bT\/A\b/g, ' ').trim(); if (!seg) return;
-    const m = seg.match(/^(.*?)\s+(\d{2}|\d{4})\s*-?\s*(?:(\d{2}|\d{4}))?\s*$/); const anio = y => !y ? '' : y.length === 2 ? (Number(y) > 50 ? 1900 : 2000) + Number(y) : Number(y);
-    const nom = (m ? m[1] : seg).trim().split(/\s+/); if (nom.length < 2) return;
-    const tc = w => w.length <= 3 && /\d/.test(w) ? w : w.charAt(0) + w.slice(1).toLowerCase();
-    out.push([tc(nom[0]), nom.slice(1).map(tc).join(' '), m ? anio(m[2]) : '', m ? anio(m[3]) : '', '']) });
+  const anio = y => !y ? '' : y.length === 2 ? (Number(y) > 50 ? 1900 : 2000) + Number(y) : Number(y);
+  const tc = w => /^[IVX]+$/.test(w) || /^(TFSI|TSI|TDI|FSI|GTI|SW|HB)$/.test(w) || (w.length <= 3 && /\d/.test(w)) || /^\(/.test(w) ? w : w.charAt(0) + w.slice(1).toLowerCase();
+  let s = String(desc || '').toUpperCase()
+    .replace(/^\s*(?:(?:PASTILLAS?|DISCOS?|TAMBOR(?:ES)?|PATIN(?:ES)?|BALATAS?)(?:\s+(?:DE\s+)?FRENOS?)?|(?:PAST?|D)\.\s*FR\.?)\s*/, '')
+    .replace(/^.*?\b(DELANTER[OA]S?|TRASER[OA]S?|POSTERIOR(ES)?)\b(?=.*[A-Z])/, ' ')
+    .replace(/\b(DEL|TRAS|POST|DELANTER[OA]S?|TRASER[OA]S?)\b\.?/g, ' ').replace(/\b\d{2,3}\s*MM\b/g, ' ').replace(/\bV\d\b|\bT\/A\b/g, ' ')
+    .replace(/([A-Z]{4,})(\d{2}-)/g, '$1 $2')            // SCIROCCO08-17
+    .replace(/(^|\s)(\d{2})\/(\d{2})(?=\s|$)/g, '$1$2-$3') // 16/23 son años
+    .replace(/(\d\.\d)\s*L?(?=[A-Z\s]|$)/g, '$1 ');       // 2.0TDI
+  const out = []; let marca = '', modelo = '';
+  s.split('/').forEach(seg => {
+    seg = seg.replace(/\s+/g, ' ').trim(); if (!seg) return;
+    const mk = AUTO_MARCAS.find(m => seg === m || seg.startsWith(m + ' '));
+    if (mk) { marca = mk === 'VW' ? 'VOLKSWAGEN' : mk; seg = seg.slice(mk.length).trim(); modelo = '' }
+    // Años: "05-13", "14-", "-10", "2016" o "16" al final.
+    const AN = /(?:^|\s)(?:(\d{4}|\d{2})\s?-\s?(\d{4}|\d{2})?|-\s?(\d{4}|\d{2})|((?:19|20)\d{2}|\d{2}(?=$)))(?=\s|$)/g;
+    const grupos = []; let fin = 0, m;
+    while ((m = AN.exec(seg))) { grupos.push([seg.slice(fin, m.index).trim(), anio(m[1] || m[4]), anio(m[2] || m[3])]); fin = AN.lastIndex }
+    if (!grupos.length) grupos.push([seg, '', '']);
+    grupos.forEach(([txt, d, h], i) => {
+      const k = txt.search(/(^|\s)\d\.\d(\s|$)/), nom = (k < 0 ? txt : txt.slice(0, k)).trim(), mot = k < 0 ? '' : txt.slice(k).trim();
+      if (nom) { if (!i && !mk) marca = marca ? marcaDeModelo(nom, marca) : ''; modelo = nom }
+      if (!marca && !mk && modelo) { const p = modelo.split(' '); if (p.length < 2) return; marca = p[0]; modelo = p.slice(1).join(' ') }
+      if (!marca || !modelo) return;
+      // "2.0 3.0" son dos motores: una fila para cada uno.
+      const motores = mot ? mot.split(/\s+(?=\d\.\d)/) : [''];
+      motores.forEach(x => out.push([marca, (modelo + ' ' + x).trim()].map(t => t.split(' ').map(tc).join(' ')).concat(d, h, '')));
+    });
+  });
   return out;
 }
 let LISTA = [];
@@ -211,8 +243,10 @@ function revisaLista() {
   if (!r.items) return toast('No encontré productos. Revisa que el texto tenga las líneas "SKU:"', 4500);
   LISTA = []; r.grupos.forEach(g => g.opciones.forEach(o => LISTA.push({ codigo: o.codigo, sku: o.sku, marca: o.nombre, descripcion: o.descripcion, tipo: g.tipo, pos: /tras/i.test(g.titulo) ? 'Trasera' : /delant/i.test(g.titulo) ? 'Delantera' : '', neto: o.neto, precio: o.precio, compat: autosDe(o.descripcion) })));
   const ya = new Set(INVU().flatMap(c => c.cal.map(x => x.sku)));
+  // Mismo código y marca con otro SKU (en tu inventario o en este listado): el cliente vería dos precios con el mismo nombre.
+  const otroSku = x => { const k = norm(x.codigo + '|' + x.marca); return x.codigo ? [...INVU().flatMap(c => c.cal.map(y => ({ sku: y.sku, k: norm(c.cod + '|' + y.marca) }))), ...LISTA.map(y => ({ sku: y.sku, k: norm(y.codigo + '|' + y.marca) }))].filter(y => y.k === k && y.sku !== x.sku).map(y => y.sku)[0] : '' };
   $('lres').innerHTML = `<p class="lab">Así lo leí (revisa)</p><div class="card" style="margin-top:0;padding:4px 10px 8px"><table class="tb"><tr><th>Código · SKU</th><th>Calidad</th><th>Neto</th><th>Venta</th><th>Autos</th></tr>
-  ${LISTA.map(x => `<tr><td><b>${esc(x.codigo || '—')}</b><br><small style="color:#7a7e84">${esc(x.sku)}</small>${ya.has(x.sku) ? '<br><small style="color:#8a6100">ya está: actualiza precio</small>' : ''}</td><td>${esc(x.marca)}</td><td>${fmt(x.neto)}${PAR(x.tipo) ? '<br><small style="color:#8a6100">par (2 x ' + fmt(x.neto / 2) + ')</small>' : ''}</td><td><b>${fmt(x.precio)}</b></td><td style="font-size:12.5px">${esc(x.compat.map(c => c[0] + ' ' + c[1] + (c[2] ? ' ' + c[2] + '+' : '')).join(' · ') || '—')}</td></tr>`).join('')}</table></div>
+  ${LISTA.map(x => `<tr><td><b>${esc(x.codigo || '—')}</b><br><small style="color:#7a7e84">${esc(x.sku)}</small>${ya.has(x.sku) ? '<br><small style="color:#8a6100">ya está: actualiza precio</small>' : ''}${otroSku(x) ? `<br><small style="color:#b3121f">repetido: misma marca que ${esc(otroSku(x))}</small>` : ''}</td><td>${esc(x.marca)}</td><td>${fmt(x.neto)}${PAR(x.tipo) ? '<br><small style="color:#8a6100">par (2 x ' + fmt(x.neto / 2) + ')</small>' : ''}</td><td><b>${fmt(x.precio)}</b></td><td style="font-size:12.5px">${esc(x.compat.map(c => c[0] + ' ' + c[1] + (c[2] ? ' ' + c[2] + (c[3] ? '-' + c[3] : '+') : c[3] ? ' hasta ' + c[3] : '')).join(' · ') || '—')}</td></tr>`).join('')}</table></div>
   <button class="btn red" id="lbtn" onclick="cargaLista()">CARGAR ${LISTA.length} PRODUCTO${LISTA.length === 1 ? '' : 'S'} AL INVENTARIO</button>`;
 }
 async function cargaLista() {
@@ -268,7 +302,8 @@ async function aplicaCP() {
 // y les agrega autos compatibles, posición y medidas. No crea productos nuevos.
 TAB.tpdf = 'inventario';
 let CPDF = null;
-async function pdfjsLib() {
+// No llamarla pdfjsLib: la librería usa ese nombre y la pisaría al abrir un segundo PDF.
+async function abrePdfjs() {
   if (window._pdfjs) return window._pdfjs;
   const m = await import('./lib/pdfjs/pdf.min.mjs');
   m.GlobalWorkerOptions.workerSrc = new URL('lib/pdfjs/pdf.worker.min.mjs', location.href).href;
@@ -367,15 +402,21 @@ async function leePDF(inp) {
   $('pmarca').value = CPDF.marca;
   const el = $('pres'); el.innerHTML = '<p class="hint">Abriendo el PDF…</p>';
   try {
-    const pdfjs = await pdfjsLib();
+    const pdfjs = await abrePdfjs();
     const doc = await pdfjs.getDocument({ data: new Uint8Array(await f.arrayBuffer()) }).promise; CPDF.doc = doc;
     const pags = [];
     for (let i = 1; i <= doc.numPages; i++) {
       el.innerHTML = `<p class="hint">Leyendo página ${i} de ${doc.numPages}…</p>`;
       const tc = await (await doc.getPage(i)).getTextContent();
-      pags.push(tc.items.map(t => ({ s: t.str, x: t.transform[4], y: t.transform[5], h: t.height })));
+      pags.push(tc.items.map(t => ({ s: t.str, x: t.transform[4], y: t.transform[5], h: t.height, r: t.transform[1] ? 1 : 0 })));
     }
     if (!CPDF.marca) { const t = pags.slice(0, 3).flat().map(i => i.s).join(' '); CPDF.marca = MARCAS_PDF.find(m => new RegExp('\\b' + m + '\\b', 'i').test(t)) || ''; $('pmarca').value = CPDF.marca }
+    // Catálogo de discos y tambores: otra tabla, se lee en discospdf.js.
+    if (esCatalogoDiscos(pags)) {
+      const bd = leerBloquesDiscos(pags); if (!bd.length) { el.innerHTML = '<p class="empty">Es un catálogo de discos, pero no pude leer su tabla.</p>'; return }
+      if (!CPDF.marca) { el.innerHTML = '<p class="empty">Escribe arriba la marca de los autos (ej: Audi) y elige el PDF de nuevo.</p>'; return }
+      el.innerHTML = '<p class="hint">Buscando tus códigos…</p>'; await armaDiscos(bd, doc); pintaPDF(); return;
+    }
     const bloques = leerBloquesCatalogo(pags);
     if (!bloques.length) { el.innerHTML = '<p class="empty">No encontré tablas de "Modelo / Desde / Hasta" en este PDF. Puede ser un catálogo escaneado (imagen) o con otro formato.</p>'; return }
     armaPDF(bloques);
@@ -405,7 +446,7 @@ function armaPDF(bloques) {
   CPDF.res = res; CPDF.sin = sin; CPDF.fuera = Object.keys(porCod).filter(k => !usados.has(k)).length; CPDF.ilegibles = bloques.filter(b => b.cod === '?').length;
 }
 // Los autos de otras marcas que ya tenía el código se mantienen; los de la marca del catálogo se reemplazan.
-const otrasPDF = (r, marca) => r.c.comp.filter(x => norm(x[0]) !== norm(marca || '')).map(x => x.slice(0, 5));
+const otrasPDF = (r, marca) => r.c.comp.filter(x => norm(x[0]) !== norm(marca || '')).map(x => x.slice(0, 5)).concat(r.quedan || []);
 function pintaPDF() {
   const c = CPDF, el = $('pres'); if (!el || !c || !c.res) return;
   const n = c.res.filter(r => r.ok).length;
@@ -419,9 +460,12 @@ function pintaPDF() {
    <b style="font:800 16px 'Barlow Condensed';color:var(--rojo);letter-spacing:.04em">${esc(r.cod)}</b><small style="color:#7a7e84">catálogo ${esc(r.cat)} · pág. ${r.pags.join(', ')}</small></div>
    ${r.img ? `<div style="display:flex;gap:10px;align-items:center;margin-top:6px"><img src="${r.img}" style="width:150px;max-height:110px;object-fit:contain;border:1px solid #eceef0;border-radius:7px;background:#fff">
     <label style="font-size:13px;display:flex;gap:6px;align-items:center"><input type="checkbox" ${r.conDib ? 'checked' : ''} onchange="CPDF.res[${i}].conDib=this.checked">${r.c.dibujo ? 'Reemplazar el dibujo que tiene' : 'Guardar como dibujo'}</label></div>` : ''}
-   <div style="font-size:13px;margin-top:4px;color:#33363a">${esc(r.pos)}${r.medidas ? ' · ' + esc(r.medidas) : ''}${r.c.medidas && r.medidas && r.c.medidas !== r.medidas ? ` <small style="color:#8a6100">(antes: ${esc(r.c.medidas)})</small>` : ''}${r.c.pos && r.c.pos !== r.pos ? ` <small style="color:#8a6100">(antes: ${esc(r.c.pos)})</small>` : ''}</div>
-   <div class="cp">${esc(r.compat.map(a => a[0] + (a[1] ? ' ' + a[1] + (a[2] ? '-' + a[2] : '+') : '') + (a[3] ? ' (' + a[3].toLowerCase() + ')' : '')).join(' · '))}</div>
-   ${(() => { const o = otrasPDF(r, c.marca), q = r.antes - o.length; return (q ? `<small style="color:#8a6100">Reemplaza ${q} auto(s) ${esc(c.marca || '')} que tenía. </small>` : '') + (o.length ? `<small style="color:#1d6b3c">Mantiene: ${esc(o.map(x => x[0] + ' ' + x[1]).join(', '))}</small>` : '') })()}</div>`).join('')}
+   <div style="font-size:13px;margin-top:4px;color:#33363a">${esc(r.pos)}${r.medidas && !r.filas ? ' · ' + esc(r.medidas) : ''}${r.c.medidas && r.medidas && r.c.medidas !== r.medidas ? ` <small style="color:#8a6100">(antes: ${esc(r.c.medidas)})</small>` : ''}${r.c.pos && r.c.pos !== r.pos ? ` <small style="color:#8a6100">(antes: ${esc(r.c.pos)})</small>` : ''}</div>
+   ${r.filas ? `<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(92px,1fr));gap:6px;margin:6px 0">${r.filas.map(([n, v]) => `<div style="background:#f4f5f6;border-radius:7px;padding:5px 8px;font-size:14px;font-weight:700"><small style="display:block;font-weight:400;font-size:11.5px;color:#55595f">${n}</small>${esc(v)}</div>`).join('')}</div>` : ''}
+   ${r.det ? `<div style="font-size:12.5px;color:#55595f">${esc(r.det)}</div>` : ''}
+   <div class="cp">${esc(r.compat.map(a => a[0] + (a[1] ? ' ' + a[1] + (a[2] ? '-' + a[2] : '+') : '') + (a[3] ? ' (' + a[3].replace(/^(Delantera|Trasera|Chasis)/, t => t.toLowerCase()) + ')' : '')).join(' · '))}</div>
+   ${r.comp0 && r.comp0.length ? `<div style="font-size:12.5px;color:#8a6100">Hoy en tu inventario: ${esc(r.comp0.join(' · '))}</div>` : ''}${r.past ? `<div style="font-size:12.5px;color:#55595f">${esc(r.past)}</div>` : ''}
+   ${(() => { const o = otrasPDF(r, c.marca), q = r.antes - o.length; return (q ? `<small style="color:#8a6100">Reemplaza ${q} auto(s) ${esc(c.marca || '')} que tenía. </small>` : '') + (o.length ? `<small style="color:#1d6b3c">Mantiene: ${esc(o.map(x => x[0] + ' ' + x[1] + (r.quedan ? (x[2] ? ' ' + x[2] + (x[3] ? '-' + x[3] : '+') : x[3] ? ' hasta ' + x[3] : '') : '')).join(', '))}</small>` : '') })()}</div>`).join('')}
   ${n ? `<button class="btn red" id="pbtn" onclick="guardaPDF()">GUARDAR EN ${n} PRODUCTO${n === 1 ? '' : 'S'}</button>` : ''}
   <p class="hint">Se guardan los autos (marca ${esc(c.marca || '—')}), la posición, las medidas y el dibujo marcado. Precios, SKU, fotos y "En tienda" no se tocan.</p>`;
 }
@@ -435,7 +479,7 @@ async function guardaPDF() {
     try {
       let dibujo = x.dibujo;
       if (r.conDib && r.img) dibujo = (await apiT('subirFotoWeb', x.cod + '-dib.jpg', r.img.split(',')[1], 'image/jpeg')).url;
-      TW = await apiT('guardarCodigoWeb', { cod: x.cod, tipo: x.tipo || 'pastillas', pos: r.pos, medidas: r.medidas || x.medidas, dibujo, nombre: x.nombre, desc: x.desc,
+      TW = await apiT('guardarCodigoWeb', { cod: x.cod, tipo: x.tipo || r.tipo || 'pastillas', pos: r.pos, medidas: r.medidas || x.medidas, dibujo, nombre: x.nombre, desc: r.desc != null ? r.desc : x.desc,
         calidades: [], compat: otrasPDF(r, c.marca).concat(r.compat.map(a => [c.marca, a[0], a[1], a[2], a[3]])) });
       ok++;
     } catch (e) { mal.push(r.cod) }
