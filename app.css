@@ -266,3 +266,15 @@ body.inicio .top{display:none}
 .pedv{display:flex;gap:10px;align-items:flex-start;padding:8px 0;border-top:1px solid #eef0f2;font-size:14.5px;cursor:pointer}.pedv input{width:20px;height:20px;margin:1px 0 0;flex:none;accent-color:var(--rojo)}
 .pedv>span{min-width:0;overflow-wrap:anywhere}.pedv small{display:block;font-size:12.5px;line-height:1.4;color:#55595f}.pedv em{font-style:normal;font-weight:700;color:#b30d29}
 @media(min-width:900px){.pedb{max-width:380px}}
+
+/* Pendientes de hoy (Inicio) */
+.pdc{display:flex;align-items:center;gap:8px;margin:18px 2px 8px}.pdc>b{font:800 21px 'Barlow Condensed';letter-spacing:.03em;text-transform:uppercase}.pdc .nb{font-size:13px;line-height:21px;min-width:21px;text-align:center;font-weight:700}
+.pdg{display:flex;flex-direction:column;gap:10px}.pd-r{--c:#c8102e;--f:#fdecef}.pd-n{--c:#b35300;--f:#fff0e2}.pd-a{--c:#806000;--f:#fdf6d8}
+.pd{break-inside:avoid;background:#fff;border:1px solid var(--borde);border-left:4px solid var(--c);border-radius:12px;overflow:hidden}
+.pdh{display:flex;align-items:center;gap:8px;background:var(--f);color:var(--c);padding:8px 12px;font-weight:700;font-size:14px}.pdh a{cursor:pointer}.pdh i{font-style:normal;font-size:12.5px;background:var(--c);color:#fff;border-radius:99px;min-width:20px;line-height:20px;text-align:center}
+.pgr{margin-left:auto;border:0;border-radius:8px;background:var(--c);color:#fff;font:700 13px Barlow;padding:6px 11px;cursor:pointer}
+.pdl{padding:10px 12px}.pdl+.pdl{border-top:1px solid #eef0f2}.pdt{display:flex;justify-content:space-between;gap:10px;font-size:15px}.pdt b{overflow-wrap:anywhere}.pdt b+b{white-space:nowrap}.pdl small{display:block;margin-top:2px;font-size:12.5px;line-height:1.4;color:#55595f}
+.pdl .acts .pgo{background:var(--graf);border-color:var(--graf);color:#fff}.pdl .acts button{padding:7px 12px}
+.pdm{width:100%;border:0;border-top:1px solid #eef0f2;background:none;padding:10px;font:700 13.5px Barlow;color:#3a3d42;cursor:pointer}
+.pdok{margin-top:14px;padding:18px;border:1px solid #bfe3cc;border-radius:12px;background:#eef7f1;color:#1d6b3c;text-align:center}.pdok b{display:block;font-size:18px}.pdok small{font-size:13.5px}
+@media(min-width:900px){.pdg{display:block;columns:2;column-gap:12px}.pd{margin-bottom:12px}}

@@ -518,11 +518,6 @@ function cwACot(wa) {
 function envioWeb(c) { c = String(c || ''); const m = c.match(/envío \$([\d.]+)/i); const p = c.replace(/\s*·\s*envío .*$/i, '').split('·').map(x => x.trim());
   const tipo = /punto/i.test(p[1] || '') ? 'Punto Blue Express' : /domicilio express/i.test(p[1] || '') ? 'Domicilio express' : /contra/i.test(p[1] || '') ? 'Contra entrega' : p[1] ? 'A domicilio' : '';
   return { tipo, calle: '', comuna: p[0] || '', ciudad: '', direccion: p[0] || '', valor: m ? +m[1].replace(/\./g, '') : 0, ...(/llega \d\d-\d\d/.test(c) ? { promesa: /llega (\d\d-\d\d)/.exec(c)[1] } : {}) } }
-// Inicio: el aviso solo aparece si hay pedidos nuevos.
-{ const _ini = PINTA.inicio; PINTA.inicio = () => { _ini(); const N = PWNUEVOS(), C = CWNUEVOS(); if (!N.length && !C.length) return; const big = document.querySelector('#view .big'); if (!big) return;
-  // Carros abandonados: solo el aviso (las tarjetas están en Tienda web).
-  if (C.length) big.insertAdjacentHTML('afterend', `<div class="ban" style="background:#fff4d6;border-color:#f0d58a;color:#7a5400;cursor:pointer" onclick="ir('web')"><b>${C.length} carro${C.length > 1 ? 's' : ''} abandonado${C.length > 1 ? 's' : ''}</b> · clientes que dejaron su WhatsApp y no confirmaron, toca para verlos</div>`);
-  if (N.length) big.insertAdjacentHTML('afterend', `<div class="ban" style="background:#e8f7ee;border-color:#a8dcbb;color:#14643a;cursor:pointer" onclick="ir('web')"><b>${N.length} pedido${N.length > 1 ? 's' : ''} web nuevo${N.length > 1 ? 's' : ''}</b> · de tu tienda online, toca "Pasar a cotización"</div>` + N.slice(0, 3).map(pwTarjeta).join('')) } }
 // Pestaña "Tienda web": pedidos y carros abandonados juntos. Un pedido ya cotizado vive en Cotizaciones o Ventas: aquí no se repite.
 PINTA.web = () => {
   titulo('TIENDA WEB', 'Pedidos y carros de www.frenosringsheim.cl');
