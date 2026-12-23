@@ -89,7 +89,7 @@ const tituloCorto = t => String(t).replace(/ de freno(s)?\b/i, '').replace(/ · 
 function tarjetaChica({ c, T }) {
   const V = c.venta, n = c.num, p = pasoDe(c), ks = pasosDe(c), i = ks.indexOf(p), pg = pagado(c), seg = llevaNum(c) ? segDe(V) : '';
   const go = p === 'comprar' ? ['Ya la compré', `ponPaso(${n},'comprada')`] : p === 'comprada' ? (conEnvio(c) ? [llevaNum(c) ? 'Ya la envié' : 'Va en camino', `pideEnvio(${n})`] : ['Ya la retiró', `ponPaso(${n},'entregada')`]) : p === 'enviada' ? ['Ya la recibió', `ponPaso(${n},'entregada')`] : null;
-  return `<div class="vt e-${p}"><div class="vt1"><span class="est">${PASOS[p]}</span>${pg ? '' : '<span class="vpg">Por cobrar</span>'}</div>
+  return `<div class="vt e-${p}"><div class="vt1"><span class="est">${PASOS[p]}</span>${pg ? '' : '<span class="vpg">Por cobrar</span>'}</div>${casoVentaHTML(c)}
   <div class="vseg">${ks.map((k, j) => `<i class="${j <= i ? 'x' : ''}"></i>`).join('')}</div>
   <b class="vnom">${esc(V.nombre || c.cliente || 'Cliente')}</b>
   <small>Orden ${V.orden} · ${dmy(V.fecha).slice(0, 5)} · ${esc(V.pago)}</small>
@@ -98,7 +98,7 @@ function tarjetaChica({ c, T }) {
   <div class="vpl"><b>${fmt(T.total)}</b><span>${T.listo ? `${pg ? 'Ganancia' : 'Ganarás'} <b>${fmt(T.caja)}</b>` : '<em>Faltan costos</em>'}</span></div>
   ${T.com || gratis(V) ? `<small>${[T.com ? 'Comisión ' + fmt(T.com) : '', gratis(V) ? 'Envío gratis' + (num(V.envioCosto) ? ', pagaste ' + fmt(num(V.envioCosto)) : '') : ''].filter(Boolean).join(' · ')}</small>` : ''}
   ${go ? `<button class="vgo" onclick="${go[1]}">${go[0]}</button>` : ''}
-  <div class="vln"><a onclick="abrirNum(${n});ir('comprobante')">Comprobante</a><a onclick="abrirNum(${n});ir('venta')">Editar</a><a onclick="abrir(${n})">Cotización ${n}</a>${conEnvio(c) ? `<a onclick="etiqueta(${n})">Etiqueta</a>` : ''}<a onclick="marcarPagado(${n})">${pg ? 'Quitar pagado' : 'Marcar pagado'}</a>${p === 'enviada' ? `<a onclick="mandaSeg(${n})">Avisar envío</a>` : ''}${telCot(c) ? `<a onclick="escribir(${n})">WhatsApp</a>` : ''}</div></div>`;
+  <div class="vln"><a onclick="abrirNum(${n});ir('comprobante')">Comprobante</a><a onclick="abrirNum(${n});ir('venta')">Editar</a><a onclick="abrir(${n})">Cotización ${n}</a>${conEnvio(c) ? `<a onclick="etiqueta(${n})">Etiqueta</a>` : ''}<a onclick="marcarPagado(${n})">${pg ? 'Quitar pagado' : 'Marcar pagado'}</a>${p === 'enviada' ? `<a onclick="mandaSeg(${n})">Avisar envío</a>` : ''}${telCot(c) ? `<a onclick="escribir(${n})">WhatsApp</a>` : ''}<a onclick="casoNuevo(${n})">Garantía o cambio</a></div></div>`;
 }
 PINTA.ventas = () => {
   RMES = RMES || hoyISO().slice(0, 7);

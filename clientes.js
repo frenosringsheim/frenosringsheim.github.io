@@ -57,7 +57,7 @@ const masMeses = (iso, n) => { const d = new Date(iso + 'T12:00:00'), dia = d.ge
 function piezasDe(a) {
   const P = {}, hoy = hoyISO();
   for (const c of a.cots.filter(esVenta)) c.grupos.forEach((g, i) => {
-    const s = c.venta.sel[i], o = s == null || s === -1 ? null : g.opciones[s]; if (!o) return;
+    const s = c.venta.sel[i], o = s == null || s === -1 ? null : g.opciones[s]; if (!o || piezaDevuelta(c, g.titulo, o.nombre)) return;
     const n = norm(g.titulo), T = TIPOS.find(t => t.re.test(n)) || TIPOS.find(t => t.k === g.tipo), tipo = T ? T.k : 'otros';
     const k = tipo === 'otros' ? n : tipo + '|' + (/DELANT/.test(n) ? 'D' : '') + (/TRASER/.test(n) ? 'T' : ''), f = String(c.venta.fecha || c.fecha || '').slice(0, 10);
     if (!f || (P[k] && P[k].f >= f)) return;
@@ -125,8 +125,8 @@ function autoHTML(x, a, i) {
 function compraHTML(c) {
   const T = totVenta(c), p = pasoDe(c), n = c.num;
   return `<div class="res"><b>Orden ${esc(c.venta.orden)} · ${fmt(T.total)}</b><span class="chip ${pagado(c) ? 'cV' : 'cX'}">${pagado(c) ? 'Pagado' : 'Por cobrar'}</span><small>${esc([dmy(c.venta.fecha), PASOS[p], autoTxt(c)].filter(Boolean).join(' · '))}</small>
-  <small>${T.L.map(l => esc(`${tituloCorto(l.titulo)} ${l.nombre}`)).join(', ')}</small>
-  <div class="acts"><button onclick="abrirNum(${n});ir('comprobante')">Comprobante</button><button onclick="repetir(${n})">Cotizar lo mismo</button></div></div>`;
+  <small>${T.L.map(l => esc(`${tituloCorto(l.titulo)} ${l.nombre}`)).join(', ')}</small>${casoVentaHTML(c)}
+  <div class="acts"><button onclick="abrirNum(${n});ir('comprobante')">Comprobante</button><button onclick="repetir(${n})">Cotizar lo mismo</button><button onclick="casoNuevo(${n})">Garantía o cambio</button></div></div>`;
 }
 function cotCliHTML(c) {
   const T = totales(c), e = estadoDe(c), n = c.num;
