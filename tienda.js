@@ -53,7 +53,7 @@ async function bajarTienda() {
     TW = inv; PW = ped; LS.set('rs-tw', TW); LS.set('rs-pw', PW);
     // Si el puente todavía no tiene carros (versión anterior), se sigue igual.
     try { CW = await apiT('carrosWeb', 30); LS.set('rs-cw', CW) } catch (e) { console.warn('Carros:', e.message) }
-    if (['inicio', 'lista', 'inventario'].includes(VISTA)) PINTA[VISTA]();
+    menus(); if (['inicio', 'web', 'inventario'].includes(VISTA)) PINTA[VISTA]();
   } catch (e) { console.warn('Tienda:', e.message) }
 }
 // Se descarga junto con tus datos de siempre.
@@ -476,14 +476,14 @@ function pedidoACot(p, extra) {
 function pwEliminar(id) {
   const p = PW.find(x => x.id === id); if (!p) return;
   if (!confirm('¿Eliminar el pedido web ' + id + '?\n\nYa no aparecerá en la app.' + (p.cot ? ' La cotización N° ' + p.cot + ' no se borra.' : ''))) return;
-  PWDEL.add(id); LS.set('rs-pw-del', [...PWDEL]); toast('Pedido ' + id + ' eliminado'); if (['inicio', 'lista'].includes(VISTA)) PINTA[VISTA]();
+  PWDEL.add(id); LS.set('rs-pw-del', [...PWDEL]); toast('Pedido ' + id + ' eliminado'); menus(); if (['inicio', 'web'].includes(VISTA)) PINTA[VISTA]();
   const todos = [...new Set([...pwDelSrv(), ...PWDEL])];
   api('guardarAjustes', { pwEliminados: JSON.stringify(todos) }).then(a => { DB.r.aj = limpiaAj(a); LS.set('rs-datos', DB.r) }).catch(err => { if (err.message !== 'PIN') toast('Eliminado en este equipo. No se pudo avisar a la planilla: ' + err.message.replace('SERV:', ''), 5000) });
 }
 function pwMarcar(id, e, cot) {
   const p = PW.find(x => x.id === id); if (!p) return; p.estado = e; if (cot) p.cot = cot; LS.set('rs-pw', PW);
   apiT('marcarPedidoWeb', id, e, cot || '').catch(err => toast('No se pudo marcar en la planilla: ' + err.message, 5000));
-  if (['inicio', 'lista'].includes(VISTA)) PINTA[VISTA]();
+  menus(); if (['inicio', 'web'].includes(VISTA)) PINTA[VISTA]();
 }
 
 // ---------- Carros abandonados ----------
@@ -505,7 +505,7 @@ function cwMarcar(wa, e, cot) {
   const c = CW.find(x => x.wa === wa); if (!c) return; c.estado = e; if (cot) c.cot = cot; LS.set('rs-cw', CW);
   apiT('marcarCarro', wa, e, cot || '').catch(err => toast('No se pudo marcar en la planilla: ' + err.message, 5000));
   if (e === 'Descartado') toast('Carro descartado');
-  if (['inicio', 'lista'].includes(VISTA)) PINTA[VISTA]();
+  menus(); if (['inicio', 'web'].includes(VISTA)) PINTA[VISTA]();
 }
 function cwEscribir(wa) { const c = CW.find(x => x.wa === wa); if (!c) return; abreWA(c.wa, msgCarro(c)); if (c.estado === 'Abierto') cwMarcar(wa, 'Escrito') }
 function pwEscribir(id) { const p = PW.find(x => x.id === id); if (!p || !p.wa) return; abreWA(p.wa, `Hola${p.nombre ? ' ' + nombreCorto(p.nombre) : ''}, te escribe Frenos Ringsheim por tu pedido ${p.id} de nuestra tienda. ¿Me confirmas tu patente y dirección para enviarte la cotización formal?`) }
@@ -520,21 +520,18 @@ function envioWeb(c) { c = String(c || ''); const m = c.match(/envío \$([\d.]+)
   return { tipo, calle: '', comuna: p[0] || '', ciudad: '', direccion: p[0] || '', valor: m ? +m[1].replace(/\./g, '') : 0, ...(/llega \d\d-\d\d/.test(c) ? { promesa: /llega (\d\d-\d\d)/.exec(c)[1] } : {}) } }
 // Inicio: el aviso solo aparece si hay pedidos nuevos.
 { const _ini = PINTA.inicio; PINTA.inicio = () => { _ini(); const N = PWNUEVOS(), C = CWNUEVOS(); if (!N.length && !C.length) return; const big = document.querySelector('#view .big'); if (!big) return;
-  // Carros abandonados: solo el aviso (las tarjetas están en Cotizaciones > Carros).
-  if (C.length) big.insertAdjacentHTML('afterend', `<div class="ban" style="background:#fff4d6;border-color:#f0d58a;color:#7a5400;cursor:pointer" onclick="FILTRO='Carros';ir('lista')"><b>${C.length} carro${C.length > 1 ? 's' : ''} abandonado${C.length > 1 ? 's' : ''}</b> · clientes que dejaron su WhatsApp y no confirmaron, toca para verlos</div>`);
-  if (N.length) big.insertAdjacentHTML('afterend', `<div class="ban" style="background:#e8f7ee;border-color:#a8dcbb;color:#14643a;cursor:pointer" onclick="FILTRO='Web';ir('lista')"><b>${N.length} pedido${N.length > 1 ? 's' : ''} web nuevo${N.length > 1 ? 's' : ''}</b> · de tu tienda online, toca "Pasar a cotización"</div>` + N.slice(0, 3).map(pwTarjeta).join('')) } }
-// Cotizaciones: filtro "Web".
-{ const _lista = PINTA.lista; PINTA.lista = () => { _lista(); const o = document.querySelector('#view .opt'); if (o) o.insertAdjacentHTML('beforeend', `<button style="min-width:0;padding:7px 4px;font-size:13px" class="${FILTRO === 'Web' ? 'on' : ''}" onclick="FILTRO='Web';PINTA.lista()">Web${PWNUEVOS().length ? ' (' + PWNUEVOS().length + ')' : ''}</button><button style="min-width:0;padding:7px 4px;font-size:13px" class="${FILTRO === 'Carros' ? 'on' : ''}" onclick="FILTRO='Carros';PINTA.lista()">Carros${CWNUEVOS().length ? ' (' + CWNUEVOS().length + ')' : ''}</button>`);
-  // Con Web y Carros ya no caben en una fila del celular: los botones pasan a dos filas sin cortarse.
-  if (o) o.querySelectorAll('button').forEach(x => { x.style.flex = '1 0 auto'; x.style.padding = '7px 10px' }); if (FILTRO === 'Web' || FILTRO === 'Carros') pintaL() } }
-{ const _pintaL = pintaL; pintaL = function () {
-  if (FILTRO === 'Carros') { const b = norm(BUSCA.trim()); const cs = CWV().filter(c => !b || norm([c.wa, c.nombre, c.patente, c.comuna].join(' ')).includes(b));
-    $('ll').innerHTML = cs.length ? `<p class="lab">Carros abandonados</p><p style="font-size:12.5px;color:#7a7e84;margin:0 0 4px">Clientes que dejaron su WhatsApp y no confirmaron el pedido en 30 minutos. Escríbeles una sola vez. Si confirman, el carro se borra solo.</p>` + cs.map(cwTarjeta).join('') : `<p class="empty">No hay carros abandonados</p>`; return }
-  if (FILTRO !== 'Web') return _pintaL();
-  const b = norm(BUSCA.trim()); const ps = PWV().filter(p => p.estado !== 'Cotizado' && (!b || norm([p.id, p.patente, p.nombre].join(' ')).includes(b)));
-  // Un pedido ya cotizado vive en su cotización (Pendientes o Vendidas): aquí no se repite.
-  const nc = PWV().filter(p => p.estado === 'Cotizado').length;
-  $('ll').innerHTML = (ps.length ? `<p class="lab">Pedidos de la tienda</p>` + ps.map(pwTarjeta).join('') : `<p class="empty">No hay pedidos web por revisar</p>`) + (nc ? `<p class="hint">${nc} pedido${nc > 1 ? 's' : ''} ya pasado${nc > 1 ? 's' : ''} a cotización: búscalo${nc > 1 ? 's' : ''} en Pendientes o Vendidas.</p>` : '') } }
+  // Carros abandonados: solo el aviso (las tarjetas están en Tienda web).
+  if (C.length) big.insertAdjacentHTML('afterend', `<div class="ban" style="background:#fff4d6;border-color:#f0d58a;color:#7a5400;cursor:pointer" onclick="ir('web')"><b>${C.length} carro${C.length > 1 ? 's' : ''} abandonado${C.length > 1 ? 's' : ''}</b> · clientes que dejaron su WhatsApp y no confirmaron, toca para verlos</div>`);
+  if (N.length) big.insertAdjacentHTML('afterend', `<div class="ban" style="background:#e8f7ee;border-color:#a8dcbb;color:#14643a;cursor:pointer" onclick="ir('web')"><b>${N.length} pedido${N.length > 1 ? 's' : ''} web nuevo${N.length > 1 ? 's' : ''}</b> · de tu tienda online, toca "Pasar a cotización"</div>` + N.slice(0, 3).map(pwTarjeta).join('')) } }
+// Pestaña "Tienda web": pedidos y carros abandonados juntos. Un pedido ya cotizado vive en Cotizaciones o Ventas: aquí no se repite.
+PINTA.web = () => {
+  titulo('TIENDA WEB', 'Pedidos y carros de www.frenosringsheim.cl');
+  const ps = PWV().filter(p => p.estado !== 'Cotizado'), nc = PWV().length - ps.length, cs = CWV();
+  $('view').innerHTML = `<div class="bd"><p class="lab" style="margin-top:0">Pedidos nuevos</p>${ps.length ? ps.map(pwTarjeta).join('') : '<p class="empty vac">No hay pedidos por revisar</p>'}
+  ${nc ? `<p class="hint" style="text-align:left">${nc} pedido${nc > 1 ? 's' : ''} ya pasado${nc > 1 ? 's' : ''} a cotización: ${nc > 1 ? 'están' : 'está'} en Cotizaciones o en Ventas.</p>` : ''}
+  <p class="lab" style="margin-top:24px">Carros abandonados</p><p class="hint" style="text-align:left;margin:0">Clientes que dejaron su WhatsApp y no confirmaron en 30 minutos. Escríbeles una sola vez. Si confirman, el carro se borra solo.</p>
+  ${cs.length ? cs.map(cwTarjeta).join('') : '<p class="empty vac">No hay carros abandonados</p>'}</div>`;
+};
 // Al guardar una cotización que vino de la web, el pedido queda "Cotizado".
 { const _g = guardarQ; guardarQ = function () { _g(); if (Q && Q.pedidoWeb && Q.num) { const p = PW.find(x => x.id === Q.pedidoWeb); if (p && p.estado === 'Nuevo') pwMarcar(p.id, 'Cotizado', Q.num) }
   if (Q && Q.carroWeb && Q.num) { const c = CW.find(x => x.wa === Q.carroWeb); if (c && !c.cot) cwMarcar(c.wa, 'Cotizado', Q.num) } } }

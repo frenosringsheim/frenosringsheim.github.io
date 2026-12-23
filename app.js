@@ -31,7 +31,7 @@ let PEND=LS.get('rs-pend',{});
 const AJ=()=>{const a=Object.assign({},AJ_BASE,DB.r.aj||{});a.iva=Number(a.iva)||19;a.validez=Number(a.validez)||10;return a};
 const COTS=()=>Object.keys(DB.r).filter(k=>k.startsWith('cot/')).map(k=>DB.r[k]).filter(c=>!c.borrado).sort((a,b)=>b.num-a.num);
 const GASTOS=()=>Object.keys(DB.r).filter(k=>k.startsWith('gas/')).map(k=>DB.r[k]).filter(g=>!g.borrado);
-function guardar(k,v){v.upd=Math.max(Date.now(),Number(v.upd||0)+1);DB.r[k]=v;PEND[k]=v;LS.set('rs-datos',DB.r);LS.set('rs-pend',PEND);subir()}
+function guardar(k,v){v.upd=Math.max(Date.now(),Number(v.upd||0)+1);DB.r[k]=v;PEND[k]=v;LS.set('rs-datos',DB.r);LS.set('rs-pend',PEND);subir();menus()}
 function sigCot(){return Math.max(AJ().primeraCot,Number(AJ().siguiente)||0,...Object.keys(DB.r).filter(k=>k.startsWith('cot/')).map(k=>Number(k.slice(4))+1))}
 function sigOrden(){return Math.max(AJ().primeraOrden,Number(AJ().siguienteOrden)||0,...COTS().filter(c=>c.venta&&c.venta.orden).map(c=>c.venta.orden+1))}
 
@@ -97,7 +97,7 @@ async function bajar(){
   const nums=new Set(lista.map(s=>'cot/'+s.num));
   for(const k of Object.keys(DB.r))if(k.startsWith('cot/')&&!nums.has(k)&&!PEND[k]&&DB.r[k].srvAct){delete DB.r[k];cambio=true}
   LS.set('rs-datos',DB.r);LS.set('rs-ult',Date.now());BAJANDO=false;
-  if(cambio&&['inicio','lista','ventas','inventario','ajustes'].includes(VISTA))PINTA[VISTA]();
+  menus();if(cambio&&['inicio','lista','web','ventas','finanzas','inventario','ajustes'].includes(VISTA))PINTA[VISTA]();
   if(cambio&&VISTA==='cotizar')titulo('NUEVA COTIZACIÓN','N° '+sigCot()+' · '+dmy(hoyISO()));
   await subir();if(!Object.keys(PEND).length)estadoSync('Guardado en tu planilla');
  }catch(e){BAJANDO=false;if(e.message!=='PIN')estadoSync(e.message==='RED'?'Sin conexión con la planilla ('+ULTERR+') · reintento en 20 s':'Planilla: '+e.message.replace('SERV:',''),true);setTimeout(bajar,20000)}
@@ -183,13 +183,24 @@ const IC={
  cash:'<rect x="2" y="6" width="20" height="12" rx="2"/><circle cx="12" cy="12" r="3"/>',
  box:'<path d="M3 7l9-4 9 4v10l-9 4-9-4z"/><path d="M3 7l9 4 9-4M12 11v10"/>',
  ref:'<path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 4v7h-7"/>',
+ web:'<path d="M4 10v10h16V10"/><path d="M3 10l2-6h14l2 6a3 3 0 0 1-6 0 3 3 0 0 1-6 0 3 3 0 0 1-6 0z"/><path d="M10 20v-5h4v5"/>',
+ graf:'<path d="M4 4v16h16"/><path d="M8 16v-4M12.5 16V8M17 16v-6"/>',
  gear:'<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1"/>'};
 const svg=(n,s=24)=>`<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${IC[n]}</svg>`;
-const MENU=[['inicio','home','Inicio'],['lista','doc','Cotizaciones'],['cotizar','plus','Cotizar'],['ventas','cash','Ventas'],['inventario','box','Inventario']];
-const TAB={inicio:'inicio',cotizar:'cotizar',editar:'cotizar',vista:'cotizar',lista:'lista',venta:'lista',comprobante:'ventas',ventas:'ventas',inventario:'inventario',ajustes:'ajustes'};
+// El menú: cada cosa vive en una sola pestaña. En el celular la barra muestra 5; Tienda web e Inventario están en Inicio.
+const MENU=[['inicio','home','Inicio'],['cotizar','plus','Nueva cotización'],['','','Vender'],['lista','doc','Cotizaciones'],['web','web','Tienda web'],['ventas','cash','Ventas'],['','','Negocio'],['finanzas','graf','Finanzas'],['inventario','box','Inventario'],['ajustes','gear','Ajustes']];
+const BARRA=[['inicio','home','Inicio'],['lista','doc','Cotizaciones'],['cotizar','plus','Cotizar'],['ventas','cash','Ventas'],['finanzas','graf','Finanzas']];
+const TAB={inicio:'inicio',cotizar:'cotizar',editar:'cotizar',vista:'lista',lista:'lista',web:'web',venta:'ventas',comprobante:'ventas',ventas:'ventas',finanzas:'finanzas',inventario:'inventario',ajustes:'ajustes'};
+// Número rojo del menú: solo lo que espera algo de ti.
+function porHacer(k){
+ if(k==='lista'){const n=COTS().filter(c=>estadoDe(c)==='Abierta'&&sinResp(c)).length;return [n,n+' sin respuesta']}
+ if(k==='web'&&typeof CWNUEVOS==='function'){const n=PWNUEVOS().length+CWNUEVOS().length;return [n,n+' por revisar']}
+ if(k==='ventas'&&typeof esVenta==='function'){const n=COTS().filter(c=>esVenta(c)&&['comprar','comprada'].includes(pasoDe(c))).length;return [n,n+' por comprar o enviar']}
+ return [0,'']}
+const globo=k=>{const [n,t]=porHacer(k);return n?`<span class="nb" title="${t}">${n}</span>`:''};
 function menus(){const on=TAB[VISTA];
- $('menu').innerHTML='<img src="img/logo.png" alt="Frenos Ringsheim">'+[...MENU,['ajustes','gear','Ajustes']].map(([k,i,t])=>`<a class="${k===on?'on':''}" onclick="ir('${k}')">${svg(i,20)}${k==='cotizar'?'Nueva cotización':t}</a>`).join('');
- $('nav').innerHTML=MENU.map(([k,i,t])=>`<a class="${k==='cotizar'?'c ':''}${k===on?'on':''}" onclick="ir('${k}')">${svg(i)}<span>${t}</span></a>`).join('');
+ $('menu').innerHTML='<img src="img/logo.png" alt="Frenos Ringsheim">'+MENU.map(([k,i,t])=>k?`<a class="${k===on?'on':''}${k==='cotizar'?' nva':''}" onclick="ir('${k}')">${svg(i,20)}<span>${t}</span>${globo(k)}</a>`:`<p>${t}</p>`).join('');
+ $('nav').innerHTML=BARRA.map(([k,i,t])=>`<a class="${k==='cotizar'?'c ':''}${k===on?'on':''}" onclick="ir('${k}')">${svg(i)}<span>${t}</span>${globo(k)}</a>`).join('');
  $('tgear').innerHTML=svg('gear',22);document.querySelectorAll('.tref').forEach(b=>b.innerHTML=svg('ref',22));document.body.classList.toggle('inicio',VISTA==='inicio')}
 async function refrescar(b){if(!PIN)return pedirPin('');document.querySelectorAll('.tref').forEach(x=>x.classList.add('gira'));
  for(let i=0;BAJANDO&&i<200;i++)await new Promise(r=>setTimeout(r,300));
@@ -213,6 +224,7 @@ PINTA.inicio=()=>{
  $('view').innerHTML=`<div class="hb"><div style="display:flex;justify-content:space-between;align-items:flex-start"><img src="img/logo.png" alt="Frenos Ringsheim"><span style="display:flex;gap:4px"><button class="tref" onclick="refrescar(this)" aria-label="Refrescar">${svg('ref',24)}</button><button class="tgear" onclick="ir('ajustes')" aria-label="Ajustes">${svg('gear',24)}</button></span></div><p class="hi">${esc(F)}<b>HOLA, CHARLIE</b><small id="sync2" style="font-size:11.5px"></small></p></div>
  <div class="bd">
   <button class="big" onclick="ir('cotizar')">${svg('plus',30)}<div><b>NUEVA COTIZACIÓN</b><small>Pega el carrito del proveedor</small></div></button>
+  <div class="atj"><button onclick="ir('web')">${svg('web',22)}<span>Tienda web</span>${globo('web')}</button><button onclick="ir('inventario')">${svg('box',22)}<span>Inventario</span></button></div>
   <div class="kp" style="margin-top:12px">
    <div class="k r" style="cursor:pointer" onclick="FILTRO='Todas';ir('lista')"><small>Cotizaciones del mes</small><b>${delMes.length}</b><i>${delMes.length?Math.round(vend*100/delMes.length):0}% vendidas</i></div>
    <div class="k" style="cursor:pointer" onclick="FILTRO='Pendientes';ir('lista')"><small>Abiertas</small><b>${ab.length}</b><i style="color:#55595f">esperando respuesta</i></div>
@@ -514,31 +526,19 @@ const CHIP={Abierta:'cA',Vendida:'cV',Perdida:'cP',Vencida:'cX'};
 PINTA.lista=()=>{
  const C=COTS();titulo('COTIZACIONES',C.length+' en total');
  if(FILTRO==='Abierta')FILTRO='Pendientes';
- const fs=['Pendientes','Vendida','Vencida','Perdida','Todas'];
- const nP=C.filter(c=>estadoDe(c)==='Abierta').length+(typeof PWNUEVOS==='function'?PWNUEVOS().length:0);
+ const fs=['Pendientes','Vencida','Perdida','Todas'];if(!fs.includes(FILTRO))FILTRO='Pendientes';
+ const nP=C.filter(c=>estadoDe(c)==='Abierta').length;
  $('view').innerHTML=`<div class="bd"><input class="search" placeholder="Buscar patente, cliente, auto o N°" value="${esc(BUSCA)}" oninput="BUSCA=this.value;pintaL()">
  <div class="opt" style="margin-top:8px">${fs.map(f=>`<button style="min-width:0;padding:7px 4px;font-size:13px" class="${FILTRO===f?'on':''}" onclick="FILTRO='${f}';PINTA.lista()">${f==='Todas'||f==='Pendientes'?f:f+'s'}${f==='Pendientes'&&nP?` <span class="nb">${nP}</span>`:''}</button>`).join('')}</div><div id="ll"></div></div>`;pintaL();
 };
 // De dónde vino cada cotización o venta (para no repetirla en dos listas).
 function origenDe(c){const o=[];if(c.pedidoWeb)o.push('pedido web '+c.pedidoWeb);else if(c.carroWeb)o.push('carro de la tienda');else if(c.origen==='web')o.push('tienda web');
  if(c.venta&&c.venta.orden)o.unshift('viene de cotización N° '+c.num);return o.join(' · ')}
-const diaTxt=f=>{const h=hoyISO();return f===h?'Hoy':f===masDias(h,-1)?'Ayer':dmy(f)};
-function tarjetaVenta(c){const V=c.venta,T=totVenta(c);return `<div class="res vend${pagado(c)?' pag':''}">${pagado(c)?'<span class="selloC">PAGADO</span>':''}<b>Orden ${V.orden} · ${esc(V.nombre||c.cliente||'Cliente')}</b><span class="chip ${pagado(c)?'cV':'cX'}">${esc(V.pago||'Vendida')}${pagado(c)||V.pago==='Pendiente'?'':' · sin pagar'}</span>${T&&T.total?`<b style="float:right">${fmt(T.total)}</b>`:''}
-  <small>${esc([vehTxt(c.vehiculo),c.vehiculo.patente,V.entrega].filter(Boolean).join(' · '))}</small>
-  <small class="orig">↳ ${esc(origenDe(c))}</small>${codsVenta(c)}${pasoHTML(c)}
-  <div class="acts"><button class="rd" onclick="abrirNum(${c.num});ir('comprobante')">Comprobante</button><button onclick="abrirNum(${c.num});abrirVenta()">Orden de venta</button><button onclick="abrir(${c.num})">Cotización</button>${V.entrega==='Envío a domicilio'?`<button onclick="etiqueta(${c.num})">Etiqueta</button>`:''}<button onclick="marcarPagado(${c.num})">${pagado(c)?'Quitar pagado':'Marcar pagado'}</button>${telCot(c)?`<button class="cwwa" onclick="escribir(${c.num})">Escribir por WhatsApp</button>`:''}</div></div>`}
 function pintaL(){
  const b=norm(BUSCA.trim());
- const ok=c=>!b||norm([c.num,c.vehiculo.patente,vehTxt(c.vehiculo),c.cliente,c.venta&&c.venta.orden,c.venta&&c.venta.nombre,c.venta&&segDe(c.venta),...(c.venta?lineasVenta(c).flatMap(l=>[l.codigo,l.sku]):[])].join(' ')).includes(b);
- if(FILTRO==='Vendida'){const L=COTS().filter(c=>esVenta(c)&&(!FPASO||pasoDe(c)===FPASO)&&ok(c)).sort((x,y)=>String(y.venta.fecha||'').localeCompare(String(x.venta.fecha||''))||y.venta.orden-x.venta.orden);
-  let dia='';$('ll').innerHTML=L.length?L.map(c=>{const f=String(c.venta.fecha||c.fecha||'').slice(0,10);const h=f!==dia?`<p class="lab">${esc(diaTxt(f))}</p>`:'';dia=f;return h+tarjetaVenta(c)}).join(''):`<p class="empty">${b?'No hay coincidencias':FPASO?'No hay ventas en este paso':'Aún no hay ventas'}</p>`;return}
- if(FILTRO==='Pendientes'){const W=typeof PWNUEVOS==='function'?PWNUEVOS().filter(p=>!b||norm([p.id,p.patente,p.nombre].join(' ')).includes(b)):[];
-  const A=COTS().filter(c=>estadoDe(c)==='Abierta'&&ok(c));const seg=A.filter(sinResp);
-  $('ll').innerHTML=(W.length?`<p class="lab">Pedidos web</p>`+W.map(pwTarjeta).join(''):'')
-   +(A.length?`<p class="lab">Cotizaciones enviadas${seg.length?` · <span style="color:#b30d29">${seg.length} sin respuesta</span>`:''}</p>`+A.map(tarjetaCot).join(''):'')
-   ||`<p class="empty">${b?'No hay coincidencias':'Nada pendiente. ¡Todo al día!'}</p>`;return}
- const L=COTS().filter(c=>(FILTRO==='Todas'||estadoDe(c)===FILTRO)&&(!b||norm([c.num,c.vehiculo.patente,vehTxt(c.vehiculo),c.cliente,c.venta&&c.venta.orden].join(' ')).includes(b)));
- $('ll').innerHTML=L.length?L.map(tarjetaCot).join(''):`<p class="empty">${COTS().length?'No hay coincidencias':'Aún no hay cotizaciones'}</p>`;
+ const ok=c=>!b||norm([c.num,c.vehiculo.patente,vehTxt(c.vehiculo),c.cliente,c.telefono,c.venta&&c.venta.orden].join(' ')).includes(b);
+ const L=COTS().filter(c=>(FILTRO==='Todas'||estadoDe(c)===(FILTRO==='Pendientes'?'Abierta':FILTRO))&&ok(c));const seg=FILTRO==='Pendientes'?L.filter(sinResp).length:0;
+ $('ll').innerHTML=L.length?(FILTRO==='Pendientes'?`<p class="lab">Cotizaciones enviadas${seg?` · <span style="color:#b30d29">${seg} sin respuesta</span>`:''}</p>`:'')+L.map(tarjetaCot).join(''):`<p class="empty">${b?'No hay coincidencias':FILTRO==='Pendientes'?'Nada pendiente. ¡Todo al día!':'No hay cotizaciones aquí'}</p>`;
 }
 function tarjetaCot(c){const T=totales(c),e=estadoDe(c),dd=Math.floor((new Date(hoyISO())-new Date(String(c.fecha||hoyISO()).slice(0,10)))/864e5);return `<div class="res ${e==='Vendida'?'vend':''}"><b>N° ${c.num} · ${esc(vehTxt(c.vehiculo)||'Sin vehículo')}</b><span class="chip ${CHIP[e]}">${e}${c.venta&&c.venta.orden?' · orden '+c.venta.orden:''}</span>
   <small>${esc([c.vehiculo.patente,c.cliente,dmy(c.fecha),T.hay?(T.unico?'':'desde ')+fmt(T.total):''].filter(Boolean).join(' · '))}</small>${origenDe(c)?`<small class="orig">↳ ${esc(origenDe(c))}</small>`:''}
@@ -714,6 +714,7 @@ PINTA.comprobante=async()=>{
 // ---------- Ventas, gastos, IVA y ganancia ----------
 const GCAT=['Publicidad Instagram','Publicidad Google Ads','Envíos','Comisión link de pago','Otros'];
 let RMES=null;
+const mesHTML=v=>`<div class="mesn"><button aria-label="Mes anterior" onclick="RMES=mesMas(RMES,-1);PINTA.${v}()">‹</button><b>${mesTxt(RMES)}</b><button aria-label="Mes siguiente" onclick="RMES=mesMas(RMES,1);PINTA.${v}()">›</button></div>`;
 function resumen(m){
  const V=COTS().filter(c=>c.venta&&c.venta.orden&&String(c.venta.fecha).slice(0,7)===m).map(c=>({c,T:totVenta(c)}));
  // La ganancia cuenta solo lo que ya te pagaron. Lo demás va en "Por cobrar", de cualquier mes.
@@ -722,24 +723,23 @@ function resumen(m){
   deben,porCobrar:deben.reduce((t,x)=>t+x.T.total,0),G,gastos:G.reduce((t,g)=>t+num(g.monto),0)};
  r.gratis=pg.filter(x=>gratis(x.c.venta));r.gratisCosto=r.gratis.reduce((t,x)=>t+num(x.c.venta.envioCosto),0);r.comision=pg.reduce((t,x)=>t+(x.T.com||0),0);r.final=r.caja-r.gastos;r.ivaFinal=r.iva;return r;
 }
-PINTA.ventas=()=>{
+PINTA.finanzas=()=>{
  RMES=RMES||hoyISO().slice(0,7);const m=RMES;const r=resumen(m);const ant=resumen(mesMas(m,-1));
- titulo('VENTAS','Resumen y gastos · solo para ti');
+ titulo('FINANZAS','Ganancia, gastos e IVA · solo para ti');
  const sem=[0,0,0,0,0].map(()=>({v:0,c:0}));r.V.forEach(({c,T})=>{const d=Number(String(c.venta.fecha).slice(8,10))||1;const i=Math.min(4,Math.floor((d-1)/7));sem[i].v+=T.total;if(T.listo&&pagado(c))sem[i].c+=T.caja});
  const mx=Math.max(1,...sem.map(x=>Math.max(x.v,x.c)));const h=v=>Math.round(v/mx*100);
  const cmp=(a,b)=>`${fmt(a)} vs ${fmt(b)}`+(b?` <b style="color:${a>=b?'var(--verde)':'#b30d29'}">${a>=b?'▲':'▼'} ${Math.abs(Math.round((a-b)*100/b))}%</b>`:' <span style="color:var(--gris)">sin datos</span>');
  $('view').innerHTML=`<div class="bd vancha">
- <div style="display:flex;align-items:center;justify-content:space-between;margin:2px 0 8px"><button class="btn sl" style="width:auto;padding:6px 16px;margin:0" onclick="RMES=mesMas(RMES,-1);PINTA.ventas()">‹</button><b style="font:800 20px 'Barlow Condensed';letter-spacing:.04em;text-transform:uppercase">${mesTxt(m)}</b><button class="btn sl" style="width:auto;padding:6px 16px;margin:0" onclick="RMES=mesMas(RMES,1);PINTA.ventas()">›</button></div>
+ ${mesHTML('finanzas')}
  ${cajaBox(r,false)}
  <div class="kp">
-  <div class="k"><small>Vendido</small><b>${fmt(r.total)}</b><i style="color:#55595f">${r.n} venta${r.n===1?'':'s'}</i></div>
-  <div class="k"><small>Por cobrar</small><b${r.porCobrar?' style="color:#b36b00"':''}>${fmt(r.porCobrar)}</b><i style="color:#55595f">${r.deben.length?r.deben.length+' venta'+(r.deben.length===1?'':'s')+' sin pagar':'todo pagado'}</i></div>
+  <div class="k" style="cursor:pointer" onclick="ir('ventas')"><small>Vendido</small><b>${fmt(r.total)}</b><i style="color:#55595f">${r.n} venta${r.n===1?'':'s'}</i></div>
+  <div class="k" style="cursor:pointer" onclick="verPorCobrar()"><small>Por cobrar</small><b${r.porCobrar?' style="color:#b36b00"':''}>${fmt(r.porCobrar)}</b><i style="color:#55595f">${r.deben.length?r.deben.length+' venta'+(r.deben.length===1?'':'s')+' sin pagar':'todo pagado'}</i></div>
   <div class="k"><small>Gastos del mes</small><b>${fmt(r.gastos)}</b><i style="color:#b30d29">${r.G.length} gasto${r.G.length===1?'':'s'}</i></div>
   <div class="k"><small>IVA a apartar</small><b style="color:#b30d29">${fmt(r.iva)}</b><i style="color:#55595f">para el SII</i></div>
  </div>
  ${r.gratis.length?`<p class="hint" style="text-align:left;margin-top:8px">🚚 ${r.gratis.length} envío${r.gratis.length>1?'s':''} gratis este mes · pagaste ${fmt(r.gratisCosto)} a Blue Express (ya descontado de la ganancia)</p>`:''}
  ${r.comision?`<p class="hint" style="text-align:left;margin-top:8px">💳 Comisiones de link de pago este mes: ${fmt(r.comision)} (ya descontadas de la ganancia)</p>`:''}
- ${tableroHTML(r,m)}
  <div class="vdos"><div><p class="lab">Resumen del mes</p>
  <div class="card" style="padding:12px 14px;margin-top:0">
   <div style="display:flex;justify-content:space-between;align-items:center"><b style="font:800 16px 'Barlow Condensed';letter-spacing:.06em">VENTAS POR SEMANA</b><small style="font-size:11.5px;color:var(--gris)"><span class="dot" style="background:#f0a6b3"></span>Vendido <span class="dot" style="background:#2fb36a"></span>En caja</small></div>
@@ -756,13 +756,13 @@ PINTA.ventas=()=>{
  </div>
  </div></div></div>`;
 };
-function cajaBox(r,link){return `<div class="tbox" style="display:block;margin-top:${link?'12px':'0'};${link?'cursor:pointer':''}" ${link?`onclick="RMES=null;ir('ventas')"`:''}>
- ${link?`<div style="display:flex;justify-content:space-between;padding:0 0 4px"><small style="font:700 12.5px 'Barlow Condensed';letter-spacing:.08em;color:#c8102e">ESTE MES · SOLO PARA TI</small><small style="font-size:12px;color:#c8102e;font-weight:700">Ver resumen ›</small></div>`:''}
+function cajaBox(r,link){return `<div class="tbox" style="display:block;margin-top:${link?'12px':'0'};${link?'cursor:pointer':''}" ${link?`onclick="RMES=null;ir('finanzas')"`:''}>
+ ${link?`<div style="display:flex;justify-content:space-between;padding:0 0 4px"><small style="font:700 12.5px 'Barlow Condensed';letter-spacing:.08em;color:#c8102e">ESTE MES · SOLO PARA TI</small><small style="font-size:12px;color:#c8102e;font-weight:700">Ver finanzas ›</small></div>`:''}
  <div style="display:flex;justify-content:space-between;align-items:baseline;color:var(--verde);font:800 22px 'Barlow Condensed';letter-spacing:.03em"><span>GANANCIA EN CAJA</span><span>${fmt(r.final)}</span></div>
  <p style="margin:4px 0 0;font-size:12.5px;line-height:1.45;color:#6d7177">Ventas ${fmt(r.caja)} menos gastos ${fmt(r.gastos)}. Ojo: aparta <b style="color:#b30d29">${fmt(r.iva)}</b> de IVA para el SII.${r.sinCosto?` <b style="color:#b30d29">${r.sinCosto} venta${r.sinCosto>1?'s':''} sin costos cargados</b>, no se cuentan.`:''}${link&&r.porCobrar?`<br><b style="color:#b36b00">Por cobrar ${fmt(r.porCobrar)}</b> · aún no suma en la ganancia.`:''}</p></div>`}
 function agregarGasto(){const monto=num($('g_monto').value);if(!monto)return toast('Escribe el monto');const id=Date.now().toString(36)+Math.random().toString(36).slice(2,6);
- const fecha=$('g_f').value||hoyISO();guardar('gas/'+id,{id,fecha,cat:$('g_cat').value,monto,nota:$('g_nota').value.trim()});RMES=fecha.slice(0,7);PINTA.ventas();toast('Gasto agregado')}
-function borrarGasto(id){const g=copia(DB.r['gas/'+id]);g.borrado=true;guardar('gas/'+id,g);PINTA.ventas()}
+ const fecha=$('g_f').value||hoyISO();guardar('gas/'+id,{id,fecha,cat:$('g_cat').value,monto,nota:$('g_nota').value.trim()});RMES=fecha.slice(0,7);PINTA.finanzas();toast('Gasto agregado')}
+function borrarGasto(id){const g=copia(DB.r['gas/'+id]);g.borrado=true;guardar('gas/'+id,g);PINTA.finanzas()}
 
 // ---------- Inventario (se arma solo con cotizaciones y ventas) ----------
 function INV(){
