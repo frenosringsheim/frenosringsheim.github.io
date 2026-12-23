@@ -253,3 +253,9 @@ body.inicio .top{display:none}
 .rprop{display:flex;gap:2px;height:12px;margin:10px 0 6px;border-radius:4px;overflow:hidden}.rprop .a,.rley .a{background:#2fb36a}.rprop .b,.rley .b{background:#8a8e94}.rprop .c,.rley .c{background:#f0b83c}
 .rley{display:flex;flex-wrap:wrap;gap:2px 14px;margin:0;font-size:12.5px;color:#55595f}.rley i{display:inline-block;width:9px;height:9px;border-radius:2px;margin-right:5px}.rley b{color:var(--graf)}
 @media(min-width:900px){.rtab{max-width:420px}.rtres{grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}}
+
+/* Pedido al proveedor */
+#etqm .ped{max-width:460px}.ped .ta{min-height:0;height:auto;font:500 15px/1.45 Barlow}
+.pedv{display:flex;gap:10px;align-items:flex-start;padding:8px 0;border-top:1px solid #eef0f2;font-size:14.5px;cursor:pointer}.pedv input{width:20px;height:20px;margin:1px 0 0;flex:none;accent-color:var(--rojo)}
+.pedv>span{min-width:0;overflow-wrap:anywhere}.pedv small{display:block;font-size:12.5px;line-height:1.4;color:#55595f}.pedv em{font-style:normal;font-weight:700;color:#b30d29}
+@media(min-width:900px){.pedb{max-width:380px}}
