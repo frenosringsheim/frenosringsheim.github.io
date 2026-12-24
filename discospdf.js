@@ -66,7 +66,7 @@ function leerBloquesDiscos(paginas) {
           cod: code.length === 1 ? claveDisco(code[0].s) : '?', txt: code.length === 1 ? code[0].s : '', pag: ip + 1, tipo: (tit ? /^TAMBOR/.test(tit.s) : code.length === 1 && /^\*?T/.test(code[0].s)) ? 'tambores' : 'discos', pos: tit && !/DELANTER/.test(tit.s) && /TRASER|^TAMBOR/.test(tit.s) ? 'Trasera' : 'Delantera',
           med: { diam: n('Diametro') || n('Diámetro'), eje: n('Eje'), alto: n('Altura'), esp: n('Espesor'), min: n('Espesor Mínimo'), pernos: n('Nº Pernos'), mano: mano ? n(mano) : '' },
           todas: mide.map(c => [nomMed(c), n(c)]).filter(x => x[1] && !/\s|,\d{3}/.test(x[1])).concat(maza && /^(SIN|CON)\b/i.test(n(maza)) ? [['maza', /^SIN/i.test(n(maza)) ? 'sin maza' : 'con maza']] : []), // dos números juntos: columnas pegadas, no se guarda
-          sol: sol && { x: sol.x0 - 5.5, y: f0.y + 2.8 }, notas: [...new Set(fs.flatMap(f => val(f, 'Notas')))],
+          sol: sol && { x: sol.x0 - 5.5, y: f0.y + 2.8 }, notas: [...new Set(fs.map(f => uneLineas(f.v['Notas'])).filter(Boolean))],
           apps: fs.map(f => { const a = y => (/\d{4}/.exec(val(f, y).join(' ')) || [''])[0]; const P = c => val(f, c).join(' ').match(/P\d{3,4}/g) || [];
             return { modelo: uneLineas(f.v['Aplicación']), desde: +a('Año Desde') || '', hasta: +a('Año Hasta') || '', past: { del: P('Pastilla Delantera'), tras: P('Pastilla Trasera'), pat: patin ? val(f, patin).join(' ').match(/S\d{3,4}/g) || [] : [] } } }).filter(a => a.modelo)
         });
@@ -78,7 +78,7 @@ function leerBloquesDiscos(paginas) {
 // "Diametro Interior" -> "diámetro interior", "Nº Pernos" -> "pernos", "⌀ Tambor" -> "diámetro tambor".
 const nomMed = c => c.replace(/[⌀Øø]/g, 'Diámetro').replace(/^N[º°o.]*\s*(de\s+)?/i, '').toLowerCase().replace(/diametro/g, 'diámetro').replace(/minimo/g, 'mínimo').replace(/maximo/g, 'máximo').replace(/\s+/g, ' ').trim()
   .replace(/^ancho$|^(ancho )?(de )?(la )?pista( de frenado)?$/, 'pista de frenado'); // así la llama Charlie en la ficha del tambor
-const mmDe = (n, v) => /^(pernos|agujeros|orificios|hoyos)/.test(n) || !/^[\d,]+$/.test(v) ? '' : ' mm';
+const mmDe = (n, v) => /^(pernos|agujeros|orificios|hoyos)/.test(n) || !/^[\d,]+(X[\d,]+)?$/i.test(v) ? '' : ' mm';
 // Junta las líneas de una celda: "QUAT-" + "TRO" = "QUATTRO", "1.8-" + "1.8T" = "1.8-1.8T".
 function uneLineas(its) {
   const L = []; (its || []).slice().sort((a, b) => b.y - a.y || a.x - b.x).forEach(i => { const u = L[L.length - 1]; if (u && Math.abs(u.y - i.y) < 3) u.s += (/^[-.,]/.test(i.s) ? '' : ' ') + i.s; else L.push({ y: i.y, s: i.s }) });
@@ -103,13 +103,22 @@ function autosCatalogo(texto, marca) {
   return uni.map(x => [bonitoAuto(nom + ' ' + x), cha.length ? 'Chasis ' + cha.join(', ') : '']);
 }
 const bonitoAuto = s => s.trim().split(/\s+/).map(w => /\d/.test(w) || /^(III|IV|VI|VII|VIII)$/i.test(w) || /^[^AEIOU\d]{3}$/i.test(w) || /^(GLI|TFSI|FSI|TSI|TDI|GLE|GTE|GT|TT|RS|GTI|SQ\d)$/i.test(w) || w.length <= 2 ? w.toUpperCase().replace(/^(\d\.\d)([IT])$/, (_, a, b) => a + (b === 'I' ? 'i' : 'T')) : w.charAt(0).toUpperCase() + w.slice(1).toLowerCase()).join(' ');
+// Notas del catálogo, como las explicó Charlie: C/MAZA = con maza, C/ROD = maza con rodamiento, S/ABS-ROD = sin rodamiento ni ABS.
+// Si la nota no habla de la maza, dos números en "Eje" ("62X55") también indican maza: queda marcado en "por" para que se revise.
+function mazaDe(b) {
+  const t = b.notas.join(' ').toUpperCase().replace(/\s+/g, ''), col = (b.todas.find(x => x[0] === 'maza') || [])[1];
+  const hay = (k, q) => new RegExp(k + '\\/(?:[A-Z]+[+.,-])*' + q).test(t), sc = q => hay('C', q) ? 'con' : hay('S', q) ? 'sin' : '';
+  const nota = hay('C', '(?:MAZA|ROD)'), eje = /\dX\d/i.test(b.med.eje.replace(/\s/g, ''));
+  const maza = col || (nota ? 'con maza' : hay('S', 'MAZA') ? 'sin maza' : eje ? 'con maza' : ''), rod = sc('ROD'), abs = sc('ABS');
+  return { maza, por: !maza ? '' : col ? 'columna' : nota || !eje ? 'nota' : 'eje', rod: rod && rod + ' rodamiento', abs: abs && abs + ' ABS' };
+}
 // Medidas cortas (máx. 60 letras en la planilla) y detalle para la ficha de la tienda.
 const medDisco = m => m.diam ? [`Ø ${m.diam}${m.esp ? ' x ' + m.esp : ''} mm`, m.alto && `alto ${m.alto} mm`, m.pernos && `${m.pernos} pernos`].filter(Boolean).join(' · ') : '';
 const medTambor = t => { const q = r => (t.find(x => r.test(x[0]) && mmDe(...x)) || [])[1], d = q(/^diámetro/), a = t.find(x => /^(pista|ancho)/.test(x[0])) || t.find(x => /^(altura|alto)/.test(x[0])), p = (t.find(x => x[0] === 'pernos') || [])[1];
   return d ? [`Ø ${d} mm`, a && `${a[0]} ${a[1]} mm`, p && `${p} pernos`].filter(Boolean).join(' · ').slice(0, 60) : '' };
 // En una sola frase: la planilla junta los saltos de línea. La tienda la separa en filas (medDisco en tienda/fuente/plantillas.js): si cambia aquí, cambia allá.
-const detTambor = t => t.length ? `Tambor: ${t.map(([n, v]) => n === 'maza' ? v : n === 'pernos' ? `${v} pernos` : `${n} ${v}${mmDe(n, v)}`).join(', ')}. Antes de confirmar revisamos con tu patente que le quede a tu auto.` : '';
-const detDisco = (m, sv) => { if (!m.diam) return ''; const L = [`diámetro ${m.diam} mm`, m.eje && `eje ${m.eje} mm`, m.alto && `altura ${m.alto} mm`, m.esp && `espesor ${m.esp} mm`, m.min && `espesor mínimo ${m.min} mm`, m.pernos && `${m.pernos} pernos`, m.mano && `tambor de freno de mano ${m.mano} mm`].filter(Boolean);
+const detTambor = (t, z = {}) => t.length ? `Tambor: ${t.flatMap(x => x[0] === 'maza' ? [...[z.rod, z.abs].filter(Boolean).map(v => ['maza', v]), x] : [x]).map(([n, v]) => n === 'maza' ? v : n === 'pernos' ? `${v} pernos` : `${n} ${v}${mmDe(n, v)}`).join(', ')}. Antes de confirmar revisamos con tu patente que le quede a tu auto.` : '';
+const detDisco = (m, sv, z = {}) => { if (!m.diam) return ''; const L = [`diámetro ${m.diam} mm`, m.eje && `eje ${m.eje} mm`, z.maza, z.rod, z.abs, m.alto && `altura ${m.alto} mm`, m.esp && `espesor ${m.esp} mm`, m.min && `espesor mínimo ${m.min} mm`, m.pernos && `${m.pernos} pernos`, m.mano && `tambor de freno de mano ${m.mano} mm`].filter(Boolean);
   return `Disco${sv ? ' ' + sv.toLowerCase() : ''}: ${L.join(', ')}. Antes de confirmar revisamos con tu patente que le quede a tu auto.` };
 // Sólido o ventilado viene como dibujo: cuadrado lleno u ondas. Se mide cuánta tinta hay en esa celda.
 async function tipoDisco(doc, b, cache) {
@@ -122,6 +131,7 @@ async function tipoDisco(doc, b, cache) {
   const f = n / Math.max(1, (x1 - x0 + 1) * (y1 - y0 + 1)); b.tinta = [n, +f.toFixed(2)];
   return n < 40 ? '' : f > .85 ? 'Sólido' : f < .75 ? 'Ventilado' : '';
 }
+const mayus = v => v.charAt(0).toUpperCase() + v.slice(1);
 // Une el catálogo con los discos y tambores del inventario.
 async function armaDiscos(bloques, doc) {
   const porCod = {}; bloques.filter(b => b.cod !== '?').forEach(b => (porCod[b.cod] = porCod[b.cod] || []).push(b));
@@ -130,18 +140,18 @@ async function armaDiscos(bloques, doc) {
   for (const c of mios) {
     const bs = porCod[claveDisco(c.cod)]; if (!bs) { sin.push(c.cod); continue }
     const b0 = bs.find(b => b.pos === posInv(c)) || bs[0], sv = b0.tipo === 'tambores' ? '' : await tipoDisco(doc, b0, cache), vistos = new Set(), compat = [];
-    const past = { del: new Set(), tras: new Set(), pat: new Set() }, tam = b0.tipo === 'tambores';
+    const past = { del: new Set(), tras: new Set(), pat: new Set() }, tam = b0.tipo === 'tambores', z = mazaDe(b0);
     bs.forEach(b => b.apps.forEach(a => { a.past.del.forEach(x => past.del.add(x)); a.past.tras.forEach(x => past.tras.add(x)); a.past.pat.forEach(x => past.pat.add(x));
       autosCatalogo(a.modelo, CPDF.marca).forEach(([mod, nota]) => { const k = mod + '|' + a.desde + '|' + a.hasta; if (vistos.has(k)) return; vistos.add(k); compat.push([mod, a.desde, a.hasta, nota]) }) }));
     // Autos de esta marca que ya tenías (del carro) y que el catálogo no trae: se mantienen. Se comparan por modelo y motor.
     const mm = t => [norm(t).split(/[\s(]/)[0], (/\d\.\d/.exec(t) || [''])[0]], enPdf = compat.map(a => mm(a[0]));
     const quedan = c.comp.filter(x => norm(x[0]) === norm(CPDF.marca || '')).filter(x => { const [m, e] = mm(x[1]); return !enPdf.some(([m2, e2]) => m === m2 && (!e || !e2 || e === e2)) }).map(x => x.slice(0, 5));
     // La descripción solo se escribe si está vacía o si la escribió este mismo lector.
-    const desc = !c.desc || /^(Disco[a-zó ]*: diámetro |Tambor: )/.test(c.desc) ? (tam ? detTambor(b0.todas) : detDisco(b0.med, sv)) || c.desc : c.desc;
+    const desc = !c.desc || /^(Disco[a-zó ]*: diámetro |Tambor: )/.test(c.desc) ? (tam ? detTambor(b0.todas, z) : detDisco(b0.med, sv, z)) || c.desc : c.desc;
     const lst = (n, S) => S.size ? `${n}: ${[...S].map(x => x + (tengo.has(claveDisco(x)) ? '' : ' (no la tienes)')).join(', ')}` : '';
     res.push({ b0, cod: c.cod, cat: b0.txt, pags: [...new Set(bs.map(b => b.pag))], c, tipo: b0.tipo, pos: b0.pos, medidas: tam ? medTambor(b0.todas) : medDisco(b0.med), desc, img: '', conDib: false, compat, quedan, antes: c.comp.length, ok: true,
-      filas: tam ? b0.todas.map(([n, v]) => n === 'maza' ? ['Con maza / Sin maza', v.charAt(0).toUpperCase() + v.slice(1)] : [n === 'pernos' ? 'N° de pernos' : n.charAt(0).toUpperCase() + n.slice(1), v + mmDe(n, v)]) : [['Diámetro', b0.med.diam, ' mm'], ['Eje', b0.med.eje, ' mm'], ['Altura', b0.med.alto, ' mm'], ['Espesor', b0.med.esp, ' mm'], ['Espesor mínimo', b0.med.min, ' mm'], ['N° de pernos', b0.med.pernos, ''], ['Sólido / Ventilado', sv, ''], ...(b0.med.mano ? [['Tambor freno de mano', b0.med.mano, ' mm']] : [])].map(([n, v, u]) => [n, v ? v + u : '—']),
-      det: b0.notas.length ? 'Nota: ' + b0.notas.join(', ') : '',
+      filas: (tam ? b0.todas.map(([n, v]) => n === 'maza' ? ['Con maza / Sin maza', v.charAt(0).toUpperCase() + v.slice(1)] : [n === 'pernos' ? 'N° de pernos' : n.charAt(0).toUpperCase() + n.slice(1), v + mmDe(n, v)]) : [['Diámetro', b0.med.diam, ' mm'], ['Eje', b0.med.eje, ' mm'], ['Altura', b0.med.alto, ' mm'], ['Espesor', b0.med.esp, ' mm'], ['Espesor mínimo', b0.med.min, ' mm'], ['N° de pernos', b0.med.pernos, ''], ['Sólido / Ventilado', sv, ''], ...(z.maza ? [['Con maza / Sin maza', mayus(z.maza), '']] : []), ...(b0.med.mano ? [['Tambor freno de mano', b0.med.mano, ' mm']] : [])].map(([n, v, u]) => [n, v ? v + u : '—'])).concat([['Rodamiento', z.rod], ['ABS', z.abs]].filter(x => x[1]).map(([n, v]) => [n, mayus(v)])),
+      det: [b0.notas.length && 'Nota: ' + b0.notas.join(', '), z.por === 'eje' && 'Con maza por los dos números del Eje: revísalo'].filter(Boolean).join(' · '),
       past: [lst('Pastillas delanteras que calzan', past.del), lst('Pastillas traseras', past.tras), lst('Patines', past.pat)].filter(Boolean).join(' · '),
       comp0: c.comp.filter(x => norm(x[0]) === norm(CPDF.marca || '')).map(x => x[1] + (x[2] ? ' ' + x[2] + (x[3] ? '-' + x[3] : '+') : x[3] ? ' hasta ' + x[3] : '')) });
   }
