@@ -102,7 +102,7 @@ function autosCatalogo(texto, marca) {
   const uni = mot.filter((x, i) => !(/^\d\.\d$/.test(x) && mot.slice(0, i).some(y => y.startsWith(x))));
   return uni.map(x => [bonitoAuto(nom + ' ' + x), cha.length ? 'Chasis ' + cha.join(', ') : '']);
 }
-const bonitoAuto = s => s.trim().split(/\s+/).map(w => /\d/.test(w) || /^[^AEIOU\d]{3}$/i.test(w) || /^(GLI|TFSI|FSI|TSI|TDI|GLE|GTE|GT|TT|RS|GTI|SQ\d)$/i.test(w) || w.length <= 2 ? w.toUpperCase().replace(/^(\d\.\d)([IT])$/, (_, a, b) => a + (b === 'I' ? 'i' : 'T')) : w.charAt(0).toUpperCase() + w.slice(1).toLowerCase()).join(' ');
+const bonitoAuto = s => s.trim().split(/\s+/).map(w => /\d/.test(w) || /^(III|IV|VI|VII|VIII)$/i.test(w) || /^[^AEIOU\d]{3}$/i.test(w) || /^(GLI|TFSI|FSI|TSI|TDI|GLE|GTE|GT|TT|RS|GTI|SQ\d)$/i.test(w) || w.length <= 2 ? w.toUpperCase().replace(/^(\d\.\d)([IT])$/, (_, a, b) => a + (b === 'I' ? 'i' : 'T')) : w.charAt(0).toUpperCase() + w.slice(1).toLowerCase()).join(' ');
 // Medidas cortas (máx. 60 letras en la planilla) y detalle para la ficha de la tienda.
 const medDisco = m => m.diam ? [`Ø ${m.diam}${m.esp ? ' x ' + m.esp : ''} mm`, m.alto && `alto ${m.alto} mm`, m.pernos && `${m.pernos} pernos`].filter(Boolean).join(' · ') : '';
 const medTambor = t => { const q = r => (t.find(x => r.test(x[0]) && mmDe(...x)) || [])[1], d = q(/^diámetro/), a = t.find(x => /^(pista|ancho)/.test(x[0])) || t.find(x => /^(altura|alto)/.test(x[0])), p = (t.find(x => x[0] === 'pernos') || [])[1];
