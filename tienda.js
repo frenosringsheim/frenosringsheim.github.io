@@ -247,7 +247,7 @@ async function subeFoto(inp, que) {
 // Lee el mismo formato del carrito del proveedor. Los autos salen de la descripción.
 // Entiende "DISCO DE FRENO DELANTERO AUDI A6 1.8 TFSI 14- / 2.0TDI 12-" y las formas cortas "D.FR.AUDI A3 05-13/ GOLF V -10/ ... DEL." y "TAMB.FR. ... TRAS..".
 // Cada tramo entre "/" puede traer solo el modelo (la marca se busca en tu inventario) o solo el motor (mismo modelo del tramo anterior).
-const AUTO_MARCAS = ['ACURA', 'ALFA ROMEO', 'AUDI', 'BAIC', 'BMW', 'BRILLIANCE', 'BYD', 'CADILLAC', 'CHANGAN', 'CHERY', 'CHEVROLET', 'CHRYSLER', 'CITROEN', 'CUPRA', 'DAIHATSU', 'DFSK', 'DODGE', 'DONGFENG', 'DS', 'EXEED', 'FAW', 'FIAT', 'FORD', 'FOTON', 'GAC', 'GEELY', 'GREAT WALL', 'HAVAL', 'HONDA', 'HYUNDAI', 'INFINITI', 'ISUZU', 'IVECO', 'JAC', 'JAGUAR', 'JEEP', 'JETOUR', 'KIA', 'LAND ROVER', 'LEXUS', 'LIFAN', 'MAHINDRA', 'MAXUS', 'MAZDA', 'MERCEDES BENZ', 'MERCEDES', 'MG', 'MINI', 'MITSUBISHI', 'NISSAN', 'OMODA', 'OPEL', 'PEUGEOT', 'PORSCHE', 'RAM', 'RENAULT', 'SAMSUNG', 'SEAT', 'SKODA', 'SSANGYONG', 'SUBARU', 'SUZUKI', 'TOYOTA', 'VOLKSWAGEN', 'VOLVO', 'VW'];
+const AUTO_MARCAS = ['ACURA', 'ALFA ROMEO', 'AUDI', 'BAIC', 'BMW', 'BRILLIANCE', 'BYD', 'CADILLAC', 'CHANGAN', 'CHERY', 'CHEVROLET', 'CHRYSLER', 'CITROEN', 'CUPRA', 'DAEWOO', 'DAIHATSU', 'DFSK', 'DODGE', 'DONGFENG', 'DS', 'EXEED', 'FAW', 'FIAT', 'FORD', 'FOTON', 'GAC', 'GEELY', 'GREAT WALL', 'HAVAL', 'HONDA', 'HYUNDAI', 'INFINITI', 'ISUZU', 'IVECO', 'JAC', 'JAGUAR', 'JEEP', 'JETOUR', 'KIA', 'LAND ROVER', 'LEXUS', 'LIFAN', 'MAHINDRA', 'MAXUS', 'MAZDA', 'MERCEDES BENZ', 'MERCEDES', 'MG', 'MINI', 'MITSUBISHI', 'NISSAN', 'OMODA', 'OPEL', 'PEUGEOT', 'PORSCHE', 'RAM', 'RENAULT', 'SAMSUNG', 'SEAT', 'SKODA', 'SSANGYONG', 'SUBARU', 'SUZUKI', 'TOYOTA', 'VOLKSWAGEN', 'VOLVO', 'VW'];
 // Marca de un modelo que viene suelto, según la Compatibilidad que ya tienes. Si calza con la marca anterior, se queda esa.
 function marcaDeModelo(mod, antes) {
   const w = norm(mod).split(/[\s(]/)[0], ms = new Set();
@@ -255,16 +255,21 @@ function marcaDeModelo(mod, antes) {
   if (w === 'GOLF' || w === 'SCIROCCO') return 'VOLKSWAGEN';
   return !ms.size || ms.has(antes) ? antes : ms.size === 1 ? [...ms][0] : antes;
 }
-const MARCA_GUION = new RegExp('([A-Z)])(?:\\s+-\\s*|-\\s+)(?=(?:' + AUTO_MARCAS.join('|') + ')(?:[\\s/]|$))', 'g');
+// "BORA -AUDI", "MONZA-OPEL", "00/07 - CITROEN" y "2011- GEELY" (en este último el guion es del año y se deja).
+const MARCA_GUION = new RegExp('((?:[A-Z)]|\\d(?=\\s))\\s*-|\\d-\\s)\\s*(?=(?:' + AUTO_MARCAS.join('|') + ')(?:[\\s/]|$))', 'g');
 function autosDe(desc) {
   const anio = y => !y ? '' : y.length === 2 ? (Number(y) > 50 ? 1900 : 2000) + Number(y) : Number(y);
   const tc = w => /^[IVX]+$/.test(w) || /^(TFSI|TSI|TDI|FSI|GTI|SW|HB)$/.test(w) || (w.length <= 3 && /\d/.test(w)) || /^\(/.test(w) ? w : w.charAt(0) + w.slice(1).toLowerCase();
   let s = String(desc || '').toUpperCase()
     .replace(/&(?:AMP;)*GT;/g, '>').replace(/(\d)\s*-*>+/g, '$1- ').replace(/>+/g, ' ').replace(/-{2,}/g, '-') // "98-->" y "08>" son "98-" y "08-"
+    // Marcas abreviadas y datos del repuesto que no son del auto (maza, rodamiento, anillo ABS, aro, eje, torre, doble rueda).
+    .replace(/MM(?=DEL|TRAS)/g, 'MM ').replace(/\bCHEVR\b\.?\s*/g, 'CHEVROLET ').replace(/\bPEUG\b\.?\s*/g, 'PEUGEOT ').replace(/\bCIT\.\s*/g, 'CITROEN ').replace(/\bVW\.\s*/g, 'VW ')
+    .replace(/\s[CS]\/\s?(?:MAZA|ANILLO|ABS|ROD)\b(?:\s*\+?\s*(?:ABS|ROD)\b)*/g, ' ').replace(/\/?\s*\bRODAMIENTOS?\b/g, ' ').replace(/\bDOBLE RUEDA\b|\bARO\s*\d{2}\s*(?:PULG)?\b\.?|\bEJE\s*\d+(?:X\d+)?(?:\s*MM)?\b|\bTORRE\s*\d+\s*MM\b|\b\d\s?PER\b\.?|\bSOL\s*$|\b\d{6}\b/g, ' ')
+    .replace(/([A-Z]{3,}) ([1-5]500)\/([1-5]500)\b/g, '$1 $2/$1 $3').replace(/(\d\.\d)-\.(?=\d\.\d)/g, '$1 ').replace(/(\/\s*\d{3})(\d{2})(?=\s|-|$)/g, '$1 $2').replace(/([A-Z])\(/g, '$1 (').replace(/\)(?=\d)/g, ') ')
     .replace(/^\s*(?:(?:PASTILLAS?|DISCOS?|TAMBOR(?:ES)?|PATIN(?:ES)?|BALATAS?)(?:\s+(?:DE\s+)?FRENOS?)?|(?:PAST?|D|TAMB?)\.\s*FR\.?)\s*/, '')
     .replace(/^.*?\b(DELANTER[OA]S?|TRASER[OA]S?|POSTERIOR(ES)?)\b(?=.*[A-Z])/, ' ')
     .replace(/\b(DEL|TRAS|POST|DELANTER[OA]S?|TRASER[OA]S?)\b\.*/g, ' ').replace(/\b\d{2,3}(?:[.,]\d+)?(?:\s*X\s*\d{1,3}(?:[.,]\d+)?)?\s*MM\b\.*/g, ' ').replace(/\bT\/A\b/g, ' ')
-    .replace(MARCA_GUION, '$1/')                         // "BORA -AUDI/SEAT"
+    .replace(MARCA_GUION, (_, x) => /\d-\s$/.test(x) ? x + '/' : x.replace(/\s*-$/, ' /')) // "BORA -AUDI/SEAT"
     .replace(/(^|[\s\/])[.,;:]+(?=[\s\/]|$)/g, '$1')      // puntos sueltos
     .replace(/([A-Z]{4,})(\d{2}-)/g, '$1 $2')            // SCIROCCO08-17
     .replace(/(^|\s)(\d{2})\/(\d{2})(?=\s|$)/g, '$1$2-$3') // 16/23 son años
@@ -276,7 +281,7 @@ function autosDe(desc) {
     if (mk) { marca = mk === 'VW' ? 'VOLKSWAGEN' : mk; seg = seg.slice(mk.length).trim(); modelo = '' }
     // "V6" es motor, salvo que sea el modelo mismo: "BRILLIANCE V3".
     seg = seg.replace(/\bV\d\b/g, (x, i) => i || (!mk && /V[68]/.test(x)) ? ' ' : x).replace(/\s+/g, ' ').trim();
-    if (marca === 'AUDI') seg = seg.replace(/^A-(?=\d\b)/, 'A');
+    if (marca === 'AUDI' || marca === 'CITROEN') seg = seg.replace(/^([AC])-(?=\d\b)/, '$1');
     // Años: "05-13", "14-", "-10", "2016" o "16" al final.
     const AN = /(?:^|\s)(?:(\d{4}|\d{2})\s?-\s?(\d{4}|\d{2})?|-\s?(\d{4}|\d{2})|((?:19|20)\d{2}|\d{2}(?=$)))(?=\s|$)/g;
     const grupos = []; let fin = 0, m;
@@ -437,14 +442,14 @@ async function recortePDF(pag, rect) {
 const clavePDF = c => String(c || '').toUpperCase().replace(/\s/g, '').replace(/^[A-Z]+-?/, '').replace(/^0+(?=\d)/, '');
 const tcPDF = s => String(s).toLowerCase().split(/\s+/).map(w => /\d/.test(w) && w.length <= 4 || /^[ivx]+$/.test(w) || (w.length <= 3 && !['up', 'van', 'cab', 'de', 'el', 'new', 'joy'].includes(w)) ? w.toUpperCase() : w.charAt(0).toUpperCase() + w.slice(1)).join(' ');
 const mmPDF = m => m && m.a ? [m.a, m.b, m.c].map(v => v == null ? '?' : String(v).replace('.', ',')).join(' x ') : '';
-const MARCAS_PDF = ['Chevrolet', 'Hyundai', 'Kia', 'Toyota', 'Nissan', 'Suzuki', 'Peugeot', 'Citroen', 'Renault', 'Ford', 'Mazda', 'Mitsubishi', 'Volkswagen', 'Fiat', 'Honda', 'Subaru', 'Chery', 'Great Wall', 'Jac', 'Mg', 'Ssangyong', 'Dodge', 'Jeep', 'Ram', 'Opel', 'Changan', 'Geely', 'Byd', 'Dfsk', 'Mahindra', 'Haval', 'Maxus', 'Baic', 'Jmc', 'Foton', 'Volvo', 'Bmw', 'Mercedes', 'Audi', 'Skoda', 'Seat', 'Isuzu', 'Daewoo', 'Samsung', 'Lifan', 'Zotye', 'Brilliance', 'Faw', 'Dongfeng'];
+const MARCAS_PDF = ['Chevrolet', 'Hyundai', 'Kia', 'Toyota', 'Nissan', 'Suzuki', 'Peugeot', 'Citroen', 'Renault', 'Ford', 'Mazda', 'Mitsubishi', 'Volkswagen', 'Fiat', 'Honda', 'Subaru', 'Chery', 'Great Wall', 'Jac', 'Mg', 'Ssangyong', 'Dodge', 'Jeep', 'Ram', 'Opel', 'Changan', 'Geely', 'Byd', 'Dfsk', 'Mahindra', 'Haval', 'Maxus', 'Baic', 'Jmc', 'Foton', 'Volvo', 'Bmw', 'Mercedes', 'Audi', 'Skoda', 'Seat', 'Cupra', 'Isuzu', 'Daewoo', 'Samsung', 'Lifan', 'Zotye', 'Brilliance', 'Faw', 'Dongfeng', 'Acura', 'Alfa Romeo', 'Cadillac', 'Chrysler', 'Daihatsu', 'Exeed', 'Gac', 'Infiniti', 'Iveco', 'Jaguar', 'Jetour', 'Land Rover', 'Lexus', 'Omoda', 'Porsche'];
 PINTA.tpdf = () => {
   titulo('LEER CATÁLOGO PDF', 'Agrega autos y medidas a los códigos que ya tienes');
   const c = CPDF;
   $('view').innerHTML = `<div class="bd">
   <p class="lab" style="margin-top:0">1 · Elige el PDF del catálogo</p>
   <div class="ph2" style="grid-template-columns:1fr"><div><label style="margin-top:0">${c && c.archivo ? 'Cambiar PDF (' + esc(c.archivo) + ')' : 'Elegir PDF'}<input type="file" accept="application/pdf,.pdf" onchange="leePDF(this)"></label></div></div>
-  <div class="f" style="margin-top:8px"><small>Marca de los autos del catálogo</small><input id="pmarca" value="${esc((c && c.marca) || '')}" placeholder="Ej: Chevrolet" oninput="if(CPDF)CPDF.marca=this.value"></div>
+  <div class="f" style="margin-top:8px"><small>Marca de los autos del catálogo</small><input id="pmarca" value="${esc((c && c.marca) || '')}" placeholder="Ej: Chevrolet" oninput="this.dataset.mia=this.value.trim()?1:'';if(CPDF)CPDF.marca=this.value"></div>
   <div id="pres">${c && c.res ? '' : '<p class="hint">El PDF se lee en este equipo. Solo se usan los códigos que ya tienes en tu inventario; el resto del catálogo se deja afuera. No se crean productos nuevos.</p>'}</div></div>`;
   if (c && c.res) pintaPDF();
 };
@@ -462,8 +467,8 @@ async function guardaPdfDrive(f, apellido) {
 async function leePDF(inp) {
   const f = inp.files && inp.files[0]; if (!f) return;
   const marcaArch = MARCAS_PDF.find(m => norm(f.name).includes(norm(m))) || '';
-  CPDF = { archivo: f.name, marca: ($('pmarca') && $('pmarca').value.trim()) || marcaArch, res: null };
-  $('pmarca').value = CPDF.marca;
+  CPDF = { archivo: f.name, marca: ($('pmarca').dataset.mia ? $('pmarca').value.trim() : '') || marcaArch || $('pmarca').value.trim(), res: null }; // si quedó la marca del PDF anterior, manda la del archivo nuevo
+  $('pmarca').value = CPDF.marca; $('pmarca').dataset.mia = ''; // lo escrito vale para este PDF, no para el siguiente
   const el = $('pres'); el.innerHTML = '<p class="hint">Abriendo el PDF…</p>';
   try {
     const pdfjs = await abrePdfjs();
