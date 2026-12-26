@@ -118,7 +118,7 @@ async function entrarPin(){
 // ---------- Precios ----------
 const TIPOS=[
  {k:'pastillas',re:/PASTILL|\bPAST?\. ?FR\b/,t:'Pastillas de freno',f:1,par:0,o:1},
- {k:'discos',re:/DISCO|\bD\. ?FR\b/,t:'Discos de freno',f:0,par:1,o:2},
+ {k:'discos',re:/DISCO|\bD(?:ISC)?\. ?FR\b/,t:'Discos de freno',f:0,par:1,o:2},
  {k:'tambores',re:/TAMBOR|\bTAMB?\. ?FR\b/,t:'Tambores de freno',f:0,par:1,o:3},
  {k:'patines',re:/PATIN|BALATA|ZAPATA/,t:'Patines de freno',f:0,par:0,o:4},
  {k:'liquido',re:/LIQUIDO|DOT ?[345]|\bATE-SL/,t:'Líquido de frenos',f:0,par:0,o:6,sinPos:1},
@@ -159,9 +159,11 @@ function leerCarrito(txt){
  const grupos={};
  for(const it of items){
   const n=norm(it.nombre);
-  const tp=TIPOS.find(t=>t.re.test(n))||{k:'otros',t:'',f:0,par:0,o:9};
+  // Si el nombre no lo dice, el tipo sale del código o del SKU (D1580 o DF-… es disco, T273 o TF-… es tambor): así nunca queda a precio de uno solo.
+  const kc=/^\*?D\d{3,4}/i.test(it.codigo)||/^DF-/i.test(it.sku)?'discos':/^\*?T\d{3,4}/i.test(it.codigo)||/^TF-/i.test(it.sku)?'tambores':/^\*?P\d{3,4}/i.test(it.codigo)||/^PF-/i.test(it.sku)?'pastillas':'';
+  const tp=TIPOS.find(t=>t.re.test(n))||TIPOS.find(t=>t.k===kc)||{k:'otros',t:'',f:0,par:0,o:9};
   let pos='',po=0;
-  if(!tp.sinPos){if(/\bDEL\b|DELANT/.test(n)){pos=tp.f?'delanteras':'delanteros';po=0}else if(/\bTRAS\b|TRASER|\bPOST\b|POSTER/.test(n)){pos=tp.f?'traseras':'traseros';po=1}}
+  if(!tp.sinPos){if(/\bDEL\b|DELANT/.test(n)){pos=tp.f?'delanteras':'delanteros';po=0}else if(/\bTRAS?\b|TRASER|\bPOST\b|POSTER/.test(n)){pos=tp.f?'traseras':'traseros';po=1}}
   const key=tp.k+'|'+pos;
   const tit=tp.k==='otros'?it.nombre:(tp.t+(pos?' '+pos:'')+(tp.par?' · par':''));
   const neto=it.neto*(tp.par?2:1);

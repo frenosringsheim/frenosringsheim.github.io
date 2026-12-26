@@ -263,12 +263,12 @@ function autosDe(desc) {
   let s = String(desc || '').toUpperCase()
     .replace(/&(?:AMP;)*GT;/g, '>').replace(/(\d)\s*-*>+/g, '$1- ').replace(/>+/g, ' ').replace(/-{2,}/g, '-') // "98-->" y "08>" son "98-" y "08-"
     // Marcas abreviadas y datos del repuesto que no son del auto (maza, rodamiento, anillo ABS, aro, eje, torre, doble rueda).
-    .replace(/MM(?=DEL|TRAS)/g, 'MM ').replace(/\bCHEVR\b\.?\s*/g, 'CHEVROLET ').replace(/\bPEUG\b\.?\s*/g, 'PEUGEOT ').replace(/\bCIT\.\s*/g, 'CITROEN ').replace(/\bVW\.\s*/g, 'VW ')
+    .replace(/MM(?=DEL|TRAS)/g, 'MM ').replace(/\bCHEVR\b\.?\s*/g, 'CHEVROLET ').replace(/\bPEUG\b\.?\s*/g, 'PEUGEOT ').replace(/\bCIT\.\s*/g, 'CITROEN ').replace(/\bVW\.\s*/g, 'VW ').replace(/\bDAHIATSU\b/g, 'DAIHATSU')
     .replace(/\s[CS]\/\s?(?:MAZA|ANILLO|ABS|ROD)\b(?:\s*\+?\s*(?:ABS|ROD)\b)*/g, ' ').replace(/\/?\s*\bRODAMIENTOS?\b/g, ' ').replace(/\bDOBLE RUEDA\b|\bARO\s*\d{2}\s*(?:PULG)?\b\.?|\bEJE\s*\d+(?:X\d+)?(?:\s*MM)?\b|\bTORRE\s*\d+\s*MM\b|\b\d\s?PER\b\.?|\bSOL\s*$|\b\d{6}\b/g, ' ')
-    .replace(/([A-Z]{3,}) ([1-5]500)\/([1-5]500)\b/g, '$1 $2/$1 $3').replace(/(\d\.\d)-\.(?=\d\.\d)/g, '$1 ').replace(/(\/\s*\d{3})(\d{2})(?=\s|-|$)/g, '$1 $2').replace(/([A-Z])\(/g, '$1 (').replace(/\)(?=\d)/g, ') ')
-    .replace(/^\s*(?:(?:PASTILLAS?|DISCOS?|TAMBOR(?:ES)?|PATIN(?:ES)?|BALATAS?)(?:\s+(?:DE\s+)?FRENOS?)?|(?:PAST?|D|TAMB?)\.\s*FR\.?)\s*/, '')
+    .replace(/([A-Z]{3,}) ([1-5]500)\/([1-5]500)\b/g, '$1 $2/$1 $3').replace(/(\d\.\d)-\.(?=\d\.\d)/g, '$1 ').replace(/(\d\.\d)I\b/g, '$1').replace(/(\d\.\d)\s+-\s+(?=\d\.\d)/g, '$1 ').replace(/\b\d\.(\d{2}\/\d{2})(?=\s|\/|$)/g, '$1').replace(/\b\d\s*PERNOS?\b/g, ' ').replace(/(\s\d{2})(\d{3}\s*MM)\b/g, '$1 $2').replace(/(\/\s*\d{3})(\d{2})(?=\s|-|$)/g, '$1 $2').replace(/([A-Z])\(/g, '$1 (').replace(/\)(?=\d)/g, ') ')
+    .replace(/^\s*(?:(?:PASTILLAS?|DISCOS?|TAMBOR(?:ES)?|PATIN(?:ES)?|BALATAS?)(?:\s+(?:DE\s+)?FRENOS?)?|(?:PAST?|D(?:ISC)?|TAMB?)\.\s*FR\.?)\s*/, '')
     .replace(/^.*?\b(DELANTER[OA]S?|TRASER[OA]S?|POSTERIOR(ES)?)\b(?=.*[A-Z])/, ' ')
-    .replace(/\b(DEL|TRAS|POST|DELANTER[OA]S?|TRASER[OA]S?)\b\.*/g, ' ').replace(/\b\d{2,3}(?:[.,]\d+)?(?:\s*X\s*\d{1,3}(?:[.,]\d+)?)?\s*MM\b\.*/g, ' ').replace(/\bT\/A\b/g, ' ')
+    .replace(/\b(DEL|TRAS?|POST|DELANTER[OA]S?|TRASER[OA]S?)\b\.*/g, ' ').replace(/\b\d{2,3}(?:[.,]\d+)?(?:\s*X\s*\d{1,3}(?:[.,]\d+)?)?\s*MM\b\.*/g, ' ').replace(/\bT\/A\b/g, ' ')
     .replace(MARCA_GUION, (_, x) => /\d-\s$/.test(x) ? x + '/' : x.replace(/\s*-$/, ' /')) // "BORA -AUDI/SEAT"
     .replace(/(^|[\s\/])[.,;:]+(?=[\s\/]|$)/g, '$1')      // puntos sueltos
     .replace(/([A-Z]{4,})(\d{2}-)/g, '$1 $2')            // SCIROCCO08-17
@@ -288,8 +288,10 @@ function autosDe(desc) {
     while ((m = AN.exec(seg))) { grupos.push([seg.slice(fin, m.index).trim(), anio(m[1] || m[4]), anio(m[2] || m[3])]); fin = AN.lastIndex }
     if (!grupos.length) grupos.push([seg, '', '']);
     grupos.forEach(([txt, d, h], i) => {
-      const k = txt.search(/(^|\s)\d\.\d(\s|$)/), nom = (k < 0 ? txt : txt.slice(0, k)).trim(), mot = k < 0 ? '' : txt.slice(k).trim();
-      if (nom) { if (!i && !mk) marca = marca ? marcaDeModelo(nom, marca) : ''; modelo = nom }
+      const k = txt.search(/(^|\s)\d\.\d(\s|$)/), nom0 = (k < 0 ? txt : txt.slice(0, k)).trim(), w0 = modelo.split(' '),
+        // "SPARK LT 1.0 / GT 1.2" y "TRANSIT 330 / 350" son versiones del mismo modelo, no otra marca.
+        nom = !i && !mk && w0.length > 1 && (/^(GT|LT|LS|LTZ|SS)$/.test(nom0) || (/^\d{3}$/.test(nom0) && /^\d{3}$/.test(w0[w0.length - 1]))) ? [...w0.slice(0, -1), nom0].join(' ') : nom0, mot = k < 0 ? '' : txt.slice(k).trim();
+      if (nom) { if (!i && !mk && nom === nom0) marca = marca ? marcaDeModelo(nom, marca) : ''; modelo = nom }
       if (!marca && !mk && modelo) { const p = modelo.split(' '); if (p.length < 2) return; marca = p[0]; modelo = p.slice(1).join(' ') }
       if (!marca || !modelo) return;
       // "2.0 3.0" son dos motores: una fila para cada uno.
