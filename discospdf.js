@@ -88,7 +88,7 @@ function uneLineas(its) {
 function autosCatalogo(texto, marca) {
   let s = ' ' + texto + ' ', gen = [], cha = [];
   if (!s.includes('(')) s = s.replace(/\s(\S+)\)/, ' ($1)');            // le falta abrir el paréntesis
-  s = s.replace(/\s\d\d…\s*$/, ' ').replace(/(\d[.,]\d)([A-Z]{2,4})(quattro)?/i, '$1 $2 $3 ').replace(/^\s*D\.\s*FR\.?/i, ' ').replace(new RegExp('^\\s*' + String(marca || '-').replace(/\W/g, '.') + '\\s', 'i'), ' ')
+  s = s.replace(/\bCDRI\b/g, 'CRDI').replace(/\s\d\d…\s*$/, ' ').replace(/(\d[.,]\d)([A-Z]{2,4})(quattro)?/i, '$1 $2 $3 ').replace(/^\s*D\.\s*FR\.?/i, ' ').replace(new RegExp('^\\s*' + String(marca || '-').replace(/\W/g, '.') + '\\s', 'i'), ' ')
     .replace(/\((.*?)\)/g, (_, x) => { x.split(/[.,\/\s-]+/).filter(Boolean).forEach(k => (/^[A-Z]\d$/.test(k) ? gen : cha).push(k)); return ' ' })
     .replace(/\s\.(\d)0(?=\s)/, ' $1.0')                                // "S6 .20" es 2.0 mal escrito
     .replace(/\s\d\d\/\d\d\s*$/, ' ')                                   // "03/12" repite los años
@@ -102,7 +102,7 @@ function autosCatalogo(texto, marca) {
   const uni = mot.filter((x, i) => !(/^\d\.\d$/.test(x) && mot.slice(0, i).some(y => y.startsWith(x))));
   return uni.map(x => [bonitoAuto(nom + ' ' + x), cha.length ? 'Chasis ' + cha.join(', ') : '']);
 }
-const bonitoAuto = s => s.trim().split(/\s+/).map(w => /\d/.test(w) || /^(III|IV|VI|VII|VIII)$/i.test(w) || /^[^AEIOU\d]{3}$/i.test(w) || /^(GLI|TFSI|FSI|TSI|TDI|GLE|GTE|GT|TT|RS|GTI|SQ\d)$/i.test(w) || w.length <= 2 ? w.toUpperCase().replace(/^(\d\.\d)([IT])$/, (_, a, b) => a + (b === 'I' ? 'i' : 'T')) : w.charAt(0).toUpperCase() + w.slice(1).toLowerCase()).join(' ');
+const bonitoAuto = s => s.trim().split(/\s+/).map(w => /\d/.test(w) || /^(III|IV|VI|VII|VIII)$/i.test(w) || /^[^AEIOU\d]{3}$/i.test(w) || /^(GLI|XDI|CRDI|TFSI|FSI|TSI|TDI|GLE|GTE|GT|TT|RS|GTI|SQ\d)$/i.test(w) || w.length <= 2 ? w.toUpperCase().replace(/^(\d\.\d)([IT])$/, (_, a, b) => a + (b === 'I' ? 'i' : 'T')) : w.charAt(0).toUpperCase() + w.slice(1).toLowerCase()).join(' ');
 // Notas del catálogo, como las explicó Charlie: C/MAZA = con maza, C/ROD = maza con rodamiento, S/ABS-ROD = sin rodamiento ni ABS.
 // Si la nota no habla de la maza, dos números en "Eje" ("62X55") también indican maza: queda marcado en "por" para que se revise.
 function mazaDe(b) {
@@ -145,7 +145,7 @@ async function armaDiscos(bloques, doc) {
       autosCatalogo(a.modelo, CPDF.marca).forEach(([mod, nota]) => { const k = mod + '|' + a.desde + '|' + a.hasta; if (vistos.has(k)) return; vistos.add(k); compat.push([mod, a.desde, a.hasta, nota]) }) }));
     // Autos de esta marca que ya tenías (del carro) y que el catálogo no trae: se mantienen. Se comparan por modelo y motor.
     const mm = t => [norm(t).split(/[\s(]/)[0], (/\d\.\d/.exec(t) || [''])[0]], enPdf = compat.map(a => mm(a[0]));
-    const quedan = c.comp.filter(x => norm(x[0]) === norm(CPDF.marca || '')).filter(x => { const [m, e] = mm(x[1]); return !enPdf.some(([m2, e2]) => m === m2 && (!e || !e2 || e === e2)) }).map(x => x.slice(0, 5));
+    const quedan = c.comp.filter(x => norm(marcaBien(x[0])) === norm(marcaBien(CPDF.marca))).filter(x => { const [m, e] = mm(x[1]); return !enPdf.some(([m2, e2]) => m === m2 && (!e || !e2 || e === e2)) }).map(x => [marcaBien(x[0]), ...x.slice(1, 5)]);
     // La descripción solo se escribe si está vacía o si la escribió este mismo lector.
     const desc = !c.desc || /^(Disco[a-zó ]*: diámetro |Tambor: )/.test(c.desc) ? (tam ? detTambor(b0.todas, z) : detDisco(b0.med, sv, z)) || c.desc : c.desc;
     const lst = (n, S) => S.size ? `${n}: ${[...S].map(x => x + (tengo.has(claveDisco(x)) ? '' : ' (no la tienes)')).join(', ')}` : '';
@@ -153,7 +153,7 @@ async function armaDiscos(bloques, doc) {
       filas: (tam ? b0.todas.map(([n, v]) => n === 'maza' ? ['Con maza / Sin maza', v.charAt(0).toUpperCase() + v.slice(1)] : [n === 'pernos' ? 'N° de pernos' : n.charAt(0).toUpperCase() + n.slice(1), v + mmDe(n, v)]) : [['Diámetro', b0.med.diam, ' mm'], ['Eje', b0.med.eje, ' mm'], ['Altura', b0.med.alto, ' mm'], ['Espesor', b0.med.esp, ' mm'], ['Espesor mínimo', b0.med.min, ' mm'], ['N° de pernos', b0.med.pernos, ''], ['Sólido / Ventilado', sv, ''], ...(z.maza ? [['Con maza / Sin maza', mayus(z.maza), '']] : []), ...(b0.med.mano ? [['Tambor freno de mano', b0.med.mano, ' mm']] : [])].map(([n, v, u]) => [n, v ? v + u : '—'])).concat([['Rodamiento', z.rod], ['ABS', z.abs]].filter(x => x[1]).map(([n, v]) => [n, mayus(v)])),
       det: [b0.notas.length && 'Nota: ' + b0.notas.join(', '), z.por === 'eje' && 'Con maza por los dos números del Eje: revísalo'].filter(Boolean).join(' · '),
       past: [lst('Pastillas delanteras que calzan', past.del), lst('Pastillas traseras', past.tras), lst('Patines', past.pat)].filter(Boolean).join(' · '),
-      comp0: c.comp.filter(x => norm(x[0]) === norm(CPDF.marca || '')).map(x => x[1] + (x[2] ? ' ' + x[2] + (x[3] ? '-' + x[3] : '+') : x[3] ? ' hasta ' + x[3] : '')) });
+      comp0: c.comp.filter(x => norm(marcaBien(x[0])) === norm(marcaBien(CPDF.marca))).map(x => x[1] + (x[2] ? ' ' + x[2] + (x[3] ? '-' + x[3] : '+') : x[3] ? ' hasta ' + x[3] : '')) });
   }
   const usados = new Set(res.map(r => r.b0.cod));
   CPDF.res = res; CPDF.sin = sin; CPDF.fuera = Object.keys(porCod).filter(k => !usados.has(k)).length; CPDF.ilegibles = bloques.filter(b => b.cod === '?').length;

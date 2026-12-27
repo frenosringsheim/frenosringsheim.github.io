@@ -263,7 +263,7 @@ function autosDe(desc) {
   let s = String(desc || '').toUpperCase()
     .replace(/&(?:AMP;)*GT;/g, '>').replace(/(\d)\s*-*>+/g, '$1- ').replace(/>+/g, ' ').replace(/-{2,}/g, '-') // "98-->" y "08>" son "98-" y "08-"
     // Marcas abreviadas y datos del repuesto que no son del auto (maza, rodamiento, anillo ABS, aro, eje, torre, doble rueda).
-    .replace(/MM(?=DEL|TRAS)/g, 'MM ').replace(/\bCHEVR\b\.?\s*/g, 'CHEVROLET ').replace(/\bPEUG\b\.?\s*/g, 'PEUGEOT ').replace(/\bCIT\.\s*/g, 'CITROEN ').replace(/\bVW\.\s*/g, 'VW ').replace(/\bDAHIATSU\b/g, 'DAIHATSU')
+    .replace(/MM(?=DEL|TRAS)/g, 'MM ').replace(/\bCHEVR\b\.?\s*/g, 'CHEVROLET ').replace(/\bPEUG\b\.?\s*/g, 'PEUGEOT ').replace(/\bCIT\.\s*/g, 'CITROEN ').replace(/\bVW\.\s*/g, 'VW ').replace(/\bDAHIATSU\b/g, 'DAIHATSU').replace(/\bSSAN(?:G[\s-])?YONG\b/g, 'SSANGYONG').replace(/\bMITSUBIHI\b/g, 'MITSUBISHI')
     .replace(/\s[CS]\/\s?(?:MAZA|ANILLO|ABS|ROD)\b(?:\s*\+?\s*(?:ABS|ROD)\b)*/g, ' ').replace(/\/?\s*\bRODAMIENTOS?\b/g, ' ').replace(/\bDOBLE RUEDA\b|\bARO\s*\d{2}\s*(?:PULG)?\b\.?|\bEJE\s*\d+(?:X\d+)?(?:\s*MM)?\b|\bTORRE\s*\d+\s*MM\b|\b\d\s?PER\b\.?|\bSOL\s*$|\b\d{6}\b/g, ' ')
     .replace(/([A-Z]{3,}) ([1-5]500)\/([1-5]500)\b/g, '$1 $2/$1 $3').replace(/(\d\.\d)-\.(?=\d\.\d)/g, '$1 ').replace(/(\d\.\d)I\b/g, '$1').replace(/(\d\.\d)\s+-\s+(?=\d\.\d)/g, '$1 ').replace(/\b\d\.(\d{2}\/\d{2})(?=\s|\/|$)/g, '$1').replace(/\b\d\s*PERNOS?\b/g, ' ').replace(/(\s\d{2})(\d{3}\s*MM)\b/g, '$1 $2').replace(/(\/\s*\d{3})(\d{2})(?=\s|-|$)/g, '$1 $2').replace(/([A-Z])\(/g, '$1 (').replace(/\)(?=\d)/g, ') ')
     .replace(/^\s*(?:(?:PASTILLAS?|DISCOS?|TAMBOR(?:ES)?|PATIN(?:ES)?|BALATAS?)(?:\s+(?:DE\s+)?FRENOS?)?|(?:PAST?|D(?:ISC)?|TAMB?)\.\s*FR\.?)\s*/, '')
@@ -445,13 +445,18 @@ const clavePDF = c => String(c || '').toUpperCase().replace(/\s/g, '').replace(/
 const tcPDF = s => String(s).toLowerCase().split(/\s+/).map(w => /\d/.test(w) && w.length <= 4 || /^[ivx]+$/.test(w) || (w.length <= 3 && !['up', 'van', 'cab', 'de', 'el', 'new', 'joy'].includes(w)) ? w.toUpperCase() : w.charAt(0).toUpperCase() + w.slice(1)).join(' ');
 const mmPDF = m => m && m.a ? [m.a, m.b, m.c].map(v => v == null ? '?' : String(v).replace('.', ',')).join(' x ') : '';
 const MARCAS_PDF = ['Chevrolet', 'Hyundai', 'Kia', 'Toyota', 'Nissan', 'Suzuki', 'Peugeot', 'Citroen', 'Renault', 'Ford', 'Mazda', 'Mitsubishi', 'Volkswagen', 'Fiat', 'Honda', 'Subaru', 'Chery', 'Great Wall', 'Jac', 'Mg', 'Ssangyong', 'Dodge', 'Jeep', 'Ram', 'Opel', 'Changan', 'Geely', 'Byd', 'Dfsk', 'Mahindra', 'Haval', 'Maxus', 'Baic', 'Jmc', 'Foton', 'Volvo', 'Bmw', 'Mercedes', 'Audi', 'Skoda', 'Seat', 'Cupra', 'Isuzu', 'Daewoo', 'Samsung', 'Lifan', 'Zotye', 'Brilliance', 'Faw', 'Dongfeng', 'Acura', 'Alfa Romeo', 'Cadillac', 'Chrysler', 'Daihatsu', 'Exeed', 'Gac', 'Infiniti', 'Iveco', 'Jaguar', 'Jetour', 'Land Rover', 'Lexus', 'Omoda', 'Porsche'];
+// "ssang_yong", "Ssang Yong" y "SSANYONG" (así la escribe a veces el proveedor) son la misma marca.
+const pegado = s => norm(s).replace(/[^A-Z0-9]/g, '');
+const marcaBien = m => { const k = pegado(m).replace(/^SSANYONG$/, 'SSANGYONG').replace(/^MITSUBIHI$/, 'MITSUBISHI'); return MARCAS_PDF.find(x => pegado(x) === k) || String(m || '').trim() };
+// Marca según el nombre del archivo o el texto del PDF. Las marcas largas se buscan también sin espacios ni guiones.
+const marcaEnTexto = (t, re) => MARCAS_PDF.find(m => re ? new RegExp('\\b' + m + '\\b', 'i').test(t) : norm(t).includes(norm(m))) || MARCAS_PDF.find(m => pegado(m).length > 7 && pegado(t).includes(pegado(m))) || '';
 PINTA.tpdf = () => {
   titulo('LEER CATÁLOGO PDF', 'Agrega autos y medidas a los códigos que ya tienes');
   const c = CPDF;
   $('view').innerHTML = `<div class="bd">
   <p class="lab" style="margin-top:0">1 · Elige el PDF del catálogo</p>
   <div class="ph2" style="grid-template-columns:1fr"><div><label style="margin-top:0">${c && c.archivo ? 'Cambiar PDF (' + esc(c.archivo) + ')' : 'Elegir PDF'}<input type="file" accept="application/pdf,.pdf" onchange="leePDF(this)"></label></div></div>
-  <div class="f" style="margin-top:8px"><small>Marca de los autos del catálogo</small><input id="pmarca" value="${esc((c && c.marca) || '')}" placeholder="Ej: Chevrolet" oninput="this.dataset.mia=this.value.trim()?1:'';if(CPDF)CPDF.marca=this.value"></div>
+  <div class="f" style="margin-top:8px"><small>Marca de los autos del catálogo</small><input id="pmarca" value="${esc((c && c.marca) || '')}" placeholder="Ej: Chevrolet" oninput="this.dataset.mia=this.value.trim()?1:'';if(CPDF)CPDF.marca=this.value" onkeydown="if(event.key==='Enter')releePDF()"></div>
   <div id="pres">${c && c.res ? '' : '<p class="hint">El PDF se lee en este equipo. Solo se usan los códigos que ya tienes en tu inventario; el resto del catálogo se deja afuera. No se crean productos nuevos.</p>'}</div></div>`;
   if (c && c.res) pintaPDF();
 };
@@ -468,8 +473,8 @@ async function guardaPdfDrive(f, apellido) {
 }
 async function leePDF(inp) {
   const f = inp.files && inp.files[0]; if (!f) return;
-  const marcaArch = MARCAS_PDF.find(m => norm(f.name).includes(norm(m))) || '';
-  CPDF = { archivo: f.name, marca: ($('pmarca').dataset.mia ? $('pmarca').value.trim() : '') || marcaArch || $('pmarca').value.trim(), res: null }; // si quedó la marca del PDF anterior, manda la del archivo nuevo
+  const marcaArch = marcaEnTexto(f.name), releido = !!inp.releido;
+  CPDF = { archivo: f.name, f, marca: marcaBien(($('pmarca').dataset.mia ? $('pmarca').value.trim() : '') || marcaArch || $('pmarca').value.trim()), res: null }; // si quedó la marca del PDF anterior, manda la del archivo nuevo
   $('pmarca').value = CPDF.marca; $('pmarca').dataset.mia = ''; // lo escrito vale para este PDF, no para el siguiente
   const el = $('pres'); el.innerHTML = '<p class="hint">Abriendo el PDF…</p>';
   try {
@@ -482,12 +487,12 @@ async function leePDF(inp) {
       pags.push(tc.items.map(t => ({ s: t.str, x: t.transform[4], y: t.transform[5], h: t.height, w: t.width, r: t.transform[1] ? 1 : 0 })));
     }
     const pagsD = pags.map(uneLetras), esDiscos = esCatalogoDiscos(pagsD), bloques = esDiscos ? [] : leerBloquesCatalogo(pags);
-    guardaPdfDrive(f, esDiscos ? 'discos y tambores' : bloques.length ? '' : 'sin leer'); // "sin leer": queda la copia para revisar por qué no se reconoció
-    if (!CPDF.marca) { const t = pags.slice(0, 3).flat().map(i => i.s).join(' '); CPDF.marca = MARCAS_PDF.find(m => new RegExp('\\b' + m + '\\b', 'i').test(t)) || ''; $('pmarca').value = CPDF.marca }
+    if (!releido) guardaPdfDrive(f, esDiscos ? 'discos y tambores' : bloques.length ? '' : 'sin leer'); // "sin leer": queda la copia para revisar por qué no se reconoció
+    if (!CPDF.marca) { const t = pags.slice(0, 3).flat().map(i => i.s).join(' '); CPDF.marca = marcaEnTexto(t, 1); $('pmarca').value = CPDF.marca }
     // Catálogo de discos y tambores: otra tabla, se lee en discospdf.js.
     if (esDiscos) {
       const bd = leerBloquesDiscos(pagsD); if (!bd.length) { el.innerHTML = '<p class="empty">Es un catálogo de discos y tambores, pero no pude leer su tabla.</p>'; return }
-      if (!CPDF.marca) { el.innerHTML = '<p class="empty">Escribe arriba la marca de los autos (ej: Audi) y elige el PDF de nuevo.</p>'; return }
+      if (!CPDF.marca) { el.innerHTML = '<div class="card" style="padding:12px;border-left:4px solid #b3121f"><b>El PDF está bien, pero no sé de qué marca es.</b><br>Escríbela arriba (ej: Audi) y toca Continuar.</div><button class="btn red" onclick="releePDF()">CONTINUAR</button>'; $('pmarca').focus(); return }
       el.innerHTML = '<p class="hint">Buscando tus códigos…</p>'; await armaDiscos(bd, doc); pintaPDF(); return;
     }
     if (!bloques.length) { el.innerHTML = '<p class="empty">No encontré tablas de "Modelo / Desde / Hasta" en este PDF. Puede ser un catálogo escaneado (imagen) o con otro formato.</p>'; return }
@@ -496,6 +501,12 @@ async function leePDF(inp) {
       try { r.img = await recortePDF(r.b0.pag, r.b0.rect) } catch (e) { r.img = '' } r.conDib = !!r.img && !r.c.dibujo }
     pintaPDF();
   } catch (e) { el.innerHTML = `<p class="empty">No pude leer el PDF: ${esc(e.message)}</p>` }
+}
+// Sigue con el mismo PDF después de escribir la marca, sin tener que elegirlo de nuevo.
+function releePDF() {
+  if (!CPDF || !CPDF.f || CPDF.res) return;
+  if (!$('pmarca').value.trim()) { toast('Escribe la marca de los autos (ej: Audi)'); return $('pmarca').focus() }
+  $('pmarca').dataset.mia = 1; leePDF({ files: [CPDF.f], releido: true });
 }
 function armaPDF(bloques) {
   const porCod = {}; bloques.filter(b => b.cod !== '?').forEach(b => (porCod[b.cod] = porCod[b.cod] || []).push(b));
@@ -518,7 +529,7 @@ function armaPDF(bloques) {
   CPDF.res = res; CPDF.sin = sin; CPDF.fuera = Object.keys(porCod).filter(k => !usados.has(k)).length; CPDF.ilegibles = bloques.filter(b => b.cod === '?').length;
 }
 // Los autos de otras marcas que ya tenía el código se mantienen; los de la marca del catálogo se reemplazan.
-const otrasPDF = (r, marca) => r.c.comp.filter(x => norm(x[0]) !== norm(marca || '')).map(x => x.slice(0, 5)).concat(r.quedan || []);
+const otrasPDF = (r, marca) => r.c.comp.filter(x => norm(marcaBien(x[0])) !== norm(marcaBien(marca))).map(x => x.slice(0, 5)).concat(r.quedan || []);
 function pintaPDF() {
   const c = CPDF, el = $('pres'); if (!el || !c || !c.res) return;
   const n = c.res.filter(r => r.ok).length;
@@ -542,7 +553,7 @@ function pintaPDF() {
   <p class="hint">Se guardan los autos (marca ${esc(c.marca || '—')}), la posición, las medidas y el dibujo marcado. Precios, SKU, fotos y "En tienda" no se tocan.</p>`;
 }
 async function guardaPDF() {
-  const c = CPDF; c.marca = ($('pmarca').value || '').trim(); if (!c.marca) return toast('Escribe la marca de los autos (ej: Chevrolet)');
+  const c = CPDF; c.marca = marcaBien($('pmarca').value); if (!c.marca) return toast('Escribe la marca de los autos (ej: Chevrolet)');
   const L = c.res.filter(r => r.ok); const b = $('pbtn'); b.disabled = true;
   let ok = 0; const mal = [];
   for (const r of L) {
