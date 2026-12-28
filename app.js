@@ -283,9 +283,9 @@ PINTA.editar=()=>{
    <div class="f"><small>Correo</small><input value="${esc(Q.contacto.correo)}" inputmode="email" autocomplete="off" oninput="Q.contacto.correo=this.value.trim()"></div><div class="f"><small>Teléfono WhatsApp</small><input value="${esc(Q.telefono)}" inputmode="tel" oninput="Q.telefono=this.value"></div></div></div>
   ${tiendaBanner()}<div class="dsc"><b>Descuento a toda la cotización<small>${typeof DTO==='function'&&DTO().activo?`Déjalo en 0: los precios de la tienda ya traen su ${DTO().pct}%. Lo que pongas aquí se suma.`:'Déjalo en 0 si no hay descuento.'}</small></b><input inputmode="decimal" value="${esc(Q.descuento||0)}" onchange="Q.descuento=num(this.value);PINTA.editar()"><span style="font-weight:700">%</span></div>
   ${Q.grupos.map((g,gi)=>`<div class="card"><div class="ch"><input value="${esc(g.titulo)}" oninput="Q.grupos[${gi}].titulo=this.value" onchange="envProd()"><span>DCTO</span><input class="gd" title="Descuento solo para este producto" placeholder="${Number(Q.descuento||0)}%" value="${g.descuento===''||g.descuento==null?'':esc(g.descuento)}" onchange="Q.grupos[${gi}].descuento=this.value.trim()===''?'':num(this.value);PINTA.editar()"><button class="x" title="Quitar producto" onclick="quitaG(${gi})">✕</button></div>
-   ${g.opciones.map((o,oi)=>{const d=dtoQ(Q,g);return `<div class="er"><input class="n" placeholder="Marca / calidad" value="${esc(o.nombre)}" oninput="Q.grupos[${gi}].opciones[${oi}].nombre=this.value" onchange="envProd()"><input class="p" inputmode="numeric" placeholder="$0" value="${o.precio?fmt(o.precio):''}" onfocus="this.value=Q.grupos[${gi}].opciones[${oi}].precio||''" onblur="setP(${gi},${oi},this)"><button class="x" title="Quitar" onclick="quitaO(${gi},${oi})">✕</button></div>
-    <div class="net">${d&&o.precio?`<span class="fin">Con ${d}% dcto: ${fmt(conDto(o.precio,d))}</span> · `:''}${o.neto?'Neto '+fmt(o.neto)+' + IVA':'Precio con IVA'}${o.sku?' · SKU '+esc(o.sku):''}${o.codigo?' · '+esc(o.codigo):''}${costoAviso(o)}${tiendaAviso(o,d)}</div>
-    <div class="cst"><div class="f"><small>Mi costo neto, sin IVA${/par/i.test(g.titulo)?' (total del par)':''} · opcional, solo para ti</small><input inputmode="numeric" placeholder="${costoDe(o)&&!num(o.costo)?'Último: '+fmt(costoDe(o)):'$0'}" value="${num(o.costo)?fmt(o.costo):''}" onfocus="this.value=Q.grupos[${gi}].opciones[${oi}].costo||''" onblur="setC(${gi},${oi},this)"></div><div class="gl" id="gc${gi}_${oi}">${ganLinea(gi,oi)}</div></div>`}).join('')}
+   ${cantHTML(g,gi)}${g.opciones.map((o,oi)=>{const d=dtoQ(Q,g);return `<div class="er"><input class="n" placeholder="Marca / calidad" value="${esc(sinCant(o.nombre))}" oninput="ponNombre(Q.grupos[${gi}],Q.grupos[${gi}].opciones[${oi}],this.value)" onchange="cambioNombre(this)"><input class="p" inputmode="numeric" placeholder="$0" value="${o.precio?fmt(o.precio):''}" onfocus="this.value=Q.grupos[${gi}].opciones[${oi}].precio||''" onblur="setP(${gi},${oi},this)"><button class="x" title="Quitar" onclick="quitaO(${gi},${oi})">✕</button></div>
+    <div class="net"><span id="gu${gi}_${oi}">${cadaUno(o,d)}</span>${d&&o.precio?`<span class="fin">Con ${d}% dcto: ${fmt(conDto(o.precio,d))}</span> · `:''}${o.neto?'Neto '+fmt(o.neto)+' + IVA':'Precio con IVA'}${o.sku?' · SKU '+esc(o.sku):''}${o.codigo?' · '+esc(o.codigo):''}${costoAviso(o)}${tiendaAviso(o,d)}</div>
+    <div class="cst"><div class="f"><small>Mi costo neto, sin IVA${/par/i.test(g.titulo)?' (total del par)':''}${cantG(g)>1?` · total de los ${cantG(g)}`:''} · opcional, solo para ti</small><input inputmode="numeric" placeholder="${costoDe(o)&&!num(o.costo)?'Último: '+fmt(costoDe(o)):'$0'}" value="${num(o.costo)?fmt(o.costo):''}" onfocus="this.value=Q.grupos[${gi}].opciones[${oi}].costo||''" onblur="setC(${gi},${oi},this)"></div><div class="gl" id="gc${gi}_${oi}">${ganLinea(gi,oi)}</div></div>`}).join('')}
    <button class="add" onclick="addO(${gi})">+ Agregar otra calidad</button></div>`).join('')}
   <button class="add" style="padding:12px 2px" onclick="addG()">+ Agregar otro producto</button>
   <div class="card" style="padding:0 0 10px"><div class="ch"><span style="font:800 15px 'Barlow Condensed';color:var(--rojo);letter-spacing:.04em;flex:1">DESPACHO (OPCIONAL)</span></div>
@@ -301,6 +301,23 @@ PINTA.editar=()=>{
 };
 // Unidades de una opción según su nombre: "GTX CLASSIC (X2)" son 2. El último costo se guarda por unidad.
 const cantDe=o=>TALLAS.cantNombre(o.nombre);
+// Cantidad por producto: vale para todas sus calidades. Se guarda en el nombre, "GTX (x2)", y así la leen el envío, el pedido al proveedor, el link de pago y la venta.
+// Precio, neto y costo de cada calidad son por el total de unidades. g.cant recuerda la cantidad mientras el nombre está vacío.
+const sinCant=n=>String(n||'').replace(/\s*\(x\d+\)/ig,'');
+const conCant=(n,c)=>{n=sinCant(n).trimEnd();return n&&c>1?n+' (x'+c+')':n};
+const cantG=g=>{const L=g.opciones.filter(o=>String(o.nombre||'').trim());return L.length?Math.max(...L.map(cantDe)):Number(g.cant)||1};
+function escala(o,de,a){if(de===a)return o;['precio','neto','costo'].forEach(k=>{if(num(o[k]))o[k]=Math.round(num(o[k])/de*a)});return o}
+function ponCant(gi,n){const g=Q.grupos[gi],era=cantG(g),V=Q.venta;n=Math.min(99,Math.max(1,Math.round(Number(n))||1));
+ g.opciones.forEach((o,oi)=>{const c=String(o.nombre||'').trim()?cantDe(o):era;
+  if(V&&V.sel&&V.sel[gi]===oi&&num(V.costos[gi]))V.costos[gi]=Math.round(num(V.costos[gi])/c*n);
+  escala(o,c,n);o.nombre=conCant(o.nombre,n)});
+ g.cant=n;PINTA.editar();envProd()}
+// Al escribir el nombre se conserva la cantidad. Si escribes tú mismo "(x2)", se respeta y el precio queda como lo pusiste.
+function ponNombre(g,o,t){const c=String(o.nombre||'').trim()?cantDe(o):Number(g.cant)||cantG(g);g.cant=c;o.nombre=/\(x\d+\)/i.test(t)?t:t.trim()?conCant(t,c):''}
+function cambioNombre(el){envProd();if(/\(x\d+\)/i.test(el.value))PINTA.editar()}
+function unidadTxt(g,n){const t=norm(g.titulo),u=/DISCO|TAMBOR/.test(t)?['par','pares']:/PASTILLA|PATIN|BALATA|ZAPATA/.test(t)?['juego','juegos']:['unidad','unidades'];return u[n===1?0:1]}
+function cantHTML(g,gi){const n=cantG(g);return `<div class="cnt"><b>Cantidad</b><button type="button" aria-label="Menos" ${n<2?'disabled':''} onclick="ponCant(${gi},${n-1})">−</button><input inputmode="numeric" aria-label="Cantidad" value="${n}" onfocus="this.select()" onchange="ponCant(${gi},this.value)"><button type="button" aria-label="Más" onclick="ponCant(${gi},${n+1})">+</button><span>${unidadTxt(g,n)}</span></div>`}
+function cadaUno(o,d){const c=cantDe(o);return c>1&&o.precio?`<b style="color:#33373c">Precio por los ${c} · ${fmt(Math.round(conDto(o.precio,d)/c))} cada uno</b> · `:''}
 function costoDe(o){if(num(o.costo))return num(o.costo);const r=o.sku&&INV().find(x=>x.sku===o.sku);return r&&r.costo?r.costo*cantDe(o):0}
 function ganOpc(o,d){const P=conDto(o.precio,d),C=costoDe(o);if(!P||!C)return null;const iv=1+IVA()/100;return {caja:P-Math.round(C*iv),iva:Math.max(0,Math.round(P-P/iv-C*(iv-1)))}}
 function ganLinea(gi,oi){const g=Q.grupos[gi],o=g.opciones[oi],G=ganOpc(o,dtoQ(Q,g));return G?`<span style="color:${G.caja<0?'#b30d29':'var(--verde)'};font-weight:700">${G.caja<0?'Pierdes':'Ganancia en caja'} ${fmt(Math.abs(G.caja))}</span> · <span style="color:#b30d29">aparta IVA ${fmt(G.iva)}</span>`:'<span style="color:var(--gris)">Sin costo igual puedes cotizar y mandar el link de pago. Anótalo cuando lo tengas.</span>'}
@@ -308,14 +325,14 @@ function setC(gi,oi,el){const n=num(el.value);Q.grupos[gi].opciones[oi].costo=n|
 function costoAviso(o){if(!o.sku)return '';const c=INV().find(r=>r.sku===o.sku);if(!c||!c.costo)return '';const uc=c.costo*cantDe(o),gan=o.precio-Math.round(uc*(1+IVA()/100));return ` · <b style="color:var(--verde)">Último costo ${fmt(uc)} (${dmy(c.fechaCosto)}) · ganancia aprox. ${fmt(gan)}</b>`}
 function pintaTot(){const el=$('tbox');if(!el)return;const T=totales(Q);el.style.display=T.hay?'':'none';el.innerHTML=T.hay?`<div><span>Productos${T.unico?'':' (más económica de cada uno)'}</span><b>${fmt(T.prod)}</b></div>${T.desp?`<div><span>Despacho</span><b>${fmt(T.desp)}</b></div>`:''}<div class="g"><span>${T.unico?'TOTAL':'TOTAL DESDE'}</span><span>${fmt(T.total)}</span></div>`:''}
 function campo(t,k,v){return `<div class="f"><small>${t}</small><input value="${esc(v)}" oninput="Q.vehiculo.${k}=this.value.toUpperCase()" style="text-transform:uppercase"></div>`}
-function setP(gi,oi,el){const n=num(el.value);Q.grupos[gi].opciones[oi].precio=n;el.value=n?fmt(n):'';envProd();pintaTot()}
+function setP(gi,oi,el){const n=num(el.value);Q.grupos[gi].opciones[oi].precio=n;el.value=n?fmt(n):'';const u=$('gu'+gi+'_'+oi);if(u)u.innerHTML=cadaUno(Q.grupos[gi].opciones[oi],dtoQ(Q,Q.grupos[gi]));envProd();pintaTot()}
 // Si la cotización ya tiene venta, lo elegido y su costo siguen a cada producto al quitar otro.
 function sacaO(gi,oi){const g=Q.grupos[gi],V=Q.venta;g.opciones.splice(oi,1);if(!g.opciones.length)return sacaG(gi);
  if(V&&V.sel&&V.sel[gi]!=null&&V.sel[gi]>=oi){if(V.sel[gi]===oi){V.sel[gi]=null;V.costos[gi]=''}else V.sel[gi]--}}
 function sacaG(gi){Q.grupos.splice(gi,1);const V=Q.venta;if(V&&V.sel){V.sel.splice(gi,1);V.costos.splice(gi,1);delete V._auto}}
 function quitaO(gi,oi){sacaO(gi,oi);PINTA.editar()}
 function quitaG(gi){sacaG(gi);PINTA.editar()}
-function addO(gi){Q.grupos[gi].opciones.push({nombre:'',precio:0});PINTA.editar()}
+function addO(gi){Q.grupos[gi].cant=cantG(Q.grupos[gi]);Q.grupos[gi].opciones.push({nombre:'',precio:0});PINTA.editar()}
 function addG(){Q.grupos.push({titulo:'Nuevo producto',tipo:'otros',opciones:[{nombre:'',precio:0}]});PINTA.editar()}
 function guardarQ(){Q.upd=0;const c=copia(Q);guardar('cot/'+Q.num,c);Q.upd=c.upd}
 // Contacto y despacho detallados (los pedidos de la tienda llegan con comuna y forma de envío; Charlie completa el resto hablando con el cliente).
@@ -604,7 +621,7 @@ function abrirVenta(){
  Q.grupos.forEach((g,i)=>{if(V.costos[i]===''&&V.sel[i]!=null&&V.sel[i]>=0){const o=g.opciones[V.sel[i]];const c=o?costoDe(o):0;if(c)V.costos[i]=c}});
  ir('venta');
 }
-function lineasVenta(q){const V=q.venta;return q.grupos.map((g,i)=>{const s=V.sel[i];if(s==null||s===-1)return null;const o=g.opciones[s];if(!o)return null;return {titulo:g.titulo,nombre:o.nombre,precio:conDto(o.precio,dtoQ(q,g)),costo:num(V.costos[i]),sku:o.sku,codigo:o.codigo}}).filter(Boolean)}
+function lineasVenta(q){const V=q.venta;return q.grupos.map((g,i)=>{const s=V.sel[i];if(s==null||s===-1)return null;const o=g.opciones[s];if(!o)return null;return {titulo:g.titulo,nombre:o.nombre,precio:conDto(o.precio,dtoQ(q,g)),costo:num(V.costos[i]),sku:o.sku,codigo:o.codigo,cant:g.cant}}).filter(Boolean)}
 // Código y SKU de lo vendido, para pedirlo al proveedor. Solo se ve en la app: nunca va en los documentos del cliente.
 const codTxt=o=>[o.codigo?`Código <b>${esc(o.codigo)}</b>`:'',o.sku?`SKU <b>${esc(o.sku)}</b>`:''].filter(Boolean).join(' · ');
 function codsVenta(q){return lineasVenta(q).map(l=>`<small class="cods">${esc(l.titulo)} · ${esc(l.nombre)}<br>${codTxt(l)||'Sin código guardado'}</small>`).join('')}

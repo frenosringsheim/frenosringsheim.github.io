@@ -31,6 +31,7 @@ button,input,textarea{font:inherit;color:inherit}
 .ch span{font-size:11.5px;color:#55595f;font-weight:700}
 .ch input.gd{flex:none;width:52px;border:1.5px solid #d5d8dc;border-radius:7px;padding:2px 6px;text-align:right;font:700 14px Barlow;color:var(--rojo);background:#fff;text-transform:none}
 .x{border:0;background:none;color:#9a9ea4;font-size:18px;cursor:pointer;width:24px;padding:0}
+.cnt{display:flex;align-items:center;gap:6px;padding:9px 10px 0;font-size:14px}.cnt b{margin-right:4px}.cnt span{color:var(--gris)}.cnt button{width:38px;height:36px;border:1.5px solid #d5d8dc;border-radius:8px;background:#fff;color:var(--rojo);font-size:20px;font-weight:700;line-height:1;cursor:pointer}.cnt button:disabled{opacity:.35;cursor:default}.cnt input{width:46px;height:36px;border:1.5px solid #d5d8dc;border-radius:8px;text-align:center;font:700 18px 'Barlow Condensed'}
 .er{display:flex;gap:6px;align-items:center;padding:8px 10px 0}
 .er input.n{flex:1;min-width:0;border:1.5px solid #d5d8dc;border-radius:8px;padding:6px 8px;font-weight:600;font-size:16px}
 .er input.p{width:110px;border:1.5px solid #d5d8dc;border-radius:8px;padding:6px 8px;text-align:right;font:700 17px 'Barlow Condensed'}
