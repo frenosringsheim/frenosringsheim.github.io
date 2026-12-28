@@ -13,8 +13,8 @@ const NOM_TIPO = { pastillas: 'Pastillas', discos: 'Discos', tambores: 'Tambores
 const plural = (n, uno, varios) => n + ' ' + (n === 1 ? uno : varios);
 function tipoDe(g) { const n = norm(g.titulo), T = TIPOS.find(t => t.re.test(n)) || TIPOS.find(t => t.k === g.tipo); return T ? T.k : 'otros' }
 const marcaDe = nombre => limpio(String(nombre || '').replace(/\(\s*X\s*\d+\s*\)/i, ''));
-// Discos y tambores se venden por par: "(X2)" es uno.
-const unidadesDe = (tipo, nombre) => tipo === 'discos' || tipo === 'tambores' ? Math.max(1, Math.round(cantDe({ nombre }) / 2)) : cantDe({ nombre }) || 1;
+// Discos y tambores se venden por par: "(X2)" es uno, salvo que la cantidad se haya puesto con el botón (cant): ahí ya son pares.
+const unidadesDe = (tipo, nombre, cant) => !cant && (tipo === 'discos' || tipo === 'tambores') ? Math.max(1, Math.round(cantDe({ nombre }) / 2)) : cantDe({ nombre }) || 1;
 
 // ---------- Cálculo ----------
 const nomProd = l => limpio((NOM_TIPO[tipoDe(l)] || tituloCorto(l.titulo)) + ' ' + marcaDe(l.nombre));
@@ -24,7 +24,7 @@ function reporteVendido(m) {
   for (const { c, T } of resumen(m).V) {
     const pg = pagado(c); if (!pg) porCobrar++;
     for (const l of T.L) {
-      const tipo = tipoDe(l), nom = nomProd(l), k = norm(nom), u = unidadesDe(tipo, l.nombre);
+      const tipo = tipoDe(l), nom = nomProd(l), k = norm(nom), u = unidadesDe(tipo, l.nombre, l.cant);
       const p = P[k] = P[k] || { nom, n: 0, cobrado: 0, gan: 0, ganN: 0, dev: 0, cods: {} };
       p.n += u; unidades += u; const cod = l.codigo || l.sku; if (cod) p.cods[cod] = (p.cods[cod] || 0) + u;
       if (!pg) continue;

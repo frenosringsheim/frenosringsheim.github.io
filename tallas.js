@@ -14,11 +14,11 @@
     for (const x of L) {
       const cant = Math.max(1, Number(x.cant) || 1); let n = norm(x.titulo);
       if (![DISCOS, PASTILLAS, LIQUIDO].some(r => r.test(n))) n = norm(x.tipo);
-      const d = n.search(DISCOS), p = n.search(PASTILLAS), dos = /DELANT/.test(n) && /TRASER/.test(n) ? 2 : 1; // "delanteras y traseras" son 2 juegos
+      const d = n.search(DISCOS), p = n.search(PASTILLAS), dos = /DELANT/.test(n) && /TRASER/.test(n) ? 2 : 1; // "delanteras y traseras" son 2 juegos; con "(x2)" siguen siendo 2, no 4
       if (/PASTILL/.test(n)) conPast = true;
       const kit = d >= 0 && p >= 0 && /\+|\bKIT\b|\bY\b|\bCON\b|\bMAS\b/.test(n);
-      if (d >= 0 && (kit || p < 0 || d < p)) c.dis += cant * dos;
-      if (p >= 0 && (kit || d < 0 || p < d)) c.pas += cant * dos;
+      if (d >= 0 && (kit || p < 0 || d < p)) c.dis += Math.max(cant, dos);
+      if (p >= 0 && (kit || d < 0 || p < d)) c.pas += Math.max(cant, dos);
       if (d < 0 && p < 0) { if (LIQUIDO.test(n)) c.liq += cant; else { c.pas += cant; c.raros.push(String(x.titulo || '')) } }
     }
     const r = Math.max(0, c.pas + c.liq - (conPast && c.liq ? 1 : 0) - 2 * c.dis), q = r % 7;

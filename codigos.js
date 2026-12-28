@@ -346,7 +346,8 @@ function bqAgregar() {
   const gs = bqGrupos('e'); if (!gs.length) return toast('Marca al menos una calidad');
   let n = 0;
   for (const g of gs) { const ex = Q.grupos.find(x => x.titulo === g.titulo);
-    if (ex) { g.opciones.forEach(o => { if (!ex.opciones.some(y => y.sku && y.sku === o.sku)) { ex.opciones.push(o); n++ } }); ex.opciones = ex.opciones.filter(o => o.nombre || o.precio) }
+    if (ex) { const c = cantG(ex); // lo agregado toma la cantidad del producto
+      g.opciones.forEach(o => { if (!ex.opciones.some(y => y.sku && y.sku === o.sku)) { escala(o, 1, c).nombre = conCant(o.nombre, c); ex.opciones.push(o); n++ } }); ex.opciones = ex.opciones.filter(o => o.nombre || o.precio) }
     else { Q.grupos.push(g); n += g.opciones.length } }
   Q.grupos = Q.grupos.filter(g => g.opciones.length);
   BQS.e = { user: {} }; PINTA.editar(); envProd(); toast(n ? `Listo, agregué ${n} calidad${n === 1 ? '' : 'es'}` : 'Esas calidades ya estaban en la cotización');
