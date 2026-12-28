@@ -170,7 +170,9 @@ function leerCarrito(txt){
   if(!grupos[key])grupos[key]={titulo:tit,tipo:tp.k,orden:tp.o+po*0.5,opciones:[]};
   grupos[key].opciones.push({nombre:(it.marca||it.nombre).toUpperCase(),sku:it.sku,codigo:it.codigo,descripcion:it.nombre,neto,precio:precioVenta(neto)});
  }
+ // Derecho e izquierdo del mismo auto son un par, no dos opciones.
  const gs=Object.values(grupos).sort((a,b)=>a.orden-b.orden);
+ gs.forEach(g=>{g.opciones=g.opciones.filter(o=>{const p=parDe(o.codigo);return !p||p.main===o.codigo.toUpperCase()||!g.opciones.some(y=>String(y.codigo).toUpperCase()===p.main&&y.nombre===o.nombre)})});
  gs.forEach(g=>{g.opciones.sort((a,b)=>a.precio-b.precio);delete g.orden});
  return {vehiculo:v,grupos:gs,items:items.length};
 }
@@ -623,7 +625,7 @@ function abrirVenta(){
 }
 function lineasVenta(q){const V=q.venta;return q.grupos.map((g,i)=>{const s=V.sel[i];if(s==null||s===-1)return null;const o=g.opciones[s];if(!o)return null;return {titulo:g.titulo,nombre:o.nombre,precio:conDto(o.precio,dtoQ(q,g)),costo:num(V.costos[i]),sku:o.sku,codigo:o.codigo,cant:g.cant}}).filter(Boolean)}
 // Código y SKU de lo vendido, para pedirlo al proveedor. Solo se ve en la app: nunca va en los documentos del cliente.
-const codTxt=o=>[o.codigo?`Código <b>${esc(o.codigo)}</b>`:'',o.sku?`SKU <b>${esc(o.sku)}</b>`:''].filter(Boolean).join(' · ');
+const codTxt=o=>[o.codigo?`Código <b>${esc(codVer(o.codigo))}</b>`:'',o.sku?`SKU <b>${esc(o.sku)}</b>`:''].filter(Boolean).join(' · ');
 function codsVenta(q){return lineasVenta(q).map(l=>`<small class="cods">${esc(l.titulo)} · ${esc(l.nombre)}<br>${codTxt(l)||'Sin código guardado'}</small>`).join('')}
 const gratis=V=>!!V&&V.entrega==='Envío a domicilio'&&!num(V.envioCobro);
 function totVenta(q){

@@ -61,7 +61,7 @@ function bqCatalogo() {
   if (BQ_CAT && BQ_CATK === key && BQ_CAT._tw === TW) return BQ_CAT;
   const cods = {}, filas = [], marcas = {};
   for (const c of INVU()) {
-    if (!c.cod || c.cod === 'SIN CÓDIGO') continue;
+    if (!c.cod || c.cod === 'SIN CÓDIGO' || esLadoOculto(c.cod)) continue; // un lado suelto no se cotiza: va en su par
     const cal = c.cal.filter(x => x.sku).map(x => { const w = x.en ? precioWeb(x, x.dto, c.tipo || x.tipo) : { precio: Number(x.precio) || 0, pct: 0 }; // en la tienda: con su descuento, igual que la web
         return { sku: x.sku, marca: String(x.marca || '').trim(), neto: Number(x.neto) || 0, precio: w.precio, normal: Number(x.precio) || 0, pct: w.pct, en: !!x.en } })
       // Dos filas con la misma marca: si una está oculta en la web y la otra no, solo se ofrece la visible.
@@ -80,6 +80,8 @@ function bqCatalogo() {
       filas.push({ C, i, marca, base: ws[0], extra: ws.slice(1).concat(mods), mot, desde: Number(x[2]) || 0, hasta: Number(x[3]) || 0, txt: bqTc(x[0]) + ' ' + x[1] });
     });
   }
+  // Si escribes el código del otro lado, sale el par.
+  (TW.codigos || []).forEach(c => { const p = parDe(c.cod); if (p && cods[bqCK(p.main)]) cods[bqCK(p.otro)] = cods[bqCK(p.main)] });
   BQ_CAT = { cods, filas, marcas: Object.keys(marcas), _tw: TW }; BQ_CATK = key;
   return BQ_CAT;
 }
