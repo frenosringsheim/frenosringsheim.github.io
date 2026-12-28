@@ -25,7 +25,7 @@ function piezasPedido(cs) {
   }
   return [...M.values()];
 }
-const textoPedido = cs => `Hola, necesito por favor:\n${piezasPedido(cs).map(x => `• ${unidadDe(x.titulo, x.n)} ${x.cod || tituloCorto(x.titulo)} · ${x.cal}`).join('\n')}\n¿Me confirmas si los tienes?`;
+const textoPedido = cs => `Hola, necesito por favor:\n${piezasPedido(cs).map(x => `• ${unidadDe(x.titulo, x.n)} ${codVer(x.cod) || tituloCorto(x.titulo)} · ${x.cal}`).join('\n')}\n¿Me confirmas si los tienes?`;
 
 function botonPedido() {
   const n = porComprar().length;

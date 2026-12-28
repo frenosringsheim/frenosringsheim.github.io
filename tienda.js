@@ -89,6 +89,18 @@ function INVU() {
     c.cal.push(Object.assign({}, f, { en: !!t.en, dest: !!t.dest, foto: t.foto || '', dto: !!t.dto })) });
   return Object.values(g).sort((a, b) => a.cod.localeCompare(b.cod));
 }
+// Discos que el proveedor vende por lado. En Códigos, el nombre del que se publica dice los dos: "... D1128 derecho + D1129 izquierdo".
+// Se muestran, cotizan y piden como un solo par: suelto, el otro lado no se vende (serían dos discos iguales).
+const RE_PAR = /\b([DT]\d+) derech[oa] \+ ([DT]\d+) izquierd[oa]/i;
+function parDe(cod) {
+  const k = String(cod || '').trim().toUpperCase(); if (!k) return null;
+  for (const c of TW.codigos || []) { const m = RE_PAR.exec(c.nombre || ''); if (!m) continue;
+    const der = m[1].toUpperCase(), izq = m[2].toUpperCase(), main = String(c.cod).toUpperCase();
+    if ((k === der || k === izq) && (main === der || main === izq)) return { main, der, izq, otro: main === der ? izq : der, txt: der + ' + ' + izq } }
+  return null;
+}
+const esLadoOculto = cod => { const p = parDe(cod); return !!p && p.main !== String(cod).trim().toUpperCase() };
+const codVer = cod => { const p = parDe(cod); return p ? p.txt : String(cod || '') };
 let IBUS2 = '', ICOD = null;
 // Filtros de la lista y cuántos códigos se dibujan (de a INVPAG, para que abra rápido en el celular).
 const INVPAG = 30; let IFIL = { tipo: '', pos: '', auto: '' }, IMAX = INVPAG, ILISTA = [], ISEL = [], IRELOJ = 0;
@@ -105,7 +117,9 @@ PINTA.inventario = () => {
   <div class="fils">${selInv('tipo', 'Todo tipo', [...new Set(ILISTA.map(x => x.tipo))].filter(Boolean).map(t => [t, tipoTxt(t)]))}${selInv('pos', 'Delantera y trasera', [['Delantera', 'Delantera'], ['Trasera', 'Trasera']])}${selInv('auto', 'Todas las marcas', [...new Set(ILISTA.flatMap(x => x.autos))].filter(Boolean).sort().map(m => [m, m]))}</div><div id="ilst"></div></div>`;
   pintaInvU();
 };
-function armaIL() { ILISTA = INVU().map(c => ({ c, tipo: tipoInv(c), pos: posInv(c), autos: marcasInv(c), txt: norm([c.cod, c.nombre, ...c.cal.map(x => x.sku + ' ' + x.marca + ' ' + x.descripcion), ...c.comp.map(x => x[0] + ' ' + x[1]), ...c.vehCot].join(' ')) })) }
+function armaIL() { const I = INVU(); ILISTA = I.filter(c => !esLadoOculto(c.cod)).map(c => { const p = parDe(c.cod); c.par = p; c.lado = p && I.find(x => String(x.cod).toUpperCase() === p.otro) || null; return c }).map(c => ({ c, tipo: tipoInv(c), pos: posInv(c), autos: marcasInv(c), txt: norm([c.cod, c.nombre, ...(c.lado ? c.lado.cal.map(x => c.lado.cod + ' ' + x.sku + ' ' + x.descripcion) : []), ...c.cal.map(x => x.sku + ' ' + x.marca + ' ' + x.descripcion), ...c.comp.map(x => x[0] + ' ' + x[1]), ...c.vehCot].join(' ')) })) }
+// En un par van los dos SKU, porque al proveedor se le piden los dos.
+function skuPar(c, x) { const y = c.lado && c.lado.cal.find(z => norm(z.marca).trim() === norm(x.marca).trim()); return !y ? x.sku : c.par.main === c.par.der ? x.sku + ' + ' + y.sku : y.sku + ' + ' + x.sku }
 function selInv(k, todos, ops) { return `<select aria-label="${todos}" class="${IFIL[k] ? 'on' : ''}" onchange="IFIL.${k}=this.value;this.className=this.value?'on':'';IMAX=INVPAG;pintaInvU()"><option value="">${todos}</option>${ops.map(([v, t]) => `<option value="${esc(v)}"${IFIL[k] === v ? ' selected' : ''}>${esc(t)}</option>`).join('')}</select>` }
 function limpiaInv() { IBUS2 = ''; IFIL = { tipo: '', pos: '', auto: '' }; IMAX = INVPAG; PINTA.inventario() }
 function pintaInvU() {
@@ -114,9 +128,9 @@ function pintaInvU() {
   const L = ISEL = ILISTA.filter(x => (!b || x.txt.includes(b)) && (!F.tipo || x.tipo === F.tipo) && (!F.pos || x.pos === F.pos) && (!F.auto || x.autos.includes(F.auto))).map(x => x.c);
   $('ilst').innerHTML = (L.length ? `<p class="cta">${L.length} código${L.length === 1 ? '' : 's'}${hay ? ' · <a onclick="limpiaInv()">Limpiar filtros</a>' : ''}</p>` : '') + barraPub(L) + (L.length ? L.slice(0, IMAX).map(c => { const f0 = c.cal.find(x => x.foto) || c.cal[0]; const img = (f0 && f0.foto) || portada(f0 && f0.marca, c.tipo);
     const autos = c.comp.length ? c.comp.map(x => `${x[0]} ${x[1]}${x[2] ? ' ' + x[2] + (x[3] ? '-' + x[3] : '+') : ''}`) : [...c.vehCot];
-    return `<div class="card inv" onclick="ICOD='${esc(c.cod)}';ir('tprod')" style="cursor:pointer"><div class="ch" style="display:flex;gap:10px;align-items:center">${img ? `<img src="${esc(img)}" alt="" style="width:46px;height:46px;border-radius:7px;object-fit:cover">` : ''}<div style="flex:1"><b style="font:800 16px 'Barlow Condensed';color:var(--rojo);letter-spacing:.04em">${esc(c.cod)}</b><small style="display:block;color:#55595f;font-size:12px">${esc(c.nombre || tipoTxt(c.tipo, c.pos))}${c.medidas ? ' · ' + esc(c.medidas) : ''}</small></div><span style="color:var(--rojo);font-weight:700;font-size:13px">Editar ›</span></div>
+    return `<div class="card inv" onclick="ICOD='${esc(c.cod)}';ir('tprod')" style="cursor:pointer"><div class="ch" style="display:flex;gap:10px;align-items:center">${img ? `<img src="${esc(img)}" alt="" style="width:46px;height:46px;border-radius:7px;object-fit:cover">` : ''}<div style="flex:1"><b style="font:800 16px 'Barlow Condensed';color:var(--rojo);letter-spacing:.04em">${esc(codVer(c.cod))}</b><small style="display:block;color:#55595f;font-size:12px">${esc(c.par ? tipoTxt(c.tipo, c.pos) + ' · 1 derecho + 1 izquierdo' : c.nombre || tipoTxt(c.tipo, c.pos))}${c.medidas ? ' · ' + esc(c.medidas) : ''}</small></div><span style="color:var(--rojo);font-weight:700;font-size:13px">Editar ›</span></div>
     <div class="sr"><div class="hd">MARCA · SKU</div><span class="hd">NETO PROV.</span><span class="hd">VENTA</span><span class="hd">ÚLT. COSTO</span></div>
-    ${c.cal.map(x => `<div class="sr"><div><b>${esc(x.marca)}</b><small>${esc(x.sku)} · <span class="sw ${x.en ? 'si' : 'no'}">${x.en ? 'En tienda' : 'Oculto en web'}</span>${dtoAplica(x, c.tipo) ? ` <span class="sw dt">-${DTO().pct}%</span>` : ''}</small>${botonPub(c, x)}</div><span>${x.neto ? fmt(x.neto) : '—'}</span><span>${x.precio ? fmt(x.precio) : '—'}</span><span>${x.costo ? fmt(x.costo) + `<small>${dmy(x.fechaCosto)}</small>` : '—'}</span></div>`).join('')}
+    ${c.cal.map(x => `<div class="sr"><div><b>${esc(x.marca)}</b><small>${esc(skuPar(c, x))} · <span class="sw ${x.en ? 'si' : 'no'}">${x.en ? 'En tienda' : 'Oculto en web'}</span>${dtoAplica(x, c.tipo) ? ` <span class="sw dt">-${DTO().pct}%</span>` : ''}</small>${botonPub(c, x)}</div><span>${x.neto ? fmt(x.neto) : '—'}</span><span>${x.precio ? fmt(x.precio) : '—'}</span><span>${x.costo ? fmt(x.costo) + `<small>${dmy(x.fechaCosto)}</small>` : '—'}</span></div>`).join('')}
     ${autos.length ? `<div class="cp">Compatible: ${esc(autos.join(' · '))}</div>` : ''}</div>` }).join('') + (L.length > IMAX ? `<button class="btn sl" onclick="IMAX+=INVPAG;pintaInvU()">Ver más (quedan ${L.length - IMAX})</button>` : '')
     : `<p class="empty">${hay ? 'Sin coincidencias. <a onclick="limpiaInv()">Limpiar filtros</a>' : 'Aún no hay productos. Carga tu lista de precios o guarda cotizaciones.'}</p>`);
 }
@@ -126,7 +140,7 @@ function pintaInvU() {
 // "Publicar" es por SKU. "Publicar todo" toma solo lo que está filtrado en pantalla y siempre muestra la lista antes.
 let PUB = null, PUBN = [], PUBT = 0, PUBOC = false; // PUB: ventana abierta · PUBN: lo último publicado (para deshacer) · PUBOC: guardando
 // Por qué no se puede mostrar en la web (el puente exige código y precio, y que esté en la planilla).
-const pubFalta = (c, x) => !(TW.inventario || []).some(r => r.sku === x.sku) ? 'todavía no está en la planilla' : !x.precio ? 'le falta el precio' : c.cod === 'SIN CÓDIGO' ? 'le falta el código' : '';
+const pubFalta = (c, x) => !(TW.inventario || []).some(r => r.sku === x.sku) ? 'todavía no está en la planilla' : !x.precio ? 'le falta el precio' : c.cod === 'SIN CÓDIGO' ? 'le falta el código' : esLadoOculto(c.cod) ? 'se vende solo dentro del par ' + codVer(c.cod) : '';
 // Misma marca y código ya a la venta con otro SKU: el cliente vería dos precios con el mismo nombre.
 const pubRep = (c, x) => c.cal.find(y => y.en && y.sku !== x.sku && norm(y.marca).trim() === norm(x.marca).trim());
 const pubPrecio = (c, x) => precioWeb(x, x.dto, c.tipo || x.tipo).precio;
@@ -177,13 +191,14 @@ async function enviaPub(skus, en) {
 // ---------- Ficha de un código ----------
 let FC = null;
 PINTA.tprod = () => {
+  if (ICOD && esLadoOculto(ICOD)) ICOD = parDe(ICOD).main;
   if (!FC || FC._cod !== ICOD) { const c = ICOD && INVU().find(x => x.cod === ICOD);
     FC = c ? { _cod: ICOD, cod: c.cod, tipo: (['pastillas','discos','tambores','patines','liquido'].find(v => String(c.tipo || '').toLowerCase().startsWith(v.slice(0, 5))) || 'pastillas'), pos: c.pos, medidas: c.medidas, dibujo: c.dibujo, nombre: c.nombre, desc: c.desc,
       calidades: c.cal.map(x => ({ sku: x.sku, marca: x.marca, neto: x.neto, precio: x.precio, costo: x.costo, fechaCosto: x.fechaCosto, en: x.en, dest: x.dest, foto: x.foto, dto: x.dto })),
       compat: c.comp.length ? c.comp.map(x => x.slice()) : [...c.vehCot].map(v => { const p = v.split(' '); return [p[0] || '', p.slice(1, -1).join(' ') || p[1] || '', /^\d{4}$/.test(p[p.length - 1]) ? p[p.length - 1] : '', '', ''] }) }
       : { _cod: null, cod: '', tipo: 'pastillas', pos: 'Delantera', medidas: '', dibujo: '', nombre: '', desc: '', calidades: [{ sku: '', marca: '', neto: 0, precio: 0, en: true, dest: false, foto: '' }], compat: [['', '', '', '', '']] } }
   const p = FC;
-  titulo(p._cod ? 'PRODUCTO ' + p.cod : 'NUEVO PRODUCTO', 'Lo marcado "En tienda" se ve en la web');
+  titulo(p._cod ? 'PRODUCTO ' + codVer(p.cod) : 'NUEVO PRODUCTO', 'Lo marcado "En tienda" se ve en la web');
   const fotoCal = p.calidades.find(x => x.foto) || p.calidades[0] || {};
   $('view').innerHTML = `<div class="bd">
   <p class="lab" style="margin-top:0">La pieza (forma)</p>
