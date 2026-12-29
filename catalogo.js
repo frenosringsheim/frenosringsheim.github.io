@@ -1,0 +1,105 @@
+'use strict';
+// =====================================================================
+// Frenos Ringsheim · Cotizador · Catálogo (archivo agregado)
+// - Buscar un código (o un auto, o una medida) y ver la forma de la pieza, sus medidas, calidades, precios y autos.
+// - Solo consulta: no cambia precios, autos ni medidas. Eso se sigue haciendo en Inventario.
+// - Usa los datos que ya baja Inventario (TW), por eso también abre sin internet, salvo los dibujos de pastillas.
+// El dibujo y las medidas salen de planos.js, igual que en la ficha de la tienda.
+// =====================================================================
+document.head.insertAdjacentHTML('beforeend', `<style>
+.ktg{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:10px}
+.kt{border:1px solid var(--borde);border-radius:12px;background:#fff;padding:8px 10px 10px;text-align:left;cursor:pointer;min-width:0;overflow-wrap:anywhere;font:inherit;color:inherit}
+.kt .im{display:block;height:118px;margin-bottom:6px}.kt .im img,.kt .im svg{width:100%;height:100%;object-fit:contain;display:block}
+.kt .im.no{display:grid;place-items:center;background:#f4f5f6;border-radius:8px;color:#6d7177;font-size:12.5px}
+.kt b{display:block;font:800 19px/1.1 'Barlow Condensed';color:var(--rojo);letter-spacing:.03em}.kt span,.kt small{display:block;font-size:13px;line-height:1.35}.kt small{color:#55595f}
+.dib{background:#fff}.dib img,.dib svg{width:100%;display:block}.dref{color:#6d7177;font-size:12px;margin:8px 0 0}
+.med{display:grid;gap:8px;margin-top:10px}.mrow{display:flex;gap:8px;align-items:stretch}
+.mp{display:grid;place-items:center;background:var(--rojo);color:#fff;font:800 14px/1 'Barlow Condensed';border-radius:4px;padding:0 8px}
+.mb{flex:1;position:relative;background:#f4f4f5;border-radius:6px;padding:8px 10px;display:flex;flex-direction:column;justify-content:space-between;gap:2px;min-width:0}
+.mb i{position:absolute;top:7px;right:9px;font:800 20px/1 'Barlow Condensed';color:var(--rojo);font-style:normal}.mb em{font-style:normal;font-size:12px;color:#55595f}.mb i+em{padding-right:16px}.mb b{font:800 21px/1.05 'Barlow Condensed'}
+.ktf{margin:0;padding:12px}.ktq{display:flex;justify-content:space-between;align-items:baseline;gap:10px;padding:9px 0;border-top:1px solid #eef0f2}.ktq:first-child{border-top:0}.ktq small{display:block;font-size:12.5px;color:#55595f}.ktq>b{font:800 21px 'Barlow Condensed';white-space:nowrap;text-align:right}.ktq s{display:block;font:600 14px 'Barlow Condensed';color:#6d7177}
+.kta{width:100%;border-collapse:collapse;font-size:14px}.kta td{padding:7px 0;border-top:1px solid #eef0f2;vertical-align:top}.kta tr:first-child td{border-top:0}.kta td+td{text-align:right;white-space:nowrap;padding-left:10px;color:#55595f}.kta small{display:block;color:#55595f}
+@media(max-width:899px){.atj{grid-template-columns:repeat(6,1fr)}.atj button{grid-column:span 2}.atj button:nth-child(-n+2){grid-column:span 3}}
+@media(max-width:400px){.mb b{font-size:19px}.mb{padding:7px 8px}}
+@media(min-width:900px){.ktg{grid-template-columns:repeat(auto-fill,minmax(190px,1fr))}.kt .im{height:140px}}
+</style>`);
+
+const CATPAG = 30;
+let CATB = '', CATT = '', CATP = '', CATC = null, CATN = CATPAG, CATR = 0, CATL = [];
+// "125.5" y "125,5" son la misma medida.
+const catTxt = s => norm(s).replace(/(\d)\.(?=\d)/g, '$1,');
+// La primera parte de la descripción trae las medidas de discos y tambores; planoFicha devuelve '' si falta alguna.
+// En los pares, la frase viene después de "Par: 1 disco derecho (…) y 1 disco izquierdo (…)."
+const catMed = c => FORMA.medDisco({ descripcion: String(c.desc || '').replace(/^Par: [^.]*\.\s*/, '') });
+const catPlano = (c, md) => md ? FORMA.planoFicha({ categoria: tipoInv(c) }, md, '', 'datos') : null;
+const catImg = (u, n) => String(u).replace(/=s\d+$/, '=s' + n);
+
+function armaCat() {
+  armaIL();
+  CATL = ILISTA.filter(x => x.c.cod !== 'SIN CÓDIGO').map(x => ({ c: x.c, tipo: x.tipo, pos: /^del.*tras/i.test(x.c.pos) ? 'Ambas' : x.pos, txt: catTxt(x.txt + ' ' + codVer(x.c.cod) + ' ' + (x.c.medidas || '')), k: bqCK(x.c.cod), k2: x.c.par ? bqCK(x.c.par.otro) : '' }));
+}
+PINTA.catalogo = () => {
+  armaCat();
+  titulo('CATÁLOGO', 'Forma y medidas');
+  $('view').innerHTML = `<div class="bd vancha"><input class="search" id="catb" autocomplete="off" autocapitalize="characters" placeholder="Código, auto o medida" value="${esc(CATB)}" oninput="CATB=this.value;CATN=CATPAG;clearTimeout(CATR);CATR=setTimeout(pintaCat,200)" onkeydown="if(event.key==='Enter'){clearTimeout(CATR);catEnter()}"><div id="catl"></div></div>`;
+  pintaCat();
+  if (!CATB && matchMedia('(pointer:fine)').matches) $('catb').focus();
+};
+// Primero el código exacto, después los que empiezan igual y al final los que solo lo mencionan.
+function catBusca() {
+  const b = catTxt(CATB).trim(), W = b.split(/\s+/).filter(Boolean), k = bqCK(b), cl = b.replace(/[\s-]/g, '');
+  const nivel = x => x.k === k || x.k2 === k ? 0 : norm(x.c.cod).startsWith(cl) ? 1 : 2;
+  const L = CATL.filter(x => !b || nivel(x) < 2 || W.every(w => x.txt.includes(w)));
+  return b ? L.map(x => [nivel(x), x]).sort((p, q) => p[0] - q[0]).map(p => p[1]) : L;
+}
+const catFil = L => L.filter(x => (!CATT || x.tipo === CATT) && (!CATP || x.pos === CATP || x.pos === 'Ambas'));
+function pintaCat() {
+  const el = $('catl'); if (!el) return;
+  const T = catBusca(), L = catFil(T), bt = (v, t, k) => `<button class="${(k === 't' ? CATT : CATP) === v ? 'on' : ''}" onclick="${k === 't' ? 'CATT' : 'CATP'}=${k === 't' ? 'CATT' : 'CATP'}==='${v}'?'':'${v}';CATN=CATPAG;pintaCat()">${t}</button>`;
+  el.innerHTML = `<div class="chs" style="margin-top:10px">${['pastillas', 'discos', 'tambores', 'patines'].filter(t => CATL.some(x => x.tipo === t)).map(t => bt(t, tipoTxt(t), 't')).join('')}${bt('Delantera', 'Delante', 'p')}${bt('Trasera', 'Atrás', 'p')}</div>`
+    + (L.length ? `<p class="cta">${L.length} código${L.length === 1 ? '' : 's'}</p><div class="ktg">${L.slice(0, CATN).map(x => tarjetaCat(x.c)).join('')}</div>${L.length > CATN ? `<button class="btn sl" onclick="CATN+=CATPAG;pintaCat()">Ver más (quedan ${L.length - CATN})</button>` : ''}`
+      : `<p class="empty">${!CATL.length ? 'Tu inventario todavía no se descarga en este equipo. Toca Refrescar arriba.' : T.length ? `Hay ${T.length} resultado${T.length === 1 ? '' : 's'}, pero no con este filtro. <a onclick="CATT=CATP='';pintaCat()">Quitar filtro</a>` : 'No está en tu inventario. Revisa el código o busca por auto.'}</p>`);
+}
+function miniCat(c) {
+  if (c.dibujo) return `<span class="im"><img src="${esc(catImg(c.dibujo, 400))}" alt="" loading="lazy"></span>`;
+  const p = catPlano(c, catMed(c));
+  // Solo la vista de frente del plano, sin cotas: en chico no se leen. Cada plano lleva su propio id de trama.
+  return p ? `<span class="im">${p.svg.replace(/viewBox="[^"]*"/, 'viewBox="24 156 288 288"').replace(/<image [^>]*\/>|<line [^>]*opacity=".55"\/>/g, '').replace(/\b(ra|cu)g\b/g, '$1' + c.cod)}</span>` : '<span class="im no">Sin dibujo</span>';
+}
+const tarjetaCat = c => `<button class="kt" data-cod="${esc(c.cod)}" onclick="verCat(this.dataset.cod)">${miniCat(c)}<b>${esc(codVer(c.cod))}</b><span>${esc(tipoCat(c))}</span><small>${esc(c.medidas || 'Sin medidas')}</small></button>`;
+const tipoCat = c => /^del.*tras/i.test(c.pos) ? tipoTxt(c.tipo) + ' delanteras y traseras' : tipoTxt(c.tipo, c.pos);
+function verCat(cod) { CATC = cod; ir('catficha') }
+function catEnter() { pintaCat(); const L = catFil(catBusca()), k = bqCK(CATB); if (L.length && (L.length === 1 || L[0].k === k || L[0].k2 === k)) verCat(L[0].c.cod) }
+
+// ---------- Ficha ----------
+PINTA.catficha = () => {
+  armaCat(); const x = CATL.find(y => y.c.cod === CATC), c = x && x.c;
+  if (!c) { titulo('CATÁLOGO', ''); $('view').innerHTML = '<div class="bd"><p class="empty">No encontré este código</p></div>'; return }
+  titulo(codVer(c.cod), tipoCat(c) + (c.par ? ' · 1 derecho + 1 izquierdo' : ''));
+  const K = bqCatalogo().cods[bqCK(c.cod)], cal = K ? K.cal : [];
+  $('view').innerHTML = `<div class="bd vancha"><div class="vdos"><div><p class="lab" style="margin-top:0">Forma y medidas</p><div class="card ktf">${formaCat(c)}</div></div>
+  <div><p class="lab" style="margin-top:0">Calidades y precios${PAR(c.tipo) ? ' del par' : ''}</p><div class="card ktf">${cal.map(q => `<div class="ktq"><div><b>${esc(q.marca || q.sku)}</b><small>SKU ${esc(q.sku)}${q.en ? '' : ' · Oculto en la web'}</small></div><b>${q.pct ? `<s>${fmt(q.normal)}</s>` : ''}${q.precio ? fmt(q.precio) : 'Sin precio'}</b></div>`).join('') || '<p class="hint" style="margin:0">Sin calidades cargadas</p>'}
+   ${cal.some(q => q.precio) ? '<button class="btn red" onclick="cotizarCod(CATC)">COTIZAR ESTE CÓDIGO</button>' : ''}<button class="btn sl" onclick="ICOD=CATC;ir('tprod')">Editar en Inventario</button></div>
+  <p class="lab">Autos compatibles${c.comp.length ? ' (' + c.comp.length + ')' : ''}</p><div class="card ktf">${autosCat(c)}</div></div></div></div>`;
+};
+function formaCat(c) {
+  const falta = t => `<div class="ban" style="margin-top:10px">${t}</div>`;
+  if (c.dibujo) return `<div class="dib"><a href="${esc(c.dibujo)}" target="_blank" rel="noopener"><img src="${esc(c.dibujo)}" alt="Dibujo con medidas de ${esc(c.cod)}"></a>${FORMA.medHtml(c.medidas)}</div>${c.medidas ? '' : falta('Este código tiene dibujo, pero no medidas.')}`;
+  const md = catMed(c), pl = md ? FORMA.planoFicha({ categoria: tipoInv(c) }, md, '', false) : '';
+  if (pl) return pl.replace('img/logo.webp', 'img/logo.png');
+  if (md) return `<table class="kta"><tbody>${md.filas.map(([a, b]) => `<tr><td>${esc(a)}</td><td><b>${esc(b)}</b></td></tr>`).join('')}</tbody></table>${falta('Sin dibujo: no se puede armar con las medidas que tiene este código.')}`;
+  return c.medidas ? FORMA.medHtml(c.medidas) + falta('Este código no tiene dibujo.') : falta('Este código todavía no tiene dibujo ni medidas.');
+}
+function autosCat(c) {
+  const A = c.comp.map(x => [bqTc(x[0]) + ' ' + x[1], bqAnios(x) || (x[3] ? 'hasta ' + x[3] : ''), x[4] || '']).sort((a, b) => a[0].localeCompare(b[0]));
+  if (A.length) return `<table class="kta"><tbody>${A.map(a => `<tr><td>${esc(a[0])}${a[2] ? `<small>${esc(a[2])}</small>` : ''}</td><td>${esc(a[1])}</td></tr>`).join('')}</tbody></table>`;
+  return c.vehCot.size ? `<p style="margin:0">Cotizado antes para: ${esc([...c.vehCot].join(' · '))}</p>` : '<p class="hint" style="margin:0">Sin autos anotados</p>';
+}
+// Abre Nueva cotización con el código ya buscado y sus calidades marcadas.
+function cotizarCod(cod) { ir('cotizar'); $('pCod').value = cod; bqCambio(1) }
+
+// Si la planilla llega con el catálogo abierto (la llama bajarTienda), se actualiza sin perder lo escrito.
+function refrescaCat() {
+  if (VISTA === 'catalogo') { armaCat(); pintaCat() }
+  else if (VISTA === 'catficha') { const y = scrollY; PINTA.catficha(); scrollTo(0, y) }
+}
