@@ -194,12 +194,13 @@ const IC={
  graf:'<path d="M4 4v16h16"/><path d="M8 16v-4M12.5 16V8M17 16v-6"/>',
  gente:'<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0"/><path d="M16 4.8a3.5 3.5 0 0 1 0 6.4M18.5 14.5a6.5 6.5 0 0 1 3 5.5"/>',
  esc:'<path d="M12 3l8 3v6c0 4.5-3.3 7.8-8 9-4.7-1.2-8-4.5-8-9V6z"/><path d="M8.5 12l2.5 2.5 4.5-5"/>',
+ lupa:'<rect x="3" y="5" width="18" height="9" rx="4.5"/><path d="M4 19h16M4 17v4M20 17v4"/>',
  gear:'<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1"/>'};
 const svg=(n,s=24)=>`<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${IC[n]}</svg>`;
-// El menú: cada cosa vive en una sola pestaña. En el celular la barra muestra 5; Clientes, Garantías, Tienda web e Inventario están en Inicio.
-const MENU=[['inicio','home','Inicio'],['cotizar','plus','Nueva cotización'],['','','Vender'],['lista','doc','Cotizaciones'],['web','web','Tienda web'],['ventas','cash','Ventas'],['casos','esc','Garantías'],['clientes','gente','Clientes'],['','','Negocio'],['finanzas','graf','Finanzas'],['inventario','box','Inventario'],['ajustes','gear','Ajustes']];
+// El menú: cada cosa vive en una sola pestaña. En el celular la barra muestra 5; Catálogo, Clientes, Garantías, Tienda web e Inventario están en Inicio.
+const MENU=[['inicio','home','Inicio'],['cotizar','plus','Nueva cotización'],['','','Vender'],['lista','doc','Cotizaciones'],['catalogo','lupa','Catálogo'],['web','web','Tienda web'],['ventas','cash','Ventas'],['casos','esc','Garantías'],['clientes','gente','Clientes'],['','','Negocio'],['finanzas','graf','Finanzas'],['inventario','box','Inventario'],['ajustes','gear','Ajustes']];
 const BARRA=[['inicio','home','Inicio'],['lista','doc','Cotizaciones'],['cotizar','plus','Cotizar'],['ventas','cash','Ventas'],['finanzas','graf','Finanzas']];
-const TAB={inicio:'inicio',cotizar:'cotizar',editar:'cotizar',vista:'lista',lista:'lista',web:'web',venta:'ventas',comprobante:'ventas',ventas:'ventas',casos:'casos',clientes:'clientes',cliente:'clientes',finanzas:'finanzas',inventario:'inventario',ajustes:'ajustes'};
+const TAB={inicio:'inicio',cotizar:'cotizar',editar:'cotizar',vista:'lista',lista:'lista',catalogo:'catalogo',catficha:'catalogo',web:'web',venta:'ventas',comprobante:'ventas',ventas:'ventas',casos:'casos',clientes:'clientes',cliente:'clientes',finanzas:'finanzas',inventario:'inventario',ajustes:'ajustes'};
 // Número rojo del menú: solo lo que espera algo de ti.
 function porHacer(k){
  if(k==='lista'){const n=COTS().filter(c=>estadoDe(c)==='Abierta'&&sinResp(c)).length;return [n,n+' sin respuesta']}
@@ -235,7 +236,7 @@ PINTA.inicio=()=>{
  $('view').innerHTML=`<div class="hb"><div style="display:flex;justify-content:space-between;align-items:flex-start"><img src="img/logo.png" alt="Frenos Ringsheim"><span style="display:flex;gap:4px"><button class="tref" onclick="refrescar(this)" aria-label="Refrescar">${svg('ref',24)}</button><button class="tgear" onclick="ir('ajustes')" aria-label="Ajustes">${svg('gear',24)}</button></span></div><p class="hi">${esc(F)}<b>HOLA, CHARLIE</b><small id="sync2" style="font-size:11.5px"></small></p></div>
  <div class="bd">
   <button class="big" onclick="ir('cotizar')">${svg('plus',30)}<div><b>NUEVA COTIZACIÓN</b><small>Pega el carrito del proveedor</small></div></button>
-  <div class="atj"><button onclick="ir('clientes')">${svg('gente',22)}<span>Clientes</span>${globo('clientes')}</button><button onclick="GBUS='';ir('casos')">${svg('esc',22)}<span>Garantías</span>${globo('casos')}</button><button onclick="ir('web')">${svg('web',22)}<span>Tienda web</span>${globo('web')}</button><button onclick="ir('inventario')">${svg('box',22)}<span>Inventario</span></button></div>
+  <div class="atj"><button onclick="ir('catalogo')">${svg('lupa',22)}<span>Catálogo</span></button><button onclick="ir('clientes')">${svg('gente',22)}<span>Clientes</span>${globo('clientes')}</button><button onclick="GBUS='';ir('casos')">${svg('esc',22)}<span>Garantías</span>${globo('casos')}</button><button onclick="ir('web')">${svg('web',22)}<span>Tienda web</span>${globo('web')}</button><button onclick="ir('inventario')">${svg('box',22)}<span>Inventario</span></button></div>
   <div class="kp" style="margin-top:12px">
    <div class="k r" style="cursor:pointer" onclick="FILTRO='Todas';ir('lista')"><small>Cotizaciones del mes</small><b>${delMes.length}</b><i>${delMes.length?Math.round(vend*100/delMes.length):0}% vendidas</i></div>
    <div class="k" style="cursor:pointer" onclick="FILTRO='Pendientes';ir('lista')"><small>Abiertas</small><b>${ab.length}</b><i style="color:#55595f">esperando respuesta</i></div>
