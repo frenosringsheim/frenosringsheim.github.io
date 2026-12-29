@@ -31,9 +31,19 @@ let PEND=LS.get('rs-pend',{});
 const AJ=()=>{const a=Object.assign({},AJ_BASE,DB.r.aj||{});a.iva=Number(a.iva)||19;a.validez=Number(a.validez)||10;return a};
 const COTS=()=>Object.keys(DB.r).filter(k=>k.startsWith('cot/')).map(k=>DB.r[k]).filter(c=>!c.borrado).sort((a,b)=>b.num-a.num);
 const GASTOS=()=>Object.keys(DB.r).filter(k=>k.startsWith('gas/')).map(k=>DB.r[k]).filter(g=>!g.borrado);
-function guardar(k,v){v.upd=Math.max(Date.now(),Number(v.upd||0)+1);DB.r[k]=v;PEND[k]=v;LS.set('rs-datos',DB.r);LS.set('rs-pend',PEND);subir();menus()}
-function sigCot(){return Math.max(AJ().primeraCot,Number(AJ().siguiente)||0,...Object.keys(DB.r).filter(k=>k.startsWith('cot/')).map(k=>Number(k.slice(4))+1))}
-function sigOrden(){return Math.max(AJ().primeraOrden,Number(AJ().siguienteOrden)||0,...COTS().filter(c=>c.venta&&c.venta.orden).map(c=>c.venta.orden+1))}
+// Puede haber más de una ventana abierta en este equipo. rs-datos y rs-pend son de todas: antes de escribir se lee lo que guardó la otra.
+let POK=true; // false si rs-pend no se pudo escribir: ahí manda la memoria
+const guardaPend=()=>{POK=LS.set('rs-pend',PEND)};
+function junta(){if(POK)PEND=LS.get('rs-pend',PEND);const a=LS.get('rs-datos',{});
+ for(const k in a){const l=DB.r[k];if(l?Number(a[k].upd||0)>Number(l.upd||0):!!PEND[k])DB.r[k]=a[k]}return a}
+// Subir y bajar van de a una ventana por vez: así una no renumera ni pisa lo que la otra está subiendo.
+function turno(f){if(!navigator.locks)return f();const c=new AbortController(),t=setTimeout(()=>c.abort(),90000);let va=false;
+ return navigator.locks.request('rs-planilla',{signal:c.signal},()=>{va=true;clearTimeout(t);return f()}).catch(e=>{clearTimeout(t);if(va)throw e;return f()})}
+// La cotización cambió en otra ventana o equipo después de abrirla aquí.
+function cambioAfuera(){junta();const l=Q.num&&DB.r['cot/'+Q.num];return !!l&&Number(l.upd||0)>Number(Q.upd||0)&&!confirm('La N° '+Q.num+' se guardó en otra ventana o equipo después de que la abriste aquí.\n\n¿Guardar la tuya encima? Se pierde el otro cambio.')}
+function guardar(k,v){junta();const l=DB.r[k];if(l&&k.startsWith('cot/')){if(l.enPlanilla)v.enPlanilla=true;if(l.srvAct&&!v.srvAct)v.srvAct=l.srvAct}v.upd=Math.max(Date.now(),Number(v.upd||0)+1);DB.r[k]=v;PEND[k]=v;LS.set('rs-datos',DB.r);guardaPend();subir();menus()}
+function sigCot(){return Math.max(AJ().primeraCot,Number(AJ().siguiente)||0,...Object.keys(Object.assign(junta(),DB.r)).filter(k=>k.startsWith('cot/')).map(k=>Number(k.slice(4))+1))}
+function sigOrden(){junta();return Math.max(AJ().primeraOrden,Number(AJ().siguienteOrden)||0,...COTS().filter(c=>c.venta&&c.venta.orden).map(c=>c.venta.orden+1))}
 
 // Al estrenar esta versión se vuelve a bajar todo desde la planilla (lo pendiente de subir se conserva).
 if(LS.get('rs-ver',0)<3){for(const k of Object.keys(DB.r))if(!PEND[k]&&k!=='aj')delete DB.r[k];LS.set('rs-datos',DB.r);LS.set('rs-ver',3)}
@@ -68,17 +78,20 @@ async function subirUno(k,v){
  if(k==='aj'){const a=await api('guardarAjustes',{validez:v.validez,iva:v.iva,instagram:v.instagram,provWa:v.provWa});DB.r.aj=limpiaAj(a);return}
 }
 function limpiaAj(a){const o={};for(const k in a)if(!k.startsWith('gastos-'))o[k]=a[k];o._gastos={};for(const k in a)if(k.startsWith('gastos-'))o._gastos[k.slice(7)]=a[k];return o}
-async function subir(){
- if(!PIN||SUBIENDO)return;let ks=Object.keys(PEND);if(!ks.length){estadoSync('Guardado en tu planilla');return}
+async function subeTodo(){junta();
+ for(const k of Object.keys(PEND)){const v=PEND[k];if(!v)continue;await subirUno(k,v);if(POK)PEND=LS.get('rs-pend',PEND);if(PEND[k]&&PEND[k].upd===v.upd)delete PEND[k];guardaPend()}
+ junta();LS.set('rs-datos',DB.r)}
+// conTurno: la llama bajar(), que ya tiene el turno.
+async function subir(conTurno){
+ if(!PIN||SUBIENDO)return;if(!Object.keys(PEND).length){estadoSync('Guardado en tu planilla');return}
  SUBIENDO=true;estadoSync('Guardando en tu planilla…');
- try{for(const k of ks){const v=PEND[k];await subirUno(k,v);if(PEND[k]&&PEND[k].upd===v.upd)delete PEND[k];LS.set('rs-pend',PEND)}
-  LS.set('rs-datos',DB.r);SUBIENDO=false;
-  if(Object.keys(PEND).length)return subir();estadoSync('Guardado en tu planilla');
+ try{await (conTurno===true?subeTodo():turno(subeTodo));SUBIENDO=false;
+  if(Object.keys(PEND).length)return subir(conTurno);estadoSync('Guardado en tu planilla');
  }catch(e){SUBIENDO=false;if(e.message!=='PIN')estadoSync(e.message==='RED'?'Sin conexión · guardado en este equipo':'No se pudo guardar: '+e.message,true)}
 }
-async function bajar(){
- if(!PIN||BAJANDO)return;BAJANDO=true;
- try{const r=await api('inicio');let cambio=false;
+async function bajar(){if(!PIN||BAJANDO)return;BAJANDO=true;return turno(bajaTodo)}
+async function bajaTodo(){
+ try{junta();const r=await api('inicio');let cambio=false;
   DB.r.aj=limpiaAj(r.ajustes||{});
   // gastos guardados por mes en Ajustes
   const vistos=new Set();
@@ -89,17 +102,17 @@ async function bajar(){
   // cotizaciones: solo se descargan las que cambiaron
   const lista=r.cotizaciones||[];
   const enSrv=new Set(lista.map(s=>String(s.num)));
-  for(const k of Object.keys(PEND))if(k.startsWith('cot/')&&enSrv.has(k.slice(4))&&!(DB.r[k]&&DB.r[k].srvAct)){
+  for(const k of Object.keys(PEND))if(k.startsWith('cot/')&&enSrv.has(k.slice(4))&&!(DB.r[k]&&(DB.r[k].srvAct||DB.r[k].enPlanilla))){
    const q=PEND[k];let n=Math.max(...lista.map(s=>Number(s.num)+1),Number(DB.r.aj.siguiente)||0,...Object.keys(DB.r).filter(x=>x.startsWith('cot/')).map(x=>Number(x.slice(4))+1));
-   delete PEND[k];delete DB.r[k];q.num=n;DB.r['cot/'+n]=q;PEND['cot/'+n]=q;LS.set('rs-pend',PEND);cambio=true;toast('Tu cotización nueva quedó como N° '+n,5000)}const falta=lista.filter(s=>{const k='cot/'+s.num;const l=DB.r[k];return !PEND[k]&&(!l||l.srvAct!==s.actualizada||(s.estado&&l.estado!==s.estado)||(s.estado==='Vendida'&&!(l.venta&&l.venta.orden)))});
+   delete PEND[k];delete DB.r[k];q.num=n;DB.r['cot/'+n]=q;PEND['cot/'+n]=q;LS.set('rs-datos',DB.r);guardaPend();cambio=true;toast('Tu cotización nueva quedó como N° '+n,5000)}const falta=lista.filter(s=>{const k='cot/'+s.num;const l=DB.r[k];return !PEND[k]&&(!l||l.srvAct!==s.actualizada||(s.estado&&l.estado!==s.estado)||(s.estado==='Vendida'&&!(l.venta&&l.venta.orden)))});
   estadoSync(falta.length?'Actualizando '+falta.length+'…':'');
-  for(let i=0;i<falta.length;i+=4){await Promise.all(falta.slice(i,i+4).map(async s=>{const q=await api('abrirCotizacion',s.num);q.num=Number(q.num||s.num);q.srvAct=s.actualizada;q.estado=s.estado||q.estado;DB.r['cot/'+q.num]=q;cambio=true}))}
+  for(let i=0;i<falta.length;i+=4){await Promise.all(falta.slice(i,i+4).map(async s=>{const q=await api('abrirCotizacion',s.num);q.num=Number(q.num||s.num);q.srvAct=s.actualizada;q.estado=s.estado||q.estado;if(PEND['cot/'+q.num])return;DB.r['cot/'+q.num]=q;cambio=true}))}
   const nums=new Set(lista.map(s=>'cot/'+s.num));
   for(const k of Object.keys(DB.r))if(k.startsWith('cot/')&&!nums.has(k)&&!PEND[k]&&DB.r[k].srvAct){delete DB.r[k];cambio=true}
-  LS.set('rs-datos',DB.r);LS.set('rs-ult',Date.now());BAJANDO=false;
+  junta();LS.set('rs-datos',DB.r);LS.set('rs-ult',Date.now());BAJANDO=false;
   menus();if(cambio&&['inicio','lista','web','ventas','casos','clientes','cliente','finanzas','inventario','ajustes'].includes(VISTA))PINTA[VISTA]();
   if(cambio&&VISTA==='cotizar')titulo('NUEVA COTIZACIÓN','N° '+sigCot()+' · '+dmy(hoyISO()));
-  await subir();if(!Object.keys(PEND).length)estadoSync('Guardado en tu planilla');
+  await subir(true);if(!Object.keys(PEND).length)estadoSync('Guardado en tu planilla');
  }catch(e){BAJANDO=false;if(e.message!=='PIN')estadoSync(e.message==='RED'?'Sin conexión con la planilla ('+ULTERR+') · reintento en 20 s':'Planilla: '+e.message.replace('SERV:',''),true);setTimeout(bajar,20000)}
 }
 function pedirPin(msg){
@@ -211,7 +224,7 @@ function porHacer(k){
  return [0,'']}
 const globo=k=>{const [n,t]=porHacer(k);return n?`<span class="nb" title="${t}">${n}</span>`:''};
 function menus(){const on=TAB[VISTA];
- $('menu').innerHTML='<img src="img/logo.png" alt="Frenos Ringsheim">'+MENU.map(([k,i,t])=>k?`<a class="${k===on?'on':''}${k==='cotizar'?' nva':''}" onclick="ir('${k}')">${svg(i,20)}<span>${t}</span>${globo(k)}</a>`:`<p>${t}</p>`).join('');
+ $('menu').innerHTML='<img src="img/logo.png" alt="Frenos Ringsheim">'+MENU.map(([k,i,t])=>k?`<a href="?v=${k}" class="${k===on?'on':''}${k==='cotizar'?' nva':''}" onclick="return irMenu(event,'${k}')">${svg(i,20)}<span>${t}</span>${globo(k)}</a>`:`<p>${t}</p>`).join('');
  $('nav').innerHTML=BARRA.map(([k,i,t])=>`<a class="${k==='cotizar'?'c ':''}${k===on?'on':''}" onclick="ir('${k}')">${svg(i)}<span>${t}</span>${globo(k)}</a>`).join('');
  $('tgear').innerHTML=svg('gear',22);document.querySelectorAll('.tref').forEach(b=>b.innerHTML=svg('ref',22));document.body.classList.toggle('inicio',VISTA==='inicio')}
 async function refrescar(b){if(!PIN)return pedirPin('');document.querySelectorAll('.tref').forEach(x=>x.classList.add('gira'));
@@ -463,6 +476,7 @@ function listo(){
  if(!Q.grupos.some(g=>g.opciones.some(o=>o.nombre||o.precio)))return toast('La cotización no tiene productos');
  for(let gi=Q.grupos.length-1;gi>=0;gi--){const os=Q.grupos[gi].opciones;if(!os.length){sacaG(gi);continue}for(let oi=os.length-1;oi>=0;oi--)if(!os[oi].nombre&&!os[oi].precio)sacaO(gi,oi)}
  if(Q.venta&&Q.venta.orden&&Q.grupos.some((g,i)=>Q.venta.sel[i]==null))toast('Cambiaste productos de una cotización vendida: revisa la orden de venta.',5000);
+ if(cambioAfuera())return;
  if(!Q.num){Q.num=sigCot();Q.fecha=hoyISO();Q.valida=masDias(Q.fecha,AJ().validez);Q.estado='Abierta'}
  guardarQ();ir('vista');
 }
@@ -718,6 +732,7 @@ function guardarVenta(){
  if(!V.pago)return toast('Elige la forma de pago');
  if(!V.entrega)return toast('Elige Retiro o Envío a domicilio');
  if(V.entrega==='Envío a domicilio'&&!String(V.direccion||'').trim())return toast('Falta la dirección de despacho');
+ if(cambioAfuera())return;
  if(!V.orden){V.orden=sigOrden();V.fecha=hoyISO()}
  Q.estado='Vendida';if(V.nombre)Q.cliente=V.nombre;if(V.tel)Q.telefono=V.tel;
  guardarQ();ir('comprobante');
