@@ -1,7 +1,8 @@
 'use strict';
 // =====================================================================
 // Frenos Ringsheim · Cotizador · Varias ventanas y cotización sin terminar (archivo agregado, va al final)
-// - En el computador, Catálogo se abre en su propia ventana. Con Cmd/Ctrl + clic, cualquier sección del menú se abre aparte.
+// - En el computador, Catálogo se abre en su propia ventana, que muestra solo el catálogo (SOLO), sin el resto del cotizador.
+//   Con Cmd/Ctrl + clic, cualquier sección del menú se abre aparte.
 // - Lo que estás cotizando se guarda solo en este equipo mientras escribes: si sales, recargas o cierras, aparece "Sin terminar" para seguir.
 // - Lo que guarda una ventana aparece en las otras. La parte que evita que se pisen está en app.js (junta, turno, cambioAfuera).
 // =====================================================================
@@ -12,6 +13,7 @@ document.head.insertAdjacentHTML('beforeend', `<style>
 .brr div{flex:1;min-width:0;font-size:14px;font-weight:600;overflow-wrap:anywhere}.brr small{display:block;font-size:12px;font-weight:600;color:#7a5600}
 .brr button{border:0;border-radius:8px;background:var(--rojo);color:#fff;font:700 14px Barlow,sans-serif;padding:10px 14px;cursor:pointer}.brr button.des{background:none;color:#7a5600;padding:10px}
 body.inicio #borr{padding-top:calc(10px + env(safe-area-inset-top))}
+body.solocat .menu,body.solocat .nav,body.solocat .tgear,body.solocat .sincat{display:none}body.solocat .top img.ic{display:block}body.solocat .main{padding-bottom:20px}
 @media(min-width:900px){#borr{padding:12px 24px 0}}
 </style>`);
 document.getElementById('view').insertAdjacentHTML('beforebegin', '<div id="borr"></div>');
@@ -27,6 +29,9 @@ async function verVivas() {
 }
 const enPC = () => matchMedia('(pointer:fine) and (min-width:900px)').matches;
 const enCat = v => v === 'catalogo' || v === 'catficha';
+// Ventana que muestra solo el catálogo.
+let SOLO = false;
+function ponSolo(si) { SOLO = si; document.body.classList.toggle('solocat', si); const b = $('tback'); if (si && VISTA === 'catalogo' && b) b.style.display = 'none' }
 // Si ya está abierta solo la trae adelante, con lo que tenías buscado. Devuelve false si el navegador la bloqueó.
 function abreCat() {
   if (VCAT && !VCAT.closed) { VCAT.focus(); return true }
@@ -34,6 +39,20 @@ function abreCat() {
   VCAT = window.open('?v=catalogo', 'rs-catalogo', `popup,width=${w},height=${h},left=${(screen.availLeft || 0) + screen.availWidth - w},top=${screen.availTop || 0}`);
   return !!VCAT;
 }
+// "Cotizar este código" desde la ventana del catálogo: el código va a la ventana de la cotización, sin borrar lo que hay en ella.
+function recibeCod(cod) {
+  if (VISTA === 'editar' && $('eCod')) { $('eCod').value = cod; bqBuscar('e', cod, true); $('eCod').closest('.card').scrollIntoView({ block: 'start' }); scrollBy(0, -110) }
+  else if (VISTA === 'cotizar' && $('pCod') && !bqEsCarrito($('pTxt').value)) { $('pCod').value = [$('pCod').value.trim(), cod].filter(Boolean).join(' '); bqCambio(1) }
+  else _cotizarCod(cod);
+  pronto(); toast(cod + ' listo: elige las calidades', 4000);
+}
+const _cotizarCod = cotizarCod;
+cotizarCod = function (cod) {
+  if (!SOLO) return _cotizarCod(cod);
+  let o = null; try { o = window.opener && !window.opener.closed && window.opener.recibeCod ? window.opener : null } catch (e) {}
+  if (o) { o.recibeCod(cod); o.focus(); toast(cod + ' quedó en tu cotización: elige ahí las calidades', 5000) }
+  else window.open('?v=cotizar&cod=' + encodeURIComponent(cod), '_blank');
+};
 // Con Cmd, Ctrl o Shift el navegador abre el enlace aparte.
 function irMenu(e, k) { if (e.metaKey || e.ctrlKey || e.shiftKey) return true; ir(k); return false }
 
@@ -84,7 +103,7 @@ document.addEventListener('visibilitychange', () => { if (document.hidden) guard
   guardaB();
   // "← Volver" a Nueva cotización devuelve lo que estabas escribiendo.
   if (v === 'cotizar' && atras && !SIGUE) { const d = leeB(FID); if (d && d.f && d.win === VEN) SIGUE = d }
-  _ir(v, atras); pintaB();
+  _ir(v, atras); if (SOLO) ponSolo(enCat(v)); pintaB();
 } }
 function seguirB(id) {
   const d = leeB(id); if (!d) return pintaB();
@@ -122,6 +141,8 @@ window.addEventListener('storage', e => {
 // ---------- Al abrir ----------
 // ?v=catalogo abre esa sección. La dirección se conserva: si recargas esa ventana, vuelve a lo mismo.
 { const v = new URLSearchParams(location.search).get('v');
-  if (v && v !== 'inicio' && MENU.some(m => m[0] === v)) { VISTA = enCat(v) ? 'catalogo' : VISTA; ir(v); if (v === 'catalogo') document.title = 'Catálogo · Ringsheim' }
+  if (v && v !== 'inicio' && MENU.some(m => m[0] === v)) { VISTA = enCat(v) ? 'catalogo' : VISTA; ir(v);
+    if (v === 'catalogo') { ponSolo(true); document.title = 'Catálogo · Ringsheim' }
+    const cod = new URLSearchParams(location.search).get('cod'); if (v === 'cotizar' && cod) { history.replaceState(null, '', '?v=cotizar'); recibeCod(cod) } }
   else menus(); }
 pintaB(); setTimeout(pintaB, 1500);

@@ -79,7 +79,7 @@ PINTA.catficha = () => {
   const K = bqCatalogo().cods[bqCK(c.cod)], cal = K ? K.cal : [];
   $('view').innerHTML = `<div class="bd vancha"><div class="vdos"><div><p class="lab" style="margin-top:0">Forma y medidas</p><div class="card ktf">${formaCat(c)}</div></div>
   <div><p class="lab" style="margin-top:0">Calidades y precios${PAR(c.tipo) ? ' del par' : ''}</p><div class="card ktf">${cal.map(q => `<div class="ktq"><div><b>${esc(q.marca || q.sku)}</b><small>SKU ${esc(q.sku)}${q.en ? '' : ' · Oculto en la web'}</small></div><b>${q.pct ? `<s>${fmt(q.normal)}</s>` : ''}${q.precio ? fmt(q.precio) : 'Sin precio'}</b></div>`).join('') || '<p class="hint" style="margin:0">Sin calidades cargadas</p>'}
-   ${cal.some(q => q.precio) ? '<button class="btn red" onclick="cotizarCod(CATC)">COTIZAR ESTE CÓDIGO</button>' : ''}<button class="btn sl" onclick="ICOD=CATC;ir('tprod')">Editar en Inventario</button></div>
+   ${cal.some(q => q.precio) ? '<button class="btn red" onclick="cotizarCod(CATC)">COTIZAR ESTE CÓDIGO</button>' : ''}<button class="btn sl sincat" onclick="ICOD=CATC;ir('tprod')">Editar en Inventario</button></div>
   <p class="lab">Autos compatibles${c.comp.length ? ' (' + c.comp.length + ')' : ''}</p><div class="card ktf">${autosCat(c)}</div></div></div></div>`;
 };
 function formaCat(c) {
