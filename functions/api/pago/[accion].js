@@ -164,7 +164,7 @@ async function webhook(request, env) {
   const p = await r.json(); const td = p.transaction_details || {};
   await puente(env, 'pagoMP', { id: String(p.id), ref: String(p.external_reference || ''), estado: String(p.status || ''), monto: Number(p.transaction_amount) || 0,
     recibido: Number(td.net_received_amount) || 0, fecha: String(p.date_approved || p.date_created || ''), medio: String(p.payment_method_id || ''), cuotas: Number(p.installments) || 1,
-    pagador: [p.payer && p.payer.first_name, p.payer && p.payer.last_name].filter(Boolean).join(' ') || String((p.payer && p.payer.email) || ''),
+    pagador: [[p.payer && p.payer.first_name, p.payer && p.payer.last_name].filter(Boolean).join(' ').slice(0, 30), String((p.payer && p.payer.email) || '')].filter(Boolean).join(' · '),
     cot: String((p.metadata && p.metadata.rs) || '') });
   return json({ ok: true });
 }

@@ -49,11 +49,13 @@ const PWNUEVOS = () => PWV().filter(p => p.estado === 'Nuevo');
 let CW = LS.get('rs-cw', []);
 const CWV = () => CW.filter(c => c.estado !== 'Descartado');
 const CWNUEVOS = () => CW.filter(c => c.estado === 'Abierto');
+// La planilla convierte la fecha del pedido y a veces llega como "Tue Dec 29" + "2026 ": se deja como 2026-12-29 (esa forma no trae la hora).
+function fechaPed(p) { if (/^\d{4}-/.test(p.fecha)) return Object.assign(p, { hora: String(p.hora || '').trim().replace(/^\d:/, '0$&') }); const d = new Date(p.fecha + ' ' + p.hora); return isNaN(d) ? p : Object.assign(p, { fecha: new Date(d.getTime() - d.getTimezoneOffset() * 6e4).toISOString().slice(0, 10), hora: '' }) }
 async function bajarTienda() {
   if (!PIN || !/^https:/.test(TIENDA_URL)) return;
   try {
     const [inv, ped] = await Promise.all([apiT('inventarioWeb'), apiT('pedidosWeb')]);
-    TW = inv; PW = ped; LS.set('rs-tw', TW); LS.set('rs-pw', PW);
+    TW = inv; PW = ped.map(fechaPed); LS.set('rs-tw', TW); LS.set('rs-pw', PW);
     // Si el puente todavía no tiene carros (versión anterior), se sigue igual.
     try { CW = await apiT('carrosWeb', 30); LS.set('rs-cw', CW) } catch (e) { console.warn('Carros:', e.message) }
     menus(); if (['inicio', 'web', 'inventario'].includes(VISTA)) PINTA[VISTA]();
