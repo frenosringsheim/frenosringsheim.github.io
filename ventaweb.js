@@ -2,7 +2,7 @@
 // =====================================================================
 // Frenos Ringsheim · Cotizador · Contacto de las ventas de la tienda (archivo agregado)
 // - En los pedidos, cotizaciones y ventas que vienen de la página se ven el contacto, el pago y el correo de la cuenta que pagó.
-// - Avisa qué falta para despachar (dirección, apellido, RUT, correo) y arma el WhatsApp para pedirlo. Charlie lo revisa y lo envía.
+// - Avisa qué falta para despachar (dirección, apellido, correo) y arma el WhatsApp para pedirlo. Charlie lo revisa y lo envía.
 // - "Anotar datos" guarda lo que respondió el cliente en la cotización y en la venta a la vez.
 // - Avisa si un pedido parece repetido. Solo avisa: no borra ni cambia nada.
 // Todo sale de los pedidos web y de la pestaña "Pagos MP". Nada de esto va en los documentos del cliente.
@@ -26,19 +26,19 @@ function calleDe(c) {
 }
 const rutDe = c => limpio(c.venta && c.venta.rut || c.contacto && c.contacto.rut);
 const correoDe = c => limpio(c.venta && c.venta.correo || c.contacto && c.contacto.correo);
-// Blue Express pide RUT. Las entregas que hace Charlie no lo necesitan.
-function faltan(nombre, tipo, calle, rut, correo) {
-  return [calle ? '' : 'dirección', limpio(nombre).includes(' ') ? '' : limpio(nombre) ? 'apellido' : 'nombre', rut || /express$|contra/i.test(tipo) && !/blue/i.test(tipo) ? '' : 'RUT', correo ? '' : 'correo'].filter(Boolean);
+// El RUT es opcional (Charlie, 29-dic): se puede anotar, pero no cuenta como faltante ni se le pide al cliente.
+function faltan(nombre, calle, correo) {
+  return [calle ? '' : 'dirección', limpio(nombre).includes(' ') ? '' : limpio(nombre) ? 'apellido' : 'nombre', correo ? '' : 'correo'].filter(Boolean);
 }
 // Solo lo ya vendido o pagado y que todavía no sale. En un retiro no se pide nada.
 function faltaCot(c) {
   if (!deWeb(c) || !(esVenta(c) || pagoCot(c)) || estadoDe(c) === 'Perdida') return [];
   if (esVenta(c) ? !conEnvio(c) || !['comprar', 'comprada'].includes(pasoDe(c)) : !(c.despacho && c.despacho.tipo)) return [];
-  return faltan(nomCot(c), c.despacho && c.despacho.tipo || '', calleDe(c), rutDe(c), correoDe(c));
+  return faltan(nomCot(c), calleDe(c), correoDe(c));
 }
 const nomCot = c => limpio(c.venta && c.venta.nombre || c.cliente);
 const faltaTxt = c => { const f = faltaCot(c); return f.length ? 'Falta ' + listaY(f) : '' };
-const faltaPed = p => { const d = envioWeb(p.comuna); return pagoPed(p) && d.tipo ? faltan(p.nombre, d.tipo, '', '', '') : [] };
+const faltaPed = p => { const d = envioWeb(p.comuna); return pagoPed(p) && d.tipo ? faltan(p.nombre, '', '') : [] };
 
 // ---------- Pedidos repetidos ----------
 // Mismo cliente y mismos productos con menos de dos días de diferencia.
@@ -60,7 +60,6 @@ function pideDatos(nombre, compra, pago, falta, d) {
   const n = nombreCorto(nombre), com = limpio(d.comuna), punto = /punto/i.test(d.tipo || ''), L = [];
   if (falta.includes('dirección')) L.push(punto ? `El punto Blue Express que te acomoda${com ? ' en ' + com : ''}, o tu dirección para buscar el más cercano` : `Dirección completa${com ? ' en ' + com : ''} (calle, número y depto)`);
   if (falta.includes('apellido') || falta.includes('nombre')) L.push('Nombre y apellido');
-  if (falta.includes('RUT')) L.push('RUT');
   if (falta.includes('correo')) L.push('Un correo de contacto');
   return `Hola${n ? ' ' + n : ''}, te escribe Frenos Ringsheim. ${pago ? `Recibimos tu pago${pago.monto ? ' de ' + fmt(pago.monto) : ''} por ${compra}, ¡gracias!` : `Te escribo por ${compra}.`}\n\nPara despachar tu pedido, mándame por favor:\n${L.map(x => '• ' + x).join('\n')}`;
 }
@@ -82,7 +81,7 @@ function fichaWeb(c) {
   const p = pedDe(c), pg = pagoCot(c), f = faltaCot(c), mp = pg ? correoEn(pg.pagador) : '', co = correoDe(c), tel = telCot(c), d = c.despacho || {}, V = c.venta;
   const fila = (t, h, ancho) => `<p class="cdat"${ancho ? ' style="grid-column:1/-1"' : ''}><small>${t}</small>${h || '<i>Sin dato</i>'}</p>`;
   return `<div class="card vwf"><p class="lab" style="margin:0">Cliente de la tienda · solo para ti</p>${pg ? `<span class="chip cV">${pagoTxt(pg)}</span>` : ''}
-  ${repHTML(p)}<div class="vwd">${fila('Nombre', esc(nomCot(c)))}${fila('WhatsApp', tel ? esc(waBonito(tel)) : '')}${fila('Correo de contacto', co ? linkCorreo(co) : '', co)}${mp && norm(mp) !== norm(co) ? fila('Correo de la cuenta que pagó', linkCorreo(mp), 1) : ''}${fila('RUT', esc(rutDe(c)))}${fila('Entrega', esc(V && V.entrega ? (conEnvio(c) ? V.direccion : V.entrega) : despTxt(d)), 1)}</div>
+  ${repHTML(p)}<div class="vwd">${fila('Nombre', esc(nomCot(c)))}${fila('WhatsApp', tel ? esc(waBonito(tel)) : '')}${fila('Correo de contacto', co ? linkCorreo(co) : '', co)}${mp && norm(mp) !== norm(co) ? fila('Correo de la cuenta que pagó', linkCorreo(mp), 1) : ''}${rutDe(c) ? fila('RUT', esc(rutDe(c))) : ''}${fila('Entrega', esc(V && V.entrega ? (conEnvio(c) ? V.direccion : V.entrega) : despTxt(d)), 1)}</div>
   ${mp && !co ? '<p class="hint" style="text-align:left;margin:6px 0 0">El correo de la cuenta que pagó puede ser de otra persona: confírmalo con el cliente.</p>' : ''}
   ${faltaHTML(f)}${tel ? `<button class="btn gr" onclick="escribir(${c.num})">${f.length ? 'Pedir los datos por WhatsApp' : 'Escribir por WhatsApp'}</button>` : '<p class="hint" style="text-align:left">Sin WhatsApp: el cliente no lo dejó en la tienda.</p>'}
   <button class="btn sl" onclick="anotaDatos(${c.num})">Anotar datos del cliente</button></div>`;
@@ -106,7 +105,7 @@ function anotaDatos(n) {
   let m = $('etqm'); if (!m) { m = document.createElement('div'); m.id = 'etqm'; document.body.appendChild(m) }
   const f = (id, t, v, x = '') => `<div class="f"><small>${t}</small><input id="${id}" autocomplete="off" value="${esc(v)}" ${x}></div>`;
   m.innerHTML = `<div class="etqb"><p class="lab" style="margin-top:0">Datos del cliente · ${esVenta(Q) ? 'Orden ' + esc(Q.venta.orden) : 'Cotización ' + Q.num}</p>
-   ${f('vwN', 'Nombre', N[0] || '')}${f('vwA', 'Apellido', N.slice(1).join(' '))}${f('vwR', 'RUT', rutDe(Q))}${f('vwC', 'Correo', correoDe(Q), 'inputmode="email"')}
+   ${f('vwN', 'Nombre', N[0] || '')}${f('vwA', 'Apellido', N.slice(1).join(' '))}${f('vwR', 'RUT (opcional)', rutDe(Q))}${f('vwC', 'Correo', correoDe(Q), 'inputmode="email"')}
    ${mp && !correoDe(Q) ? `<p class="hint" style="text-align:left;margin:0 0 8px"><a data-c="${esc(mp)}" onclick="$('vwC').value=this.dataset.c" style="color:var(--rojo);font-weight:700">Usar ${esc(mp)}</a> (la cuenta que pagó)</p>` : ''}
    ${Q.venta && Q.venta.entrega === 'Retiro' ? '' : f('vwD', /punto/i.test(d.tipo) ? 'Punto Blue Express o dirección' : 'Dirección (calle, número, depto)', calleDe(Q)) + (d.comuna ? `<p class="hint" style="text-align:left;margin:0 0 8px">Comuna: <b>${esc(d.comuna)}</b>. Para cambiarla, usa Editar.</p>` : '')}
    <button class="btn red" onclick="guardaDatos(${n})">Guardar</button><button class="btn sl" onclick="$('etqm').remove()">Cancelar</button></div>`;
