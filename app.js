@@ -280,6 +280,7 @@ function aMano(){const p=$('pPat').value.trim().toUpperCase();Q=nueva({patente:p
 // ---------- Editar ----------
 PINTA.editar=()=>{
  const v=Q.vehiculo;Q.despacho=Q.despacho||{direccion:'',valor:0};prepDC(Q);
+ if(!Q.num&&!Q.despacho.region&&comunaDe(Q.despacho.comuna))setD('comuna',Q.despacho.comuna);
  titulo(Q.num?'EDITAR N° '+Q.num:'REVISAR COTIZACIÓN','Toca cualquier texto o precio para cambiarlo');
  $('view').innerHTML=`<div class="bd">
   <div class="vg">${campo('Patente','patente',v.patente)}${campo('Marca','marca',v.marca)}${campo('Modelo','modelo',v.modelo)}${campo('Año','anio',v.anio)}</div>
@@ -296,7 +297,8 @@ PINTA.editar=()=>{
   <div class="card" style="padding:0 0 10px"><div class="ch"><span style="font:800 15px 'Barlow Condensed';color:var(--rojo);letter-spacing:.04em;flex:1">DESPACHO (OPCIONAL)</span></div>
    <div class="opt" id="envop" style="padding:8px 10px 0">${envBotones()}</div>
    <div class="vg" style="grid-template-columns:1fr;padding:8px 10px 0"><div class="f"><small>${Q.despacho.tipo==='Punto Blue Express'?'Dirección del cliente (para elegir el punto más cercano)':'Dirección (calle, número, depto)'}</small><input value="${esc(Q.despacho.calle)}" oninput="setD('calle',this.value)"></div></div>
-   <div class="vg" style="grid-template-columns:1fr 1fr 110px;padding:8px 10px 0"><div class="f"><small>Comuna</small><input value="${esc(Q.despacho.comuna)}" list="lcom" autocomplete="off" oninput="setD('comuna',this.value);envCalc()" onchange="const c=comunaDe(this.value);if(c){this.value=c.n;setD('comuna',c.n)}"><datalist id="lcom">${LCOM.map(c=>`<option value="${esc(c.n)}">`).join('')}</datalist></div><div class="f"><small>Ciudad</small><input value="${esc(Q.despacho.ciudad)}" oninput="setD('ciudad',this.value)"></div><div class="f"><small>Valor</small><input id="envval" inputmode="numeric" placeholder="$0" value="${Q.despacho.valor?fmt(Q.despacho.valor):''}" onchange="Q.despacho.valor=num(this.value);Q.despacho.auto=false;this.value=Q.despacho.valor?fmt(Q.despacho.valor):'';envCalc()"></div></div>
+   <div class="vg" style="grid-template-columns:1fr 1fr;padding:8px 10px 0"><div class="f"><small>Comuna</small><input value="${esc(Q.despacho.comuna)}" list="lcom" autocomplete="off" oninput="setD('comuna',this.value);envCalc()" onchange="const c=comunaDe(this.value);if(c){this.value=c.n;setD('comuna',c.n)}"><datalist id="lcom">${LCOM.map(c=>`<option value="${esc(c.n)}">`).join('')}</datalist></div><div class="f"><small>Ciudad</small><input id="envciu" value="${esc(Q.despacho.ciudad)}" oninput="setD('ciudad',this.value)"></div></div>
+   <div class="vg" style="grid-template-columns:1fr 110px;padding:8px 10px 0"><div class="f"><small>Región</small><input id="envreg" readonly tabindex="-1" value="${esc(Q.despacho.region||(comunaDe(Q.despacho.comuna)?regionTxt(comunaDe(Q.despacho.comuna).r):''))}"></div><div class="f"><small>Valor</small><input id="envval" inputmode="numeric" placeholder="$0" value="${Q.despacho.valor?fmt(Q.despacho.valor):''}" onchange="Q.despacho.valor=num(this.value);Q.despacho.auto=false;this.value=Q.despacho.valor?fmt(Q.despacho.valor):'';envCalc()"></div></div>
    <p class="hint" id="envh" style="text-align:left;margin:6px 10px 0">${envHint()}</p></div>
   <div class="tbox" id="tbox"></div>
   <button class="btn red" onclick="listo()">LISTO · VER COTIZACIÓN</button>
@@ -352,8 +354,16 @@ function prepDC(q){
  if(!q.contacto){const p=String(q.cliente||'').trim().split(/\s+/);q.contacto={nombre:p[0]||'',apellido:p.slice(1).join(' '),correo:''}}
  if(q.correoAnt){q.contacto.correo=q.contacto.correo||q.correoAnt;delete q.correoAnt}
 }
-const dirTxt=d=>[d.calle,d.comuna,d.ciudad].map(x=>String(x||'').trim()).filter(Boolean).join(', ');
-function setD(k,v){Q.despacho[k]=v;Q.despacho.direccion=dirTxt(Q.despacho)}
+// La ciudad no se repite si se llama igual que la comuna ("Calama, Región de Antofagasta").
+const dirTxt=d=>[d.calle,d.comuna,ckey(d.ciudad)===ckey(d.comuna)?'':d.ciudad,d.region].map(x=>String(x||'').trim()).filter(Boolean).join(', ');
+function setD(k,v){const d=Q.despacho;d[k]=v;if(k==='ciudad')d.ciudadAuto=false;if(k==='comuna')ponCiudad();d.direccion=dirTxt(d)}
+// Al escribir la comuna se completan la ciudad y la región. Si la ciudad la escribiste tú, no se toca.
+const GRAN_STGO=['Puente Alto','San Bernardo'];
+const regionTxt=r=>r==='13'?'Región Metropolitana':'Región '+(r==='07'||r==='08'?'del ':'de ')+REG_TXT[r];
+const ciudadDe=c=>c.r==='13'&&(COMUNAS_CL['13'].split('|Puente Alto')[0].split('|').includes(c.n)||GRAN_STGO.includes(c.n))?'Santiago':c.n;
+function ponCiudad(){const d=Q.despacho,c=comunaDe(d.comuna);d.region=c?regionTxt(c.r):'';
+ if(!String(d.ciudad||'').trim()||d.ciudadAuto){d.ciudad=c?ciudadDe(c):'';d.ciudadAuto=!!c}
+ const i=$('envciu');if(i)i.value=d.ciudad;const g=$('envreg');if(g)g.value=d.region}
 function setK(k,v){Q.contacto[k]=v;Q.cliente=[Q.contacto.nombre,Q.contacto.apellido].map(x=>String(x||'').trim()).filter(Boolean).join(' ')}
 const despTxt=d=>[d.tipo,d.direccion].filter(Boolean).join(' · ');
 // ---------- Envío al cotizar: los mismos precios que cobra el carro de la tienda (Ajustes > Envío) ----------
