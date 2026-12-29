@@ -1,7 +1,7 @@
 'use strict';
 // =====================================================================
 // Frenos Ringsheim · Cotizador · Varias ventanas y cotización sin terminar (archivo agregado, va al final)
-// - En el computador, Catálogo se abre en su propia ventana, que muestra solo el catálogo (SOLO), sin el resto del cotizador.
+// - Catálogo se abre dentro de la app. En el computador, con ↗ se abre en su propia ventana, que muestra solo el catálogo (SOLO).
 //   Con Cmd/Ctrl + clic, cualquier sección del menú se abre aparte.
 // - Lo que estás cotizando se guarda solo en este equipo mientras escribes: si sales, recargas o cierras, aparece "Sin terminar" para seguir.
 // - Lo que guarda una ventana aparece en las otras. La parte que evita que se pisen está en app.js (junta, turno, cambioAfuera).
@@ -13,6 +13,7 @@ document.head.insertAdjacentHTML('beforeend', `<style>
 .brr div{flex:1;min-width:0;font-size:14px;font-weight:600;overflow-wrap:anywhere}.brr small{display:block;font-size:12px;font-weight:600;color:#7a5600}
 .brr button{border:0;border-radius:8px;background:var(--rojo);color:#fff;font:700 14px Barlow,sans-serif;padding:10px 14px;cursor:pointer}.brr button.des{background:none;color:#7a5600;padding:10px}
 body.inicio #borr{padding-top:calc(10px + env(safe-area-inset-top))}
+.menu .apt{font:700 16px Barlow;font-style:normal;padding:2px 7px;margin:-2px -4px -2px 0;border-radius:6px}.menu .apt:hover{background:rgba(0,0,0,.1)}
 body.solocat .menu,body.solocat .nav,body.solocat .tgear,body.solocat .sincat{display:none}body.solocat .top img.ic{display:block}body.solocat .main{padding-bottom:20px}
 @media(min-width:900px){#borr{padding:12px 24px 0}}
 </style>`);
@@ -31,7 +32,7 @@ const enPC = () => matchMedia('(pointer:fine) and (min-width:900px)').matches;
 const enCat = v => v === 'catalogo' || v === 'catficha';
 // Ventana que muestra solo el catálogo.
 let SOLO = false;
-function ponSolo(si) { SOLO = si; document.body.classList.toggle('solocat', si); const b = $('tback'); if (si && VISTA === 'catalogo' && b) b.style.display = 'none' }
+function ponSolo(si) { SOLO = si; document.body.classList.toggle('solocat', si); const b = $('tback'); if (si && VISTA === 'catalogo' && b && !catPaso()) b.style.display = 'none' }
 // Si ya está abierta solo la trae adelante, con lo que tenías buscado. Devuelve false si el navegador la bloqueó.
 function abreCat() {
   if (VCAT && !VCAT.closed) { VCAT.focus(); return true }
@@ -39,6 +40,11 @@ function abreCat() {
   VCAT = window.open('?v=catalogo', 'rs-catalogo', `popup,width=${w},height=${h},left=${(screen.availLeft || 0) + screen.availWidth - w},top=${screen.availTop || 0}`);
   return !!VCAT;
 }
+function aparteCat() { if (!abreCat()) { toast('Tu navegador bloqueó la ventana. Permítela para este sitio; por ahora lo abro aquí.', 6000); if (!enCat(VISTA)) ir('catalogo') } }
+{ const _v = volver; volver = function () { if (VISTA === 'catalogo' && catAtras()) return; const f = VISTA === 'catficha'; _v(); if (f && VISTA === 'catalogo') scrollTo(0, CATY) } }
+// La cotización que quedó a medio hacer en esta ventana.
+const borrCat = () => SOLO ? null : listaB().find(d => d.win === VEN) || null;
+function agregaB(id, cod) { seguirB(id); recibeCod(cod) }
 // "Cotizar este código" desde la ventana del catálogo: el código va a la ventana de la cotización, sin borrar lo que hay en ella.
 function recibeCod(cod) {
   if (VISTA === 'editar' && $('eCod')) { $('eCod').value = cod; bqBuscar('e', cod, true); $('eCod').closest('.card').scrollIntoView({ block: 'start' }); scrollBy(0, -110) }
@@ -99,10 +105,11 @@ document.addEventListener('visibilitychange', () => { if (document.hidden) guard
 { const _a = armar; armar = function () { const id = FID; _a(); if (VISTA === 'editar') borraB(id) } }
 { const _m = aMano; aMano = function () { const id = FID; _m(); if (VISTA === 'editar') borraB(id) } }
 { const _ir = ir; ir = function (v, atras) {
-  if (v === 'catalogo' && !atras && !enCat(VISTA) && enPC() && abreCat()) return;
   guardaB();
   // "← Volver" a Nueva cotización devuelve lo que estabas escribiendo.
   if (v === 'cotizar' && atras && !SIGUE) { const d = leeB(FID); if (d && d.f && d.win === VEN) SIGUE = d }
+  // Desde el menú el catálogo parte del comienzo; con "← Volver" queda donde estabas.
+  if (v === 'catalogo' && !atras) CATB = CATT = CATM = CATP = CATA = '';
   _ir(v, atras); if (SOLO) ponSolo(enCat(v)); pintaB();
 } }
 function seguirB(id) {
