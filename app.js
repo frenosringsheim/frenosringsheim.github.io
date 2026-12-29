@@ -155,6 +155,7 @@ function leerCarrito(txt){
   if(m=l.match(/^C(ó|o)digo(\s+cat(á|a)logo)?\s*:\s*(.+)$/i)){cur.codigo=m[4].trim();continue}
   if(/^\d{1,3}$/.test(l)&&!cur.neto){cur.cant=Number(l);continue}
   if(/^\$\s*[\d.,]+$/.test(l)&&!cur.neto){cur.neto=num(l);continue}
+  if(m=l.match(/^Precio unitario\s*:\s*\$?\s*([\d.,]+)$/i)){cur.unit=num(m[1]);continue}
  }
  const grupos={};
  for(const it of items){
@@ -166,9 +167,11 @@ function leerCarrito(txt){
   if(!tp.sinPos){if(/\bDEL\b|DELANT/.test(n)){pos=tp.f?'delanteras':'delanteros';po=0}else if(/\bTRAS?\b|TRASER|\bPOST\b|POSTER/.test(n)){pos=tp.f?'traseras':'traseros';po=1}}
   const key=tp.k+'|'+pos;
   const tit=tp.k==='otros'?it.nombre:(tp.t+(pos?' '+pos:'')+(tp.par?' · par':''));
-  const neto=it.neto*(tp.par?2:1);
+  // El monto de la línea es por todas las unidades; con "Precio unitario" se sabe cuántos juegos son. Los discos vienen por unidad: 2 son un par.
+  const cant=it.unit&&it.cant>1?(tp.par?Math.ceil(it.cant/2):it.cant):1;
+  const neto=(it.unit||it.neto)*(tp.par?2:1);
   if(!grupos[key])grupos[key]={titulo:tit,tipo:tp.k,orden:tp.o+po*0.5,opciones:[]};
-  grupos[key].opciones.push({nombre:(it.marca||it.nombre).toUpperCase(),sku:it.sku,codigo:it.codigo,descripcion:it.nombre,neto,precio:precioVenta(neto)});
+  grupos[key].opciones.push({nombre:conCant((it.marca||it.nombre).toUpperCase(),cant),sku:it.sku,codigo:it.codigo,descripcion:it.nombre,neto:neto*cant,precio:precioVenta(neto)*cant});
  }
  // Derecho e izquierdo del mismo auto son un par, no dos opciones.
  const gs=Object.values(grupos).sort((a,b)=>a.orden-b.orden);
@@ -277,6 +280,7 @@ function aMano(){const p=$('pPat').value.trim().toUpperCase();Q=nueva({patente:p
 // ---------- Editar ----------
 PINTA.editar=()=>{
  const v=Q.vehiculo;Q.despacho=Q.despacho||{direccion:'',valor:0};prepDC(Q);
+ if(!Q.num&&!Q.despacho.region&&comunaDe(Q.despacho.comuna))setD('comuna',Q.despacho.comuna);
  titulo(Q.num?'EDITAR N° '+Q.num:'REVISAR COTIZACIÓN','Toca cualquier texto o precio para cambiarlo');
  $('view').innerHTML=`<div class="bd">
   <div class="vg">${campo('Patente','patente',v.patente)}${campo('Marca','marca',v.marca)}${campo('Modelo','modelo',v.modelo)}${campo('Año','anio',v.anio)}</div>
@@ -293,7 +297,8 @@ PINTA.editar=()=>{
   <div class="card" style="padding:0 0 10px"><div class="ch"><span style="font:800 15px 'Barlow Condensed';color:var(--rojo);letter-spacing:.04em;flex:1">DESPACHO (OPCIONAL)</span></div>
    <div class="opt" id="envop" style="padding:8px 10px 0">${envBotones()}</div>
    <div class="vg" style="grid-template-columns:1fr;padding:8px 10px 0"><div class="f"><small>${Q.despacho.tipo==='Punto Blue Express'?'Dirección del cliente (para elegir el punto más cercano)':'Dirección (calle, número, depto)'}</small><input value="${esc(Q.despacho.calle)}" oninput="setD('calle',this.value)"></div></div>
-   <div class="vg" style="grid-template-columns:1fr 1fr 110px;padding:8px 10px 0"><div class="f"><small>Comuna</small><input value="${esc(Q.despacho.comuna)}" list="lcom" autocomplete="off" oninput="setD('comuna',this.value);envCalc()" onchange="const c=comunaDe(this.value);if(c){this.value=c.n;setD('comuna',c.n)}"><datalist id="lcom">${LCOM.map(c=>`<option value="${esc(c.n)}">`).join('')}</datalist></div><div class="f"><small>Ciudad</small><input value="${esc(Q.despacho.ciudad)}" oninput="setD('ciudad',this.value)"></div><div class="f"><small>Valor</small><input id="envval" inputmode="numeric" placeholder="$0" value="${Q.despacho.valor?fmt(Q.despacho.valor):''}" onchange="Q.despacho.valor=num(this.value);Q.despacho.auto=false;this.value=Q.despacho.valor?fmt(Q.despacho.valor):'';envCalc()"></div></div>
+   <div class="vg" style="grid-template-columns:1fr 1fr;padding:8px 10px 0"><div class="f"><small>Comuna</small><input value="${esc(Q.despacho.comuna)}" list="lcom" autocomplete="off" oninput="setD('comuna',this.value);envCalc()" onchange="const c=comunaDe(this.value);if(c){this.value=c.n;setD('comuna',c.n)}"><datalist id="lcom">${LCOM.map(c=>`<option value="${esc(c.n)}">`).join('')}</datalist></div><div class="f"><small>Ciudad</small><input id="envciu" value="${esc(Q.despacho.ciudad)}" oninput="setD('ciudad',this.value)"></div></div>
+   <div class="vg" style="grid-template-columns:1fr 110px;padding:8px 10px 0"><div class="f"><small>Región</small><input id="envreg" readonly tabindex="-1" value="${esc(Q.despacho.region||(comunaDe(Q.despacho.comuna)?regionTxt(comunaDe(Q.despacho.comuna).r):''))}"></div><div class="f"><small>Valor</small><input id="envval" inputmode="numeric" placeholder="$0" value="${Q.despacho.valor?fmt(Q.despacho.valor):''}" onchange="Q.despacho.valor=num(this.value);Q.despacho.auto=false;this.value=Q.despacho.valor?fmt(Q.despacho.valor):'';envCalc()"></div></div>
    <p class="hint" id="envh" style="text-align:left;margin:6px 10px 0">${envHint()}</p></div>
   <div class="tbox" id="tbox"></div>
   <button class="btn red" onclick="listo()">LISTO · VER COTIZACIÓN</button>
@@ -313,7 +318,7 @@ function ponCant(gi,n){const g=Q.grupos[gi],era=cantG(g),V=Q.venta;n=Math.min(99
  g.opciones.forEach((o,oi)=>{const c=String(o.nombre||'').trim()?cantDe(o):era;
   if(V&&V.sel&&V.sel[gi]===oi&&num(V.costos[gi]))V.costos[gi]=Math.round(num(V.costos[gi])/c*n);
   escala(o,c,n);o.nombre=conCant(o.nombre,n)});
- g.cant=n;PINTA.editar();envProd()}
+ g.cant=n;envProd();PINTA.editar()}
 // Al escribir el nombre se conserva la cantidad. Si escribes tú mismo "(x2)", se respeta y el precio queda como lo pusiste.
 function ponNombre(g,o,t){const c=String(o.nombre||'').trim()?cantDe(o):Number(g.cant)||cantG(g);g.cant=c;o.nombre=/\(x\d+\)/i.test(t)?t:t.trim()?conCant(t,c):''}
 function cambioNombre(el){envProd();if(/\(x\d+\)/i.test(el.value))PINTA.editar()}
@@ -332,8 +337,8 @@ function setP(gi,oi,el){const n=num(el.value);Q.grupos[gi].opciones[oi].precio=n
 function sacaO(gi,oi){const g=Q.grupos[gi],V=Q.venta;g.opciones.splice(oi,1);if(!g.opciones.length)return sacaG(gi);
  if(V&&V.sel&&V.sel[gi]!=null&&V.sel[gi]>=oi){if(V.sel[gi]===oi){V.sel[gi]=null;V.costos[gi]=''}else V.sel[gi]--}}
 function sacaG(gi){Q.grupos.splice(gi,1);const V=Q.venta;if(V&&V.sel){V.sel.splice(gi,1);V.costos.splice(gi,1);delete V._auto}}
-function quitaO(gi,oi){sacaO(gi,oi);PINTA.editar()}
-function quitaG(gi){sacaG(gi);PINTA.editar()}
+function quitaO(gi,oi){sacaO(gi,oi);envProd();PINTA.editar()}
+function quitaG(gi){sacaG(gi);envProd();PINTA.editar()}
 function addO(gi){Q.grupos[gi].cant=cantG(Q.grupos[gi]);Q.grupos[gi].opciones.push({nombre:'',precio:0});PINTA.editar()}
 function addG(){Q.grupos.push({titulo:'Nuevo producto',tipo:'otros',opciones:[{nombre:'',precio:0}]});PINTA.editar()}
 function guardarQ(){Q.upd=0;const c=copia(Q);guardar('cot/'+Q.num,c);Q.upd=c.upd}
@@ -349,8 +354,16 @@ function prepDC(q){
  if(!q.contacto){const p=String(q.cliente||'').trim().split(/\s+/);q.contacto={nombre:p[0]||'',apellido:p.slice(1).join(' '),correo:''}}
  if(q.correoAnt){q.contacto.correo=q.contacto.correo||q.correoAnt;delete q.correoAnt}
 }
-const dirTxt=d=>[d.calle,d.comuna,d.ciudad].map(x=>String(x||'').trim()).filter(Boolean).join(', ');
-function setD(k,v){Q.despacho[k]=v;Q.despacho.direccion=dirTxt(Q.despacho)}
+// La ciudad no se repite si se llama igual que la comuna ("Calama, Región de Antofagasta").
+const dirTxt=d=>[d.calle,d.comuna,ckey(d.ciudad)===ckey(d.comuna)?'':d.ciudad,d.region].map(x=>String(x||'').trim()).filter(Boolean).join(', ');
+function setD(k,v){const d=Q.despacho;d[k]=v;if(k==='ciudad')d.ciudadAuto=false;if(k==='comuna')ponCiudad();d.direccion=dirTxt(d)}
+// Al escribir la comuna se completan la ciudad y la región. Si la ciudad la escribiste tú, no se toca.
+const GRAN_STGO=['Puente Alto','San Bernardo'];
+const regionTxt=r=>r==='13'?'Región Metropolitana':'Región '+(r==='07'||r==='08'?'del ':'de ')+REG_TXT[r];
+const ciudadDe=c=>c.r==='13'&&(COMUNAS_CL['13'].split('|Puente Alto')[0].split('|').includes(c.n)||GRAN_STGO.includes(c.n))?'Santiago':c.n;
+function ponCiudad(){const d=Q.despacho,c=comunaDe(d.comuna);d.region=c?regionTxt(c.r):'';
+ if(!String(d.ciudad||'').trim()||d.ciudadAuto){d.ciudad=c?ciudadDe(c):'';d.ciudadAuto=!!c}
+ const i=$('envciu');if(i)i.value=d.ciudad;const g=$('envreg');if(g)g.value=d.region}
 function setK(k,v){Q.contacto[k]=v;Q.cliente=[Q.contacto.nombre,Q.contacto.apellido].map(x=>String(x||'').trim()).filter(Boolean).join(' ')}
 const despTxt=d=>[d.tipo,d.direccion].filter(Boolean).join(' · ');
 // ---------- Envío al cotizar: los mismos precios que cobra el carro de la tienda (Ajustes > Envío) ----------
@@ -407,8 +420,14 @@ function envCalc(){const d=Q.despacho;const c=comunaDe(d.comuna);
  d.talla=C.k;d.bultos=C.bultos;
  const o=$('envop');if(o)o.innerHTML=envBotones();const h=$('envh');if(h)h.innerHTML=envHint();
  const i=$('envval');if(i&&document.activeElement!==i)i.value=d.valor?fmt(d.valor):'';pintaTot()}
-// Cambió un producto: la caja puede ser otra. Si el valor lo escribiste tú, no se toca.
-function envProd(){const d=Q.despacho;if(BLUE(d.tipo)&&comunaDe(d.comuna))envCalc()}
+// Cambió un producto o su cantidad (llamar antes de repintar). Si ahora va en otra caja, el envío se calcula de nuevo, como en la tienda,
+// aunque el valor lo hubieras escrito tú o venga de un pedido web. Con la misma caja, tu valor no se toca. Lo ya pagado tampoco.
+function envProd(){const d=Q.despacho,V=Q.venta;if(!BLUE(d.tipo)||!comunaDe(d.comuna))return;
+ const era=num(d.valor),C=cajaQ(Q),libre=!(V&&V.orden&&pagado(Q))&&!(typeof pagadaWeb==='function'&&pagadaWeb(Q));
+ const mio=libre&&era&&!d.auto&&d.talla&&C.k&&C.k!==d.talla&&envioDe(d.comuna,d.tipo)!=null;
+ if(mio)d.auto=true;envCalc();const va=num(d.valor);
+ if(V&&libre&&era&&va!==era&&num(V.envioCobro)===era)V.envioCobro=va;
+ if(mio&&va!==era)toast(`Cambió la caja: el envío pasó de ${fmt(era)} a ${fmt(va)}. Si cobras otro, escríbelo en Valor.`,6000)}
 function envTipo(t){const d=Q.despacho;const era=d.tipo;d.tipo=d.tipo===t?'':t;
  // Al entrar o salir de express el valor se pone de nuevo, para no dejar el de la otra forma de envío.
  if(d.tipo==='Domicilio express'||(era==='Domicilio express'&&(d.auto||num(d.valor)===EXPRESS()))){d.valor=0;d.auto=true}

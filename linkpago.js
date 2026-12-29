@@ -1,7 +1,7 @@
 'use strict';
 // =====================================================================
 // Frenos Ringsheim · Cotizador · Link de pago en la cotización (archivo agregado)
-// - Interruptor "Incluir link de pago" (activado por defecto) al armar la cotización y antes de enviarla.
+// - Interruptor "Incluir link de pago" (apagado; se enciende cuando se necesita) al armar la cotización y antes de enviarla.
 // - "Enviar cotización por WhatsApp": un solo mensaje. La vista previa del link es la imagen de la cotización.
 //   Sin link (contra entrega o desactivado) van la imagen y el texto, como antes.
 // - El link va al final del mensaje de WhatsApp. Abre /pagar: el cliente elige calidad, comuna y dirección, y paga en Mercado Pago.
@@ -11,7 +11,8 @@ const LINK_BASE = 'https://ringsheim-cotizador.pages.dev/pagar/';
 const claveLink = () => [...crypto.getRandomValues(new Uint8Array(14))].map(x => 'abcdefghjkmnpqrstuvwxyz23456789'[x % 31]).join('');
 const pagadaWeb = q => !!(q.pedidoWeb && typeof pagoRef === 'function' && pagoRef(q.pedidoWeb));
 const linkPuede = q => !(q.venta && q.venta.orden) && !(q.despacho && q.despacho.tipo === 'Contra entrega') && !pagadaWeb(q);
-const linkOn = q => q.linkPago !== false && linkPuede(q);
+// Parte apagado. Una cotización antigua que ya tiene su clave (q.tk) sigue con su link: pudo haberse enviado al cliente.
+const linkOn = q => (q.linkPago === true || (q.linkPago == null && !!q.tk)) && linkPuede(q);
 const linkDe = q => q.num && q.tk && linkOn(q) && totales(q).hay && !(q.valida && q.valida < hoyISO()) ? LINK_BASE + q.num + '-' + q.tk + '?v=' + verCot(q) : '';
 
 // La clave del link se crea al guardar la cotización (una sola vez).
@@ -26,7 +27,7 @@ function linkCaja(donde) {
   // Lo único que necesita el link es el precio de venta. El costo del proveedor se anota cuando llegue.
   const sinPrecio = donde === 'vista' && !totales(Q).hay;
   const nota = p && sinPrecio ? 'Falta el precio de venta: toca Editar y escríbelo. El costo del proveedor no es necesario.' : !p ? (pagadaWeb(Q) ? 'El cliente ya pagó este pedido en la tienda.' : 'No va en contra entrega: el cliente paga al recibir.')
-    : on ? 'Va al final del WhatsApp. El cliente elige, pone su dirección y paga con Mercado Pago.' : 'El WhatsApp sale sin link.';
+    : on ? 'Va al final del WhatsApp. El cliente elige, pone su dirección y paga con Mercado Pago.' : 'Apagado: el WhatsApp sale sin link. Enciéndelo si el cliente va a pagar por Mercado Pago.';
   return `<div class="dtsw" id="lkbox"><div><b>Incluir link de pago</b><small style="display:block">${nota}${u ? ` <a href="${esc(u)}" target="_blank" rel="noopener" style="color:var(--rojo);font-weight:700">Ver la página del cliente</a>` : ''}</small></div>${p ? `<button type="button" class="tog ${on ? 'on' : ''}" role="switch" aria-checked="${on}" aria-label="Incluir link de pago" onclick="linkCambia('${donde}')"></button>` : ''}</div>`;
 }
 function linkCambia(donde) {
