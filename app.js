@@ -224,7 +224,7 @@ function porHacer(k){
  return [0,'']}
 const globo=k=>{const [n,t]=porHacer(k);return n?`<span class="nb" title="${t}">${n}</span>`:''};
 function menus(){const on=TAB[VISTA];
- $('menu').innerHTML='<img src="img/logo.png" alt="Frenos Ringsheim">'+MENU.map(([k,i,t])=>k?`<a href="?v=${k}" class="${k===on?'on':''}${k==='cotizar'?' nva':''}" onclick="return irMenu(event,'${k}')">${svg(i,20)}<span>${t}</span>${globo(k)}</a>`:`<p>${t}</p>`).join('');
+ $('menu').innerHTML='<img src="img/logo.png" alt="Frenos Ringsheim">'+MENU.map(([k,i,t])=>k?`<a href="?v=${k}" class="${k===on?'on':''}${k==='cotizar'?' nva':''}" onclick="return irMenu(event,'${k}')">${svg(i,20)}<span>${t}</span>${globo(k)}${k==='catalogo'?`<i class="apt" role="button" title="Abrir en ventana aparte" aria-label="Abrir el catálogo en ventana aparte" onclick="event.preventDefault();event.stopPropagation();aparteCat()">↗</i>`:''}</a>`:`<p>${t}</p>`).join('');
  $('nav').innerHTML=BARRA.map(([k,i,t])=>`<a class="${k==='cotizar'?'c ':''}${k===on?'on':''}" onclick="ir('${k}')">${svg(i)}<span>${t}</span>${globo(k)}</a>`).join('');
  $('tgear').innerHTML=svg('gear',22);document.querySelectorAll('.tref').forEach(b=>b.innerHTML=svg('ref',22));document.body.classList.toggle('inicio',VISTA==='inicio')}
 async function refrescar(b){if(!PIN)return pedirPin('');document.querySelectorAll('.tref').forEach(x=>x.classList.add('gira'));
@@ -234,7 +234,7 @@ async function refrescar(b){if(!PIN)return pedirPin('');document.querySelectorAl
 let HIST=[];
 function ir(v,atras){if(!atras&&VISTA!==v){HIST.push(VISTA);if(HIST.length>30)HIST.shift()}if(v==='inicio')HIST=[];VISTA=v;menus();PINTA[v]();window.scrollTo(0,0);pintaVolver()}
 function volver(){let v=HIST.pop();while(v&&(v===VISTA||((v==='editar'||v==='venta'||v==='vista'||v==='comprobante')&&!Q)))v=HIST.pop();ir(v||'inicio',true)}
-function pintaVolver(){let b=$('tback');if(!b){b=document.createElement('button');b.id='tback';b.className='tback';b.textContent='← Volver';b.onclick=volver;const t=document.querySelector('.top');if(t)t.insertBefore(b,t.firstChild)}b.style.display=VISTA==='inicio'?'none':''}
+function pintaVolver(){let b=$('tback');if(!b){b=document.createElement('button');b.id='tback';b.className='tback';b.textContent='← Volver';b.onclick=()=>volver();const t=document.querySelector('.top');if(t)t.insertBefore(b,t.firstChild)}b.style.display=VISTA==='inicio'?'none':''}
 
 // ---------- Inicio ----------
 PINTA.inicio=()=>{
