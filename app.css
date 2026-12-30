@@ -294,29 +294,3 @@ body.inicio .top{display:none}
 .vwfal,.vwrep{margin-top:8px;padding:6px 10px;border-radius:8px;font-size:13px;line-height:1.4;background:#fff6e0;border:1px solid #f0d58a;color:#7a5400}.vwrep{background:#fdecef;border-color:#f3b8c2;color:#9b0d24}
 .res small.vwp{margin-top:5px;color:#1d6b3c;font-weight:600;overflow-wrap:anywhere}
 .vwfal b,.vwrep b{font-size:inherit}
-
-/* Etiqueta del domicilio express (express.js): negro puro para la térmica, 2,5 mm libres al borde. --k achica los textos si no caben. */
-.etx{width:400px;height:600px;box-sizing:border-box;padding:10px;background:#fff}
-.etx .et{width:380px;height:580px;color:#000;border-color:#000}
-.etx .et small,.etx .et .eth div small,.etx .et .etr span,.etx .et .etco{color:#000}
-.etx .et small{font-size:11.5px}.etx .et .eth div small{font:600 12px Barlow}
-.etx .et .etr span{font-size:12.5px;font-weight:600}.etx .et .etco{font-weight:600;font-size:13px}
-.etx .et .eth{padding:10px 12px}.etx .et .eth img{width:204px}
-.etx .et .etp{background:#000}
-.etx .etd{--k:1;padding:9px 12px 8px;overflow:hidden}
-.etx .etn{font-size:calc(27px*var(--k));margin-top:2px}
-.etx .edir{font-size:calc(31px*var(--k));line-height:1.05;margin-top:0;font-weight:800}
-.etx .fila{display:flex;justify-content:space-between;align-items:flex-start;gap:8px;margin-top:calc(6px*var(--k))}
-.etx .com{display:block;font:800 calc(42px*var(--k))/1 'Barlow Condensed';text-transform:uppercase}
-.etx .etel{font:800 calc(31px*var(--k))/1 'Barlow Condensed';margin:calc(11px*var(--k)) 0 0;white-space:nowrap}
-.etx .etno{margin-top:calc(8px*var(--k));padding:4px 8px;font-size:max(13px,calc(15px*var(--k)))}
-.etx .etco{margin-top:5px}
-.etx .qm{text-align:center;flex:none}.etx .qm img,.etx .qo img{display:block;image-rendering:pixelated}
-.etx .qm b{display:block;font:700 12.5px/1.1 'Barlow Condensed';letter-spacing:.03em;margin-bottom:5px}
-.etx .etg div{padding:5px 10px}
-.etx .qo{display:flex;align-items:center;gap:16px;padding:9px 12px;border-bottom:2px solid #000}
-.etx .qo b{display:block;font:800 23px/1.1 'Barlow Condensed'}.etx .qo span{display:block;font:600 14px/1.3 Barlow;margin-top:4px}
-.etx .etr{padding:6px 12px 7px}
-.etx .lc{margin-top:calc(9px*var(--k))}
-.etx .qo b.wa{font-size:35px;line-height:1;margin-top:5px;white-space:nowrap}.etx .qo span{font-size:15px}
-.etx .fila>div:first-child{min-width:0;flex:1}.etx .qm img{margin:auto}.etx .edir,.etx .etn,.etx .etno{overflow-wrap:break-word}.etx .etr .ref{white-space:nowrap;overflow:hidden}
