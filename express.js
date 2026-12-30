@@ -16,6 +16,7 @@ function partesDir(txt, d) {
   while (s.length > 1 && /^(chile|(región|region|r\.?\s?m\.?$).*)$/i.test(ult())) s.pop();
   if (s.length > 1 && ckey(ult()) === ckey('Santiago') && com(s[s.length - 2])) s.pop();
   while (s.length > 1 && com(ult()) && (!c || c.k === com(ult()).k)) c = com(s.pop());
+  if (s.length === 1 && com(ult())) c = com(s.pop()); // solo la comuna: así llegan los pedidos de la tienda
   if (!c && s.length) { // "El Roble 551 Quilicura", sin coma
     const p = ult().split(/\s+/);
     for (let i = Math.max(1, p.length - 4); i < p.length && !c; i++) {
@@ -112,3 +113,32 @@ async function etqExpress(c) {
   pdf.addImage(png, 'PNG', 0, 0, 100, 150, undefined, 'FAST');
   return { pdf, img: png };
 }
+
+// ---------- Revisar la dirección antes de imprimir ----------
+// Qué le falta a la dirección para que llegue el repartidor. "Calle 5" o "Pasaje 14" solos no cuentan como número de casa.
+function faltaDir(p) {
+  const c = p.calle.trim(), f = [], via = /^(?:calle|pasaje|pje|psje|avenida|avda|av|camino|ruta)\.?\s+\d+\w*$/i.test(c);
+  if (!/[a-záéíóúñ]{3}/i.test(c)) f.push('la calle');
+  if ((!/\d/.test(c) || via) && !/\bs\/?n\b/i.test(c)) f.push('el número');
+  if (!p.comuna) f.push('la comuna');
+  return f;
+}
+const sinTipo = t => String(t || '').replace(/^(Domicilio express|Contra entrega|A domicilio) · /, '');
+function pintaRevDir() {
+  const b = $('etRev'); if (!b) return;
+  const p = partesDir($('etD').value, Q.despacho), f = faltaDir(p), lista = f.join(', ').replace(/, ([^,]*)$/, ' y $1');
+  b.className = 'etrev' + (f.length ? ' mal' : '');
+  b.innerHTML = `<small>${f.length ? '⚠️ Parece que falta ' + lista : 'Revisa la dirección antes de imprimir'}</small>
+   <b>${esc(p.calle || 'Sin calle')}</b><b class="c">${esc(p.comuna || 'Sin comuna')}</b>
+   ${f.length ? `<a onclick="$('etD').focus()">Corregir dirección</a>` : ''}${p.calle ? `<a href="${esc(urlMapa(p))}" target="_blank" rel="noopener">Ver en el mapa</a>` : ''}`;
+  $('etVer').textContent = f.length ? 'Ver etiqueta igual' : 'Está bien, ver etiqueta';
+  $('etVer').className = 'btn ' + (f.length ? 'sl' : 'red');
+}
+{ const _e = etiqueta; etiqueta = function (n) {
+  _e(n); const m = $('etqm'); if (!m || !$('etD') || !Q || !esExpress(Q)) return;
+  const d = $('etD'), orig = d.value; d.value = sinTipo(orig);
+  const b = m.querySelector('.btn.red'); b.id = 'etVer';
+  // Si no la cambió, se guarda tal como estaba: "Anotar datos" (ventaweb.js) la compara con la de la venta.
+  b.onclick = () => { if (d.value === sinTipo(orig)) d.value = orig; etqGenerar(Q.num) };
+  const r = document.createElement('div'); r.id = 'etRev'; b.before(r); d.oninput = pintaRevDir; pintaRevDir();
+} }
