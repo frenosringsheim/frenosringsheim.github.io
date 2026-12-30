@@ -1,6 +1,6 @@
 // Guarda la app en el equipo para que abra al instante, incluso sin internet.
-const V='rs-v98';
-const ARCHIVOS=['./','app.css?v=45','tallas.js?v=6','app.js?v=57','tienda.js?v=39','discospdf.js?v=7','codigos.js?v=11','avisos.js?v=3','pagos.js?v=1','docs.js?v=11','express.js?v=4','linkpago.js?v=6','seguimiento.js?v=10','garantias.js?v=1','clientes.js?v=5','pedido.js?v=2','reporte.js?v=3','ventaweb.js?v=4','pendientes.js?v=8','resenas.js?v=3','planos.js?v=1','catalogo.js?v=3','ventanas.js?v=3','manifest.json','img/logo.png','img/logo-termico.png','img/marca.jpg','img/fondo.jpg','img/apple-touch-icon.png','img/favicon.png','img/icon-192.png','lib/html2canvas.min.js','lib/jspdf.umd.min.js','lib/qrcode.js',
+const V='rs-v99';
+const ARCHIVOS=['./','app.css?v=46','tallas.js?v=6','app.js?v=58','tienda.js?v=39','discospdf.js?v=7','codigos.js?v=11','avisos.js?v=3','pagos.js?v=1','docs.js?v=11','express.js?v=4','linkpago.js?v=6','seguimiento.js?v=10','garantias.js?v=1','clientes.js?v=5','pedido.js?v=2','reporte.js?v=3','ventaweb.js?v=4','factura.js?v=1','pendientes.js?v=8','resenas.js?v=3','planos.js?v=1','catalogo.js?v=3','ventanas.js?v=3','manifest.json','img/logo.png','img/logo-termico.png','img/marca.jpg','img/fondo.jpg','img/apple-touch-icon.png','img/favicon.png','img/icon-192.png','lib/html2canvas.min.js','lib/jspdf.umd.min.js','lib/qrcode.js',
  'fonts/Barlow-400.woff2','fonts/Barlow-500.woff2','fonts/Barlow-600.woff2','fonts/Barlow-700.woff2','fonts/BarlowCondensed-600.woff2','fonts/BarlowCondensed-700.woff2','fonts/BarlowCondensed-800.woff2'];
 // Cloudflare redirige /index.html a /. Safari no abre una pantalla si la respuesta guardada pasó por una redirección:
 // por eso se guarda './' y toda respuesta redirigida se rehace limpia.

@@ -810,7 +810,7 @@ function anularVenta(){if(!confirm('¿Anular la orden N° '+Q.venta.orden+'? La 
 function cbHTML(q){
  const V=q.venta,v=q.vehiculo||{},T=totVenta(q),envio=V.entrega==='Envío a domicilio';
  return `<div class="q" id="qq">${docCab('ORDEN DE VENTA',V.orden,`Fecha <b>${dmy(V.fecha)}</b>`,`Cotización <b>N° ${esc(q.num)}</b>`)}
- <div class="dos">${docDato('Cliente',V.nombre,[V.tel,V.rut?'RUT '+V.rut:'',V.correo])}${docVeh(v)}</div>
+ <div class="dos">${docDato('Cliente',V.nombre,[V.factura&&q.factura?q.factura.razon:'',V.tel,V.rut?'RUT '+V.rut:'',V.correo])}${docVeh(v)}</div>
  <div class="sec"><span>Detalle de la compra</span></div>
  ${T.L.map(l=>`<div class="it"><span class="nm"><small>${esc(l.titulo)}</small>${esc(l.nombre)}</span><b>${fmt(l.precio)}</b></div>`).join('')}
  ${envio?`<div class="it"><span class="nm"><small>Despacho</small>${entTxt(q)}</span><b${T.env?'':' style="color:#1d8a4a"'}>${T.env?fmt(T.env):'GRATIS'}</b></div>`:''}
