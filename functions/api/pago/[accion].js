@@ -63,10 +63,10 @@ async function preferencia(env, ref, items, payer, volver, extra) {
 }
 // GET /api/pago/estado → la tienda muestra el botón de pago solo si Mercado Pago está activo.
 export async function onRequestGet({ request, env, params }) { const h = Object.assign({ 'cache-control': 'max-age=60' }, cors(request)); return params.accion === 'estado' ? json({ activo: !!env.MP_TOKEN }, 200, h) : json({ error: 'No existe' }, 404, h); }
-// Productos que están solo en la web (catalogo-extra.json de la tienda): su precio se fija aquí, nunca el que manda la página.
+// El precio sale de Inventario. Esto es solo respaldo para el líquido ATE si no está publicado en la planilla: nunca vale el que manda la página.
 const EXTRA = { 'ATE-SL6|ATE': 15500, 'ATE-SL|ATE': 10000 };
 async function cobroPedido(env, num, p, tabla) {
-  const L = (p.items || []).map(i => { const x = EXTRA[String(i.cod).toUpperCase() + '|' + String(i.marca).toUpperCase()];
+  const L = (p.items || []).map(i => { const x = !i.categoria && EXTRA[String(i.cod).toUpperCase() + '|' + String(i.marca).toUpperCase()];
     if (!i.categoria && !x) throw new Error('Uno de los productos lo confirmamos por WhatsApp');
     return x ? Object.assign({}, i, { categoria: 'liquido', precio: x }) : i });
   if (!L.length) throw new Error('El carro está vacío');
