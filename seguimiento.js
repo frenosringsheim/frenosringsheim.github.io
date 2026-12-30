@@ -106,7 +106,7 @@ function filaVenta({ c, T, p }) {
    <div class="vfe"><span class="est">${PASOS[p]}</span>${seg ? `<small>${esc(seg)}</small>` : ''}</div>
    <div class="vft"><b>${fmt(T.total)}</b>${pg ? '<i class="vfs">✓ Pagado</i>' : '<i class="vfs no">POR COBRAR</i>'}</div>
    <div class="vfg${pg ? '' : ' pte'}">${T.listo ? `<b><i>${pg ? 'Ganancia' : 'Ganarás'} </i>${fmt(T.caja)}</b><small>${pctGan(T)}</small>` : '<em>Faltan costos</em>'}</div>
-   <div class="vfb">${go ? `<button onclick="event.stopPropagation();${go[1]}">${go[0]}</button>` : ''}</div>
+   <div class="vfb">${go ? `<button${p === 'entregada' ? ' class="cob"' : ''} onclick="event.stopPropagation();${go[1]}">${go[0]}</button>` : ''}</div>
    <button class="vfx" aria-expanded="${ab}" aria-label="${ab ? 'Cerrar' : 'Ver'} detalle de la orden ${esc(V.orden)}"></button></div>
   ${falta.length || casosDe(c).length ? `<div class="vfn">${casoVentaHTML(c)}${faltaHTML(falta)}</div>` : ''}${ab ? detalleVenta(c, T, p, falta) : ''}</div>`;
 }
