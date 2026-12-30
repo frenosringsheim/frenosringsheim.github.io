@@ -116,8 +116,5 @@ MENU.splice(MENU.findIndex(m => m[0] === 'clientes') + 1, 0, ['resenas', 'star',
   return [...G, { c: 'a', t: 'Reseñas de Google', k: 'res', n: 0, L: F, x: '', h: `<section class="pd pd-a pd-res">${cabSeg('Reseñas de Google', 0, res, false, "RESTAB='';ir('resenas')", 'Ir a Reseñas')}</section>` }] } }
 { const _i = PINTA.inicio; PINTA.inicio = () => { _i(); const a = document.querySelector('#view .atj'); if (a) a.insertAdjacentHTML('beforeend', `<button onclick="RESTAB='';ir('resenas')">${svg('star', 22)}<span>Reseñas</span>${globo('resenas')}</button>`) } }
 
-// ---------- Ventas ----------
-{ const _t = tarjetaChica; tarjetaChica = function (x) { const h = _t(x), c = x.c; if (pasoDe(c) !== 'entregada' || telRes(c).length < 11) return h;
-  const i = h.lastIndexOf('</div></div>'), R = resDe(c); return i < 0 ? h : h.slice(0, i) + `<a onclick="resMas(${c.num})">${R.p ? 'Reseña: ' + RES_EST[R.p].toLowerCase() : 'Reseña'}</a>` + h.slice(i) } }
 menus();
 if (VISTA === 'inicio' || VISTA === 'ventas') PINTA[VISTA]();

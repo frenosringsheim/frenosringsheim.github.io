@@ -94,7 +94,6 @@ function fichaWeb(c) {
 const antesDe = (h, marca, x) => { const i = h.indexOf(marca); return i < 0 ? h : h.slice(0, i) + x + h.slice(i) };
 { const _t = tarjetaCot; tarjetaCot = function (c) { const h = _t(c); if (!deWeb(c)) return h; const pg = pagoCot(c), mp = correoDe(c) || (pg ? correoEn(pg.pagador) : '');
   return antesDe(h, '<div class="acts">', `${pg ? `<small class="vwp">${pagoTxt(pg)}${mp ? ' · ' + esc(mp) : ''}</small>` : ''}${repHTML(pedDe(c))}${faltaHTML(faltaCot(c))}`) } }
-{ const _t = tarjetaChica; tarjetaChica = function (x) { const f = faltaCot(x.c); return f.length ? antesDe(_t(x), '<div class="vpl">', faltaHTML(f) + (telCot(x.c) ? `<a class="vwa" onclick="escribir(${x.c.num})">Pedir por WhatsApp</a>` : '')) : _t(x) } }
 { const _p = pwTarjeta; pwTarjeta = function (p) { const pg = pagoPed(p), mp = pg ? correoEn(pg.pagador) : '';
   return antesDe(_p(p), '<div class="acts">', `${mp ? `<small class="vwp">Correo de la cuenta que pagó: ${linkCorreo(mp)}</small>` : ''}${repHTML(p)}${faltaHTML(faltaPed(p))}`) } }
 
