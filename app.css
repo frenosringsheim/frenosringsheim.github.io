@@ -296,3 +296,6 @@ body.inicio .top{display:none}
 .vwfal b,.vwrep b{font-size:inherit}
 /* Reseñas de Google en Inicio: en el computador los botones van debajo, porque son más largos. */
 @media(min-width:900px){.pd-res .pdl{grid-template-columns:minmax(0,1fr)}.pd-res .pdl .acts{grid-area:3/1;margin-top:8px;justify-content:flex-start;flex-wrap:wrap}}
+.etrev{margin:10px 0 4px;padding:10px 12px;border-radius:10px;background:#eef7f0;border:1px solid #b9dcc3;color:#111}.etrev.mal{background:#fff6e0;border-color:#f0d58a}
+.etrev small{display:block;font-size:13px;font-weight:700;color:#1d6b3c;margin-bottom:4px}.etrev.mal small{color:#7a5400}
+.etrev b{display:block;font:800 21px/1.15 'Barlow Condensed';overflow-wrap:anywhere}.etrev b.c{text-transform:uppercase}.etrev a{display:inline-block;margin:6px 18px 0 0;cursor:pointer;text-decoration:underline;color:#b30d29;font-weight:700;font-size:14px}
