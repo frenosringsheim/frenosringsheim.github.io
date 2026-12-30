@@ -43,11 +43,24 @@ function pendientes() {
   ];
   return G.map(([c, t, ver, L, x]) => ({ c, t, ver, L, x: x || '' })).filter(g => g.L.length);
 }
+// Dos bloques: "Hacer hoy" (rojo y naranjo) siempre a la vista, y "Para seguir" (amarillo) en una línea por tema que se abre al tocarla.
+let SEGAB = {}; // temas abiertos de "Para seguir"
+const filaPend = x => `<div class="pdl"><div class="pdt"><b>${esc(x.t)}</b>${x.m ? `<b>${x.m}</b>` : ''}</div><small>${esc(x.s)}</small><div class="acts">${x.b}</div></div>`;
+function filasPend(g) {
+  const ab = PABRE[g.t], L = ab ? g.L : g.L.slice(0, PEND_VER), r = g.L.length - L.length;
+  return L.map(filaPend).join('') + (r > 0 || ab ? `<button class="pdm" onclick="PABRE['${g.t}']=${!ab};repintaInicio()">${ab ? 'Ver menos' : `Ver ${r} más`}</button>` : '');
+}
+const cabSeg = (t, n, res, ab, fn, ver = 'Ver') => `<button class="sgh" aria-expanded="${!!ab}" onclick="${fn}"><b>${t}${n ? ` <i>${n}</i>` : ''}</b><span>${res}</span><u>${ab ? 'Cerrar' : ver}</u></button>`;
+function resumenSeg(g) {
+  const N = g.L.map(x => esc(x.t)), v = g.L.filter(x => /vence (hoy|mañana)/.test(x.s)).length;
+  return (v ? `<em>${v} vence${v > 1 ? 'n' : ''} hoy o mañana</em> · ` : '') + N.slice(0, 2).join(', ') + (N.length > 2 ? ` y ${N.length - 2} más` : '');
+}
 function pendHTML() {
-  const G = pendientes(), n = G.reduce((s, g) => s + (g.n ?? g.L.length), 0); // g.n: las reseñas en espera se ven pero no suman
-  if (!G.length) return `<div class="pdok"><b>Estás al día ✅</b><small>No tienes nada pendiente por ahora.</small></div>`;
-  return `<div class="pdc"><b>Pendientes de hoy</b>${n ? `<span class="nb">${n}</span>` : ''}</div><div class="pdg">${G.map(g => { const ab = PABRE[g.t], L = ab ? g.L : g.L.slice(0, PEND_VER), r = g.L.length - L.length;
-    return `<section class="pd pd-${g.c}${g.k ? ' pd-' + g.k : ''}"><div class="pdh"><a onclick="${g.ver}">${g.t}</a>${(g.n ?? g.L.length) ? `<i>${g.n ?? g.L.length}</i>` : ''}${g.x}</div>${L.map(x => `<div class="pdl"><div class="pdt"><b>${esc(x.t)}</b>${x.m ? `<b>${x.m}</b>` : ''}</div><small>${esc(x.s)}</small><div class="acts">${x.b}</div></div>`).join('')}${r > 0 || ab ? `<button class="pdm" onclick="PABRE['${g.t}']=${!ab};repintaInicio()">${ab ? 'Ver menos' : `Ver ${r} más`}</button>` : ''}</section>` }).join('')}</div>`;
+  const G = pendientes(), U = G.filter(g => g.c !== 'a'), S = G.filter(g => g.c === 'a'), suma = L => L.reduce((s, g) => s + (g.h ? 0 : g.L.length), 0), nu = suma(U), ns = suma(S); // g.h: reseñas, con su propio dibujo; no suma
+  const cab = (t, n) => `<div class="pdc"><b>${t}</b>${n ? `<span class="nb">${n}</span>` : ''}</div>`;
+  const hoy = nu ? cab('Hacer hoy', nu) + `<div class="pdj">${U.map(g => `<section class="pd pd-${g.c}"><div class="pdh"><a onclick="${g.ver}">${g.t}</a><i>${g.L.length}</i>${g.x}</div><div class="pdr">${filasPend(g)}</div></section>`).join('')}</div>`
+    : `<div class="pdok"><b>${ns ? 'Nada urgente ✅' : 'Estás al día ✅'}</b><small>${ns ? 'No hay ventas por cobrar, comprar ni entregar.' : 'No tienes nada pendiente por ahora.'}</small></div>`;
+  return hoy + (S.length ? cab('Para seguir', ns) + `<div class="pdj sg">${S.map(g => g.h || `<section class="pd pd-a">${cabSeg(g.t, g.L.length, resumenSeg(g), SEGAB[g.t], `SEGAB['${g.t}']=!SEGAB['${g.t}'];repintaInicio()`)}${SEGAB[g.t] ? `<div class="pdr">${filasPend(g)}</div>` : ''}</section>`).join('')}</div>` : '');
 }
 function repintaInicio() { if (VISTA !== 'inicio') return; const y = scrollY; PINTA.inicio(); scrollTo(0, y) }
 function verPaso(p) { FPASO = p; VBUS = ''; ir('ventas') }
