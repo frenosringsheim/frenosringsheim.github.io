@@ -43,13 +43,41 @@ let QRLIB = null;
 const cargarQR = () => window.qrcode ? Promise.resolve() : QRLIB || (QRLIB = new Promise((ok, mal) => {
   const s = document.createElement('script'); s.src = 'lib/qrcode.js'; s.onload = ok; s.onerror = () => { QRLIB = null; s.remove(); mal(new Error('sin internet para el QR')) }; document.head.appendChild(s) }));
 
+// Estilos dentro de la misma etiqueta: html2canvas vuelve a pedir app.css al dibujar y, recién publicada una versión, podía recibir la anterior.
+// Negro puro para la térmica y 2,5 mm libres al borde. --k achica los textos si no caben.
+const CSS_EXPRESS = `
+.etx{width:400px;height:600px;box-sizing:border-box;padding:10px;background:#fff}
+.etx .et{width:380px;height:580px;color:#000;border-color:#000}
+.etx .et small,.etx .et .eth div small,.etx .et .etr span,.etx .et .etco{color:#000}
+.etx .et small{font-size:11.5px}.etx .et .eth div small{font:600 12px Barlow}
+.etx .et .etr span{font-size:12.5px;font-weight:600}.etx .et .etco{font-weight:600;font-size:13px}
+.etx .et .eth{padding:10px 12px}.etx .et .eth img{width:204px}
+.etx .et .etp{background:#000}
+.etx .etd{--k:1;padding:9px 12px 8px;overflow:hidden}
+.etx .etn{font-size:calc(27px*var(--k));margin-top:2px}
+.etx .edir{font-size:calc(31px*var(--k));line-height:1.05;margin-top:0;font-weight:800}
+.etx .fila{display:flex;justify-content:space-between;align-items:flex-start;gap:8px;margin-top:calc(6px*var(--k))}
+.etx .com{display:block;font:800 calc(42px*var(--k))/1 'Barlow Condensed';text-transform:uppercase}
+.etx .etel{font:800 calc(31px*var(--k))/1 'Barlow Condensed';margin:calc(11px*var(--k)) 0 0;white-space:nowrap}
+.etx .etno{margin-top:calc(8px*var(--k));padding:4px 8px;font-size:max(13px,calc(15px*var(--k)))}
+.etx .etco{margin-top:5px}
+.etx .qm{text-align:center;flex:none}.etx .qm img,.etx .qo img{display:block;image-rendering:pixelated}
+.etx .qm b{display:block;font:700 12.5px/1.1 'Barlow Condensed';letter-spacing:.03em;margin-bottom:5px}
+.etx .etg div{padding:5px 10px}
+.etx .qo{display:flex;align-items:center;gap:16px;padding:9px 12px;border-bottom:2px solid #000}
+.etx .qo b{display:block;font:800 23px/1.1 'Barlow Condensed'}.etx .qo span{display:block;font:600 14px/1.3 Barlow;margin-top:4px}
+.etx .etr{padding:6px 12px 7px}
+.etx .lc{margin-top:calc(9px*var(--k))}
+.etx .qo b.wa{font-size:35px;line-height:1;margin-top:5px;white-space:nowrap}.etx .qo span{font-size:15px}
+.etx .fila>div:first-child{min-width:0;flex:1}.etx .qm img{margin:auto}.etx .edir,.etx .etn,.etx .etno{overflow-wrap:break-word}.etx .etr .ref{white-space:nowrap;overflow:hidden}
+`;
 function etqExpressHTML(q) {
   const V = q.venta || {}, v = q.vehiculo || {}, d = etqDatos(q), p = partesDir(d.dir, q.despacho);
   const comp = V.nombre || q.cliente || '', otro = comp && norm(comp) !== norm(d.nombre);
   const ref = [vehTxt(v), v.patente].filter(Boolean).join(' · ');
   // Con nota u otro comprador hay menos alto: el QR del mapa sube al lado del nombre.
   const nom = `<small>ENTREGAR A</small><b class="etn">${esc(d.nombre || 'Cliente')}</b>`, alto = d.nota || otro;
-  return `<div class="etx" id="qq"><div class="et">
+  return `<div class="etx" id="qq"><style>${CSS_EXPRESS}</style><div class="et">
   <div class="eth"><img src="img/logo-termico.png"><div><b>ORDEN N° ${esc(V.orden)}</b><small>${dmy(V.fecha)}</small></div></div>
   <div class="etp">DOMICILIO EXPRESS</div>
   <div class="etd">${alto ? '' : nom}
