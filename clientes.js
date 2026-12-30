@@ -170,7 +170,7 @@ function cotizarA(id, i) {
 // Los mismos productos de antes, con el precio que tienen hoy en la tienda.
 function repetir(n) {
   const c = buscar(n), x = cliDe(CLI); let viejos = 0;
-  c.grupos.forEach(g => { delete g.descuento; g.opciones.forEach(o => { const T = tiendaPrecio(o); if (T) { o.precio = T.precio; o.neto = T.neto || o.neto } else viejos++ }) });
+  c.grupos.forEach(g => { delete g.descuento; g.opciones.forEach(o => { const T = tiendaPrecio(o, c.grupos); if (T) { o.precio = T.precio; o.neto = T.neto || o.neto } else viejos++ }) });
   abreNueva(Object.assign(datosCli(x, c), { vehiculo: c.vehiculo, grupos: c.grupos }));
   toast(viejos ? `Ojo: ${viejos} precio${viejos > 1 ? 's' : ''} no está${viejos > 1 ? 'n' : ''} en la tienda y quedó el de antes. Revísalo.` : 'Precios de hoy puestos. Revisa y presiona LISTO.', 5000);
 }
