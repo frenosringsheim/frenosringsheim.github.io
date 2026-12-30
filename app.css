@@ -349,4 +349,4 @@ body.inicio .top{display:none}
 .vms{display:grid;grid-template-columns:1fr 1.25fr 1fr;margin-top:8px;background:rgba(255,255,255,.95);cursor:pointer}.vms>div{padding:8px 10px;min-width:0}.vms>div+div{border-left:1px solid #e8eaed}.vms small,.vms span{display:block;font-size:12px;line-height:1.3;color:#55595f}.vms b{display:block;font:800 21px/1.2 'Barlow Condensed'}.vms .gn b{color:var(--verde)}.vmf{margin:5px 2px 0;font-size:12.5px;font-weight:700;color:#b30d29}
 .vd2 .tot span,.vd2 .tot b{font-weight:700;color:var(--graf)}.vd2 .gn.tot b{color:var(--verde)}.vd2 .tot small{font-weight:500;color:#55595f}.vd2 .vdf b{text-align:left;color:#b30d29}
 @media(min-width:900px){.vms>div{padding:9px 14px}.vms small,.vms span{font-size:12.5px}}
-@media(max-width:600px){.opt.ent{gap:6px}.opt.ent button{min-width:0;padding:10px 4px;font-size:14px}}
+.opt.ent small,#envop small{display:block;font-weight:700;font-size:13px}#envop button{min-width:150px}.opt.ent small:empty{display:none}@media(max-width:600px){.opt.ent{gap:6px}.opt.ent button{min-width:0;flex:1 1 40%;padding:9px 4px;font-size:14px}}

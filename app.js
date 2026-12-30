@@ -410,26 +410,28 @@ const BLUE=t=>t==='A domicilio'||t==='Punto Blue Express';
 function cajaQ(q){return TALLAS.caja((q.grupos||[]).map(g=>({g,O:g.opciones.filter(o=>num(o.precio))})).filter(x=>x.O.length).map(({g,O})=>({titulo:g.titulo,tipo:g.tipo,cant:Math.max(...O.map(cantDe))})))}
 const bultosDe=q=>q.despacho&&BLUE(q.despacho.tipo)&&q.despacho.bultos||1;
 function cajaTxt(c){const n=(x,a,b)=>x?`${x} ${x>1?b:a}`:'';return [n(c.dis,'juego de discos o tambores','juegos de discos o tambores'),n(c.pas,'juego de pastillas o patines','juegos de pastillas o patines'),n(c.liq,'líquido de frenos','líquidos de frenos')].filter(Boolean).join(' + ')}
-// Valor del envío para esa comuna y forma (null = no se puede calcular).
-function envioDe(com,tipo){const c=comunaDe(com);if(tipo==='Domicilio express')return !c||TALLAS.hayExpress(envPrecios(),c.n)?EXPRESS():null;if(!c)return null;const E=envPrecios();
- if(tipo==='Contra entrega')return E.contra.some(x=>comunaDe(x)&&comunaDe(x).n===c.n)?Number(E.contraValor)||0:null;
+// Valor del envío para esa comuna y forma, igual que en la tienda (null = no se puede calcular). Express y contra entrega tienen valor fijo: al cotizar se
+// pueden usar en cualquier comuna, y fueraTienda avisa si la tienda no los ofrece ahí.
+function fueraTienda(com,tipo){const E=envPrecios(),L=tipo==='Contra entrega'?E.contra:tipo==='Domicilio express'?E.express:null,c=comunaDe(com);return L&&c&&!L.some(x=>comunaDe(x)&&comunaDe(x).n===c.n)?`En ${esc(c.n)} la tienda no lo ofrece: vale solo para este cliente.`:''}
+function envioDe(com,tipo){const c=comunaDe(com);if(tipo==='Domicilio express')return EXPRESS();const E=envPrecios();
+ if(tipo==='Contra entrega')return Number(E.contraValor)||0;if(!c)return null;
  return TALLAS.valor(E,c.r,cajaQ(Q),tipo==='Punto Blue Express')}
-function envBotones(){const d=Q.despacho;return TIPOS_D.filter(t=>t!=='Domicilio express'||d.tipo===t||envioDe(d.comuna,t)!=null).map(t=>{const v=envioDe(d.comuna,t);return `<button class="${d.tipo===t?'on':''}" onclick="envTipo('${t}')">${t}${v!=null?`<br><small style="font-weight:700">${v?fmt(v):'Gratis'}</small>`:''}</button>`}).join('')}
+const NOM_ENV={'A domicilio':'Blue Express a domicilio','Punto Blue Express':'Punto Blue Express','Domicilio express':'Express','Contra entrega':'Contra entrega'};
+function envBotones(){const d=Q.despacho;return Object.keys(NOM_ENV).map(t=>{const v=envioDe(d.comuna,t);return `<button class="${d.tipo===t?'on':''}" onclick="envTipo('${t}')">${NOM_ENV[t]}${v!=null?`<small>${v?fmt(v):'Gratis'}</small>`:''}</button>`}).join('')}
+// Aviso discreto cuando el valor puesto no es el de la tienda.
+const envTienda=(v,n)=>v===n?'Igual que en la tienda.':`🛒 En la tienda sale <b>${fmt(v)}</b>. <a href="#" onclick="envUsar();return false">Usar ${fmt(v)}</a>`;
 function envHint(){const d=Q.despacho;
- if(d.tipo==='Domicilio express'){const x=EXPRESS(),c=comunaDe(d.comuna);
-  if(c&&envioDe(c.n,d.tipo)==null)return `<b style="color:#b30d29">Express no está marcado para ${esc(c.n)}</b> (Ajustes &gt; Envío). Esta cotización conserva su valor.`;
-  return (d.promesa?`<b>En la tienda se le prometió que llega el ${esc(d.promesa)}</b>, pagando a tiempo.<br>`:'')+`${PLAZO_EXP}.<br>`+(num(d.valor)===x?'🚀 Express: valor fijo. Si esta vez cobras otro, escríbelo en Valor.':`🚀 El express normal es ${fmt(x)}. <a href="#" onclick="envUsar();return false">Usar ${fmt(x)}</a>`)+(c?'':` Solo en ${esc(envPrecios().express.join(', '))}.`)}
+ if(!BLUE(d.tipo)&&d.tipo){const x=envioDe(d.comuna,d.tipo);
+  return (d.promesa?`<b>En la tienda se le prometió que llega el ${esc(d.promesa)}</b>, pagando a tiempo.<br>`:'')+(esContra(Q)?PLAZO_CON:PLAZO_EXP)+'.<br>'+[fueraTienda(d.comuna,d.tipo)||(num(d.valor)===x?envTienda(x,x):''),num(d.valor)===x?'':fueraTienda(d.comuna,d.tipo)?`Tu precio es ${fmt(x)}. <a href="#" onclick="envUsar();return false">Usar ${fmt(x)}</a>`:envTienda(x,num(d.valor))].filter(Boolean).join(' ')}
  if(!String(d.comuna||'').trim())return d.tipo?'Escribe la comuna y te muestro el valor del envío.':'';
  const c=comunaDe(d.comuna);if(!c)return 'No reconozco esa comuna. Elígela de la lista para calcular el envío.';
  const v=d.tipo?envioDe(d.comuna,d.tipo):null;
  const B=BLUE(d.tipo)?cajaQ(Q):null;
  const caja=B&&B.k?` <b>${B.bultos>1?B.bultos+' bultos: '+TALLAS.txt(B.k):'Talla '+B.k}</b> (${cajaTxt(B)}).${B.raros.length?` No reconozco "${esc(B.raros.join('", "'))}": lo conté como un juego de pastillas.`:''}`:'';
- return `${d.tipo==='Contra entrega'&&v!=null?PLAZO_CON+'.<br>':''}📦 ${esc(c.n)} · ${esc(REG_TXT[c.r])}.${caja} ${d.tipo==='Contra entrega'&&v==null?'<b style="color:#b30d29">Contra entrega no está marcada para esta comuna</b> (Ajustes &gt; Envío).':v!=null?(d.auto&&v===num(d.valor)?'Valor puesto según tus precios de envío.':v!==num(d.valor)?`Según tus precios de envío serían ${fmt(v)}. <a href="#" onclick="envUsar();return false">Usar ${fmt(v)}</a>`:'Igual que en la tienda.'):'Elige la forma de envío.'}`}
+ return `📦 ${esc(c.n)} · ${esc(REG_TXT[c.r])}.${caja} ${v!=null?envTienda(v,num(d.valor)):'Elige la forma de envío.'}`}
 // Pone el valor solo si está vacío o lo había puesto la app (si lo escribiste tú, no lo toca).
 function envCalc(){const d=Q.despacho;const c=comunaDe(d.comuna);
  if(c&&!d.tipo){d.tipo='A domicilio'}
- // Cambió la comuna a una sin express: pasa a domicilio, con su valor.
- if(c&&d.tipo==='Domicilio express'&&envioDe(c.n,d.tipo)==null){d.tipo='A domicilio';d.valor=0;d.auto=true;toast('Express no llega a '+c.n+': quedó a domicilio')}
  const v=d.tipo?envioDe(d.comuna,d.tipo):null;
  const C=BLUE(d.tipo)?cajaQ(Q):{k:'',bultos:1};
  if(v!=null&&(d.auto||!num(d.valor))){d.valor=v;d.auto=true}
@@ -650,40 +652,57 @@ function pagado(q){
  return true;
 }
 const PAGOS=['Transferencia','Link de pago','Efectivo','Pendiente'];
-// Forma de entrega de la venta. Express y contra entrega no son otro valor de venta.entrega: son "Envío a domicilio" con su despacho.tipo, igual que cuando
-// vienen elegidos desde la cotización o la tienda. Así la etiqueta, el seguimiento, los avisos y la ganancia los tratan igual.
-const ENT_V=['Envío a domicilio','Envío express','Contra entrega','Retiro'];
+// Forma de entrega de la venta: las mismas cuatro de la tienda, en cualquier comuna. No son otro valor de venta.entrega: todas son "Envío a domicilio" con su
+// despacho.tipo, igual que cuando vienen elegidas desde la cotización o la tienda. Así la etiqueta, el seguimiento, los avisos y la ganancia las tratan igual.
+const TIPO_V=Object.fromEntries(Object.entries(NOM_ENV).map(([t,n])=>[n,t]));
+const ENT_V=[...Object.keys(TIPO_V),'Retiro'];
 const ENT_OFF=['Retiro','Envío gratis']; // apagadas por ahora: para volver a ofrecerlas, sácalas de esta lista. Las ventas que ya las usan las siguen mostrando.
-const TIPO_V={'Envío express':'Domicilio express','Contra entrega':'Contra entrega'};
 const COSTO_REP=5000; // lo que se le paga al repartidor por un express: se propone, se puede cambiar
-const entV=q=>q.venta.entrega==='Envío a domicilio'&&Object.keys(TIPO_V).find(k=>TIPO_V[k]===(q.despacho||{}).tipo)||q.venta.entrega;
-let ENT_VIO={}; // opciones ya mostradas en esta venta: no desaparecen al tocar otra
-function entSi(x){if(ENT_VIO.q!==Q)ENT_VIO={q:Q,x:new Set(Q.venta.orden&&gratis(Q.venta)?['Envío gratis']:[])};
- const si=x===entV(Q)||(x==='Contra entrega'?envioDe((Q.despacho||{}).comuna,x)!=null:!ENT_OFF.includes(x));if(si)ENT_VIO.x.add(x);return ENT_VIO.x.has(x)}
-let ENV_ANT=null; // cómo estaba antes de tocar Express o Contra entrega, por si se tocó por error
+const entV=q=>q.venta.entrega!=='Envío a domicilio'?q.venta.entrega:Object.keys(TIPO_V).find(k=>TIPO_V[k]===(q.despacho||{}).tipo)||'Blue Express a domicilio';
+const esRep=q=>esExpress(q)||esContra(q); // lo lleva el repartidor, no Blue Express
+let VE={}; // esta venta en pantalla: opciones ya mostradas, cómo venía el envío y si el cobro lo escribió Charlie
+function ve(){if(VE.q!==Q){const V=Q.venta,d=Q.despacho||{};VE={q:Q,x:new Set(V.orden&&gratis(V)?['Envío gratis']:[]),e:entV(Q),tipo:d.tipo||'',auto:d.auto,costo:V.envioCosto,cobro:num(V.envioCobro),mano:false,toco:false}}return VE}
+function entSi(x){const s=ve().x;if(x===entV(Q)||!ENT_OFF.includes(x))s.add(x);return s.has(x)}
 const conTipo=(t,tipo)=>{const x=String(t||''),k=TIPOS_D.find(k=>x.startsWith(k+' · '));return k?tipo+x.slice(k.length):x};
+const dirSola=t=>{const x=String(t||''),k=TIPOS_D.find(k=>x.startsWith(k+' · '));return k?x.slice(k.length+3):x};
+const entTxt=q=>q.venta.entrega==='Envío a domicilio'&&['Punto Blue Express','Domicilio express','Contra entrega'].includes((q.despacho||{}).tipo)?q.despacho.tipo:q.venta.entrega;
+// Comuna de la venta: la de la cotización si sigue en la dirección; si no, la que esté escrita en la dirección ("Los Aromos 12, Macul").
+function comV(){const d=Q.despacho||{},c=comunaDe(d.comuna),P=String(Q.venta.direccion||'').split(/ · |,/).map(comunaDe).filter(Boolean);return c&&P.some(x=>x.n===c.n)?c:P[0]||c}
+// Cobro según Ajustes > Envío, la comuna y la caja de lo que llevó. Express y contra entrega tienen valor fijo y aquí se pueden usar en cualquier comuna.
+function cobroV(tipo){const E=envPrecios();if(tipo==='Domicilio express')return EXPRESS()||null;if(tipo==='Contra entrega')return Number(E.contraValor)||null;
+ const c=comV(),G=Q.grupos.map((g,i)=>({g,s:Q.venta.sel[i]})).filter(x=>x.s!==-1).map(({g,s})=>s>=0&&g.opciones[s]?{...g,opciones:[g.opciones[s]]}:g);
+ return c&&G.length?TALLAS.valor(E,c.r,cajaQ({grupos:G}),tipo==='Punto Blue Express')||null:null}
+const cobroFijo=()=>!!Q.venta.orden||(typeof pagadaWeb==='function'&&pagadaWeb(Q)); // venta hecha o ya pagada: su cobro no se mueve solo
 function proponeRep(){const V=Q.venta;if(!num(V.envioCosto))V.envioCosto=COSTO_REP}
 function ponEntrega(e){
  const V=Q.venta,d=Q.despacho=Q.despacho||{direccion:'',valor:0};if(entV(Q)===e)return;
- const esp=Object.values(TIPO_V).includes(d.tipo),a=ENV_ANT&&ENV_ANT.q===Q?ENV_ANT:null;
- const tipo=t=>{if(esExpress(Q)&&t!==d.tipo&&num(V.envioCosto)===COSTO_REP)V.envioCosto=a&&num(a.costo)!==COSTO_REP?a.costo:'';
-  d.tipo=t;V.direccion=conTipo(V.direccion,t);if(V.etq&&V.etq.dir)V.etq.dir=conTipo(V.etq.dir,t)};
- if(TIPO_V[e]){
-  if(!esp)ENV_ANT={q:Q,tipo:d.tipo||'',auto:d.auto,costo:V.envioCosto};
-  if(d.tipo!==TIPO_V[e]){d.auto=false;tipo(TIPO_V[e])} // lo cobrado al cliente no se toca
-  if(e==='Envío express')proponeRep()}
- else if(e==='Envío a domicilio'&&esp){tipo(a&&a.tipo||'A domicilio');d.auto=a?a.auto:false}
- V.entrega=e==='Retiro'?e:'Envío a domicilio';PINTA.venta();
+ const a=ve(),t=TIPO_V[e],igual=e===a.e;
+ if(!t)V.entrega=e;
+ else{
+  if(esExpress(Q)&&num(V.envioCosto)===COSTO_REP)V.envioCosto=num(a.costo)!==COSTO_REP?a.costo:'';
+  V.direccion=conTipo(V.direccion,t);if(V.etq&&V.etq.dir)V.etq.dir=conTipo(V.etq.dir,t);
+  d.tipo=igual?a.tipo:t;d.auto=igual?a.auto:false;V.entrega='Envío a domicilio';
+  if(t==='Domicilio express')proponeRep();
+  a.toco=!igual||!a.cobro;
+  if(!cobroFijo()&&!a.mano)V.envioCobro=igual&&a.cobro?a.cobro:cobroV(t)||0}
+ PINTA.venta();
 }
-// Sin cobro de despacho y sin "Envío gratis" a la vista: se avisa y se ofrece el valor de Ajustes.
-function sinCobro(){const d=Q.despacho||{},v=envioDe(d.comuna,d.tipo||'A domicilio');return `<p class="hint" style="text-align:left;margin:8px 0 0"><b style="color:#b30d29">Falta lo que le cobras al cliente por el despacho.</b>${v?` Tu precio es ${fmt(v)}. <a href="#" onclick="Q.venta.envioCobro=${v};PINTA.venta();return false">Usar ${fmt(v)}</a>`:''}</p>`}
+// Precio bajo cada opción, cobro propuesto y aviso. Se actualizan en su lugar, sin repintar, para no perder lo que se está escribiendo.
+function pintaCobro(){const V=Q.venta,a=ve(),d=Q.despacho||{},b=document.querySelectorAll('[data-ev]');if(!b.length)return;
+ b.forEach(x=>{const v=cobroV(TIPO_V[x.dataset.ev]);x.textContent=v?fmt(v):''});
+ const h=$('cobh');if(!h)return;const tipo=d.tipo||'A domicilio',v=cobroV(tipo);
+ if(a.toco&&!a.mano&&!cobroFijo()&&num(V.envioCobro)!==(v||0)){V.envioCobro=v||0;const i=$('cobv');if(i)i.value=v?fmt(v):''}
+ const c=comV(),n=num(V.envioCobro),fuera=c?fueraTienda(c.n,tipo):'';
+ const usar=v&&v!==n?` <a href="#" onclick="Q.venta.envioCobro=${v};ve().mano=false;PINTA.venta();return false">Usar ${fmt(v)}</a>`:'';
+ h.innerHTML=[!n&&!entSi('Envío gratis')?'<b style="color:#b30d29">Falta lo que le cobras al cliente por el despacho.</b>':'',
+  v==null?(c?'No pude calcular tu tarifa: escribe el cobro.':'Escribe la comuna en la dirección y te propongo el cobro.'):v===n?(fuera?'':'Igual que en la tienda.'):`${fuera?'Tu precio es':'🛒 En la tienda sale'} <b>${fmt(v)}</b>.${usar}`,fuera].filter(Boolean).join(' ')}
 function abrirVenta(){
  const d=Q.despacho||{};
- Q.venta=Q.venta||{sel:Q.grupos.map(g=>g.opciones.length===1?0:null),costos:Q.grupos.map(()=>''),pago:'',entrega:d.valor||d.direccion?'Envío a domicilio':'',direccion:despTxt(d)||'',envioCobro:d.valor||0,envioCosto:'',nombre:Q.cliente||'',tel:Q.telefono||'',rut:'',correo:(Q.contacto&&Q.contacto.correo)||'',proveedor:'',fechaCompra:hoyISO(),nota:''};
+ Q.venta=Q.venta||{sel:Q.grupos.map(g=>g.opciones.length===1?0:null),costos:Q.grupos.map(()=>''),pago:'',entrega:d.valor||d.direccion||d.tipo?'Envío a domicilio':'',direccion:despTxt(d)||'',envioCobro:d.valor||0,envioCosto:'',nombre:Q.cliente||'',tel:Q.telefono||'',rut:'',correo:(Q.contacto&&Q.contacto.correo)||'',proveedor:'',fechaCompra:hoyISO(),nota:''};
  const V=Q.venta;while(V.sel.length<Q.grupos.length){V.sel.push(null);V.costos.push('')}
  // costos conocidos del inventario se sugieren solos
  Q.grupos.forEach((g,i)=>{if(V.costos[i]===''&&V.sel[i]!=null&&V.sel[i]>=0){const o=g.opciones[V.sel[i]];const c=o?costoDe(o):0;if(c)V.costos[i]=c}});
- if(entV(Q)==='Envío express'&&V.envioCosto==='')proponeRep();
+ if(entV(Q)==='Express'&&V.envioCosto==='')proponeRep();VE={};
  ir('venta');
 }
 function lineasVenta(q){const V=q.venta;return q.grupos.map((g,i)=>{const s=V.sel[i];if(s==null||s===-1)return null;const o=g.opciones[s];if(!o)return null;return {titulo:g.titulo,nombre:o.nombre,precio:conDto(o.precio,dtoQ(q,g)),costo:num(V.costos[i]),sku:o.sku,codigo:o.codigo,cant:g.cant}}).filter(Boolean)}
@@ -720,11 +739,11 @@ PINTA.venta=()=>{
  <div class="vg">${fv('Nombre','nombre')}${fv('Teléfono','tel','+56 9 ...','tel')}${fv('RUT (opcional)','rut')}${fv('Correo (opcional)','correo','','email')}</div>
  <p class="lab">3 · Pago</p><div class="opt">${PAGOS.map(x=>`<button class="${V.pago===x?'on':''}" onclick="ponPago('${x}')">${x}</button>`).join('')}</div>
  ${V.pago==='Link de pago'?`<div class="f" style="margin-top:8px"><small>Monto recibido (lo que te llegó de Mercado Pago, solo para ti)</small><input inputmode="numeric" placeholder="$0" value="${num(V.recibido)?fmt(V.recibido):''}" onchange="Q.venta.recibido=num(this.value)||'';this.value=Q.venta.recibido?fmt(Q.venta.recibido):'';pintaTV()"></div><p class="hint" style="text-align:left;margin:6px 0 0">La diferencia con el total es la comisión del link y se descuenta de tu ganancia. <a href="#" id="mpb" onclick="mpTraer();return false" style="color:var(--rojo);font-weight:700">Traer de Mercado Pago</a></p>`:''}
- <p class="lab">4 · Entrega</p><div class="opt ent">${ENT_V.filter(entSi).map(x=>`<button class="${entV(Q)===x?'on':''}" onclick="ponEntrega('${x}')">${x}</button>`).join('')}</div>
- ${V.entrega==='Envío a domicilio'?`<div class="f" style="margin-top:8px"><small>Dirección, número/depto y comuna</small><input value="${esc(V.direccion)}" oninput="Q.venta.direccion=this.value"></div>
+ <p class="lab">4 · Entrega</p><div class="opt ent">${ENT_V.filter(entSi).map(x=>`<button class="${entV(Q)===x?'on':''}" onclick="ponEntrega('${x}')">${x}${TIPO_V[x]?`<small data-ev="${x}"></small>`:''}</button>`).join('')}</div>
+ ${V.entrega==='Envío a domicilio'?`<div class="f" style="margin-top:8px"><small>${(Q.despacho||{}).tipo==='Punto Blue Express'?'Punto, o dirección del cliente para elegir el más cercano, y comuna':'Dirección, número/depto y comuna'}</small><input value="${esc(V.direccion)}" oninput="Q.venta.direccion=this.value;pintaTV()"></div>
   ${entSi('Envío gratis')?`<div class="opt" style="margin-top:8px"><button class="${gratis(V)?'on':''}" onclick="Q.venta.envioCobro=gratis(Q.venta)?(Q.despacho&&Q.despacho.valor||0):0;PINTA.venta()">${gratis(V)?'✓ ':''}Envío gratis (lo pago yo)</button></div>
-  ${gratis(V)?`<p class="hint" style="text-align:left;margin:6px 0 0">El cliente no paga despacho. Anota abajo lo que pagas ${esExpress(Q)?'al repartidor':esContra(Q)?'por la entrega':'a Blue Express'}: se descuenta de la ganancia de esta venta.</p>`:''}`:gratis(V)?sinCobro():''}
-  <div class="vg" style="margin-top:6px"><div class="f"><small>Cobro al cliente</small><input inputmode="numeric" value="${V.envioCobro?fmt(V.envioCobro):''}" onchange="Q.venta.envioCobro=num(this.value);this.value=fmt(Q.venta.envioCobro);pintaTV()"></div><div class="f"><small>${esExpress(Q)?'Costo repartidor':esContra(Q)?'Costo de la entrega':'Costo Blue Express'} (solo para ti)</small><input inputmode="numeric" value="${V.envioCosto!==''&&V.envioCosto!=null?fmt(V.envioCosto):''}" onchange="Q.venta.envioCosto=this.value.trim()===''?'':num(this.value);this.value=Q.venta.envioCosto!==''?fmt(Q.venta.envioCosto):'';pintaTV()"></div></div>`:''}
+  ${gratis(V)?`<p class="hint" style="text-align:left;margin:6px 0 0">El cliente no paga despacho. Anota abajo lo que pagas ${esRep(Q)?'al repartidor':'a Blue Express'}: se descuenta de la ganancia de esta venta.</p>`:''}`:''}
+  <div class="vg" style="margin-top:6px"><div class="f"><small>Cobro al cliente</small><input id="cobv" inputmode="numeric" value="${V.envioCobro?fmt(V.envioCobro):''}" onchange="Q.venta.envioCobro=num(this.value);ve().mano=true;this.value=fmt(Q.venta.envioCobro);pintaTV()"></div><div class="f"><small>${esRep(Q)?'Costo repartidor':'Costo Blue Express'} (solo para ti)</small><input inputmode="numeric" value="${V.envioCosto!==''&&V.envioCosto!=null?fmt(V.envioCosto):''}" onchange="Q.venta.envioCosto=this.value.trim()===''?'':num(this.value);this.value=Q.venta.envioCosto!==''?fmt(Q.venta.envioCosto):'';pintaTV()"></div></div><p class="hint" id="cobh" style="text-align:left;margin:6px 0 0"></p>`:''}
  <p class="lab">Documento</p><div class="opt"><button class="${V.factura?'on':''}" onclick="Q.venta.factura=!Q.venta.factura;PINTA.venta()">${V.factura?'✓ ':''}Pide factura (mostrar neto e IVA)</button></div>
  <p class="hint" style="text-align:left;margin:6px 0 0">${V.factura?'La orden mostrará el neto y el IVA por separado.':'La orden muestra solo el total, con IVA incluido.'}</p>
  <div class="f" style="margin-top:8px"><small>Nota en el comprobante (opcional)</small><input value="${esc(V.nota)}" oninput="Q.venta.nota=this.value"></div>
@@ -748,11 +767,11 @@ async function mpTraer(){const b=$('mpb');const T=totVenta(Q);if(!T.total)return
   const p=d.pagos[0];Q.venta.recibido=Math.round(Number(p.recibido)||0);Q.venta.mpId=p.id;PINTA.venta();
   toast(`Mercado Pago: te llegaron ${fmt(Q.venta.recibido)} de ${fmt(p.monto)}${p.pagador?' ('+p.pagador+')':''}${d.pagos.length>1?`. Había ${d.pagos.length} pagos de ese monto: usé el más reciente, revísalo`:''}`,7000)}
  catch(e){toast('No se pudo: '+e.message,7000);if(b)b.textContent='Traer de Mercado Pago'}}
-function pintaTV(){const el=$('tv');if(!el)return;const T=totVenta(Q);
+function pintaTV(){const el=$('tv');if(!el)return;pintaCobro();const T=totVenta(Q);
  el.innerHTML=`<div><span>Productos</span><b>${fmt(T.prod)}</b></div>${T.env?`<div><span>Despacho</span><b>${fmt(T.env)}</b></div>`:gratis(Q.venta)?`<div><span>Despacho</span><b style="color:var(--verde)">GRATIS</b></div>`:''}<div class="g"><span>TOTAL</span><span>${fmt(T.total)}</span></div>
  <div style="font-size:12.5px;color:var(--gris)"><span>Neto ${fmt(T.neto)} + IVA ${fmt(T.ivaM)}</span></div>
  ${T.rec?`<div><span>Recibido por link</span><b>${fmt(T.rec)}</b></div><div><span>Comisión del link</span><b style="color:#b30d29">${fmt(T.com)}</b></div>`:''}
- ${T.listo?cajaHTML(T):`<div style="color:var(--gris);font-size:13px"><span>Ganancia: ${T.L.length?'falta '+(T.gan==null?'el costo proveedor':esExpress(Q)?'el costo repartidor':esContra(Q)?'el costo de la entrega':'el costo Blue'):'elige los productos'}</span></div>`}`}
+ ${T.listo?cajaHTML(T):`<div style="color:var(--gris);font-size:13px"><span>Ganancia: ${T.L.length?'falta '+(T.gan==null?'el costo proveedor':esRep(Q)?'el costo repartidor':'el costo Blue'):'elige los productos'}</span></div>`}`}
 function guardarVenta(){
  const V=Q.venta;const fal=Q.grupos.findIndex((g,i)=>V.sel[i]==null);
  if(fal>=0)return toast('Marca qué llevó en '+Q.grupos[fal].titulo+' (o "No lo llevó")');
@@ -761,6 +780,7 @@ function guardarVenta(){
  if(!V.entrega)return toast('Elige la forma de entrega');
  if(V.entrega==='Envío a domicilio'&&!String(V.direccion||'').trim())return toast('Falta la dirección de despacho');
  if(cambioAfuera())return;
+ if(V.entrega==='Envío a domicilio'&&Q.despacho&&!String(Q.despacho.comuna||'').trim()){const c=comV();if(c)Q.despacho.comuna=c.n}
  if(!V.orden){V.orden=sigOrden();V.fecha=hoyISO()}
  Q.estado='Vendida';if(V.nombre)Q.cliente=V.nombre;if(V.tel)Q.telefono=V.tel;
  guardarQ();ir('comprobante');
@@ -772,17 +792,17 @@ function cbHTML(q){
  <div class="dos">${docDato('Cliente',V.nombre,[V.tel,V.rut?'RUT '+V.rut:'',V.correo])}${docVeh(v)}</div>
  <div class="sec"><span>Detalle de la compra</span></div>
  ${T.L.map(l=>`<div class="it"><span class="nm"><small>${esc(l.titulo)}</small>${esc(l.nombre)}</span><b>${fmt(l.precio)}</b></div>`).join('')}
- ${envio?`<div class="it"><span class="nm"><small>Despacho</small>${esExpress(q)?'Domicilio express':'Envío a domicilio'}</span><b${T.env?'':' style="color:#1d8a4a"'}>${T.env?fmt(T.env):'GRATIS'}</b></div>`:''}
+ ${envio?`<div class="it"><span class="nm"><small>Despacho</small>${entTxt(q)}</span><b${T.env?'':' style="color:#1d8a4a"'}>${T.env?fmt(T.env):'GRATIS'}</b></div>`:''}
  ${V.factura||pagado(q)?`<div class="re${pagado(q)?' pg':''}">${selloHTML(q)}${V.factura?`<div class="su"><div><span>Neto</span><b>${fmt(T.neto)}</b></div><div><span>IVA ${IVA()}%</span><b>${fmt(T.ivaM)}</b></div></div>`:''}</div>`:''}
  <div class="tt"><span>${pagado(q)?'TOTAL PAGADO':'TOTAL A PAGAR'}<small>IVA incluido</small></span><b>${fmt(T.total)}</b></div>
- <div class="dos">${docDato('Forma de pago',V.pago,[])}${docDato('Entrega',V.entrega,[envio?V.direccion:'',V.seguimiento?'Seguimiento Blue Express: '+V.seguimiento:''])}</div>
+ <div class="dos">${docDato('Forma de pago',V.pago,[])}${docDato('Entrega',entTxt(q),[envio?dirSola(V.direccion):'',V.seguimiento?'Seguimiento Blue Express: '+V.seguimiento:''])}</div>
  ${V.nota?`<div class="nota"><span class="lb">Nota</span>${esc(V.nota)}</div>`:''}
  ${pie('¡Gracias por<br>tu compra!')}</div>`;
 }
 function textoCB(q){const V=q.venta,T=totVenta(q),v=q.vehiculo||{};
  let t=`*FRENOS RINGSHEIM*\nComprobante de venta · Orden N° ${V.orden}\n${vehTxt(v)}${v.patente?' · '+v.patente:''}\n\n`;
  T.L.forEach(l=>t+=`• ${l.titulo}: ${l.nombre} ${fmt(l.precio)}\n`);if(T.env)t+=`• Despacho: ${fmt(T.env)}\n`;else if(gratis(V))t+=`• Despacho: GRATIS\n`;
- t+=`\n*${pagado(q)?'TOTAL PAGADO':'TOTAL A PAGAR'}: ${fmt(T.total)}*\nPago: ${V.pago} · Entrega: ${V.entrega}${V.entrega==='Envío a domicilio'&&V.direccion?'\n*Dirección de despacho:* '+V.direccion:''}${V.seguimiento?'\n*N° de seguimiento Blue Express:* '+V.seguimiento:''}${V.nota?'\n*Nota:* '+V.nota:''}\n\n¡Gracias por tu compra!\n${AJ().instagram}`;return t}
+ t+=`\n*${pagado(q)?'TOTAL PAGADO':'TOTAL A PAGAR'}: ${fmt(T.total)}*\nPago: ${V.pago} · Entrega: ${entTxt(q)}${V.entrega==='Envío a domicilio'&&V.direccion?'\n*Dirección de despacho:* '+dirSola(V.direccion):''}${V.seguimiento?'\n*N° de seguimiento Blue Express:* '+V.seguimiento:''}${V.nota?'\n*Nota:* '+V.nota:''}\n\n¡Gracias por tu compra!\n${AJ().instagram}`;return t}
 function waCB(abrir){enviarTexto(Q.venta.tel||Q.telefono,textoCB(Q),abrir)}
 PINTA.comprobante=async()=>{
  titulo('VENTA N° '+Q.venta.orden,'Cotización N° '+Q.num+' · '+(vehTxt(Q.vehiculo)||''));ARCH={};
