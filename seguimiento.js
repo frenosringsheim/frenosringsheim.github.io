@@ -114,8 +114,8 @@ function filaVenta({ c, T, p }) {
 const pctGan = T => T.total ? Math.round(T.caja * 100 / T.total) + '%' : '';
 function cuentaGan(c, T, pg, dato) {
   const V = c.venta, menos = n => n ? '− ' + fmt(n) : fmt(0), sin = T.L.filter(l => !l.costo).map(l => tituloCorto(l.titulo).toLowerCase());
-  if (!T.listo) return dato('Total de la venta', fmt(T.total)) + `<p class="vdf"><b>Falta anotar el costo de ${esc(listaY([...sin, T.genv == null ? 'el envío' : ''].filter(Boolean)))}.</b></p><div class="acts"><button onclick="abrirNum(${c.num});ir('venta')">Anotar costos</button></div>`;
-  return dato('Total de la venta', fmt(T.total)) + dato('Costo de los productos, con IVA', menos(Math.round(T.costo * (1 + IVA() / 100)))) + (conEnvio(c) ? dato('Envío que pagaste', menos(num(V.envioCosto))) : '') + (T.com ? dato('Comisión del link de pago', menos(T.com)) : '')
+  if (!T.listo) return dato('Total de la venta', fmt(T.total)) + `<p class="vdf"><b>Falta anotar el costo de ${esc(listaY([...sin, T.genv == null ? (esExpress(c) ? 'el repartidor' : 'el envío') : ''].filter(Boolean)))}.</b></p><div class="acts"><button onclick="abrirNum(${c.num});ir('venta')">Anotar costos</button></div>`;
+  return dato('Total de la venta', fmt(T.total)) + dato('Costo de los productos, con IVA', menos(Math.round(T.costo * (1 + IVA() / 100)))) + (conEnvio(c) ? dato(esExpress(c) ? 'Pagaste al repartidor' : 'Envío que pagaste', menos(num(V.envioCosto))) : '') + (T.com ? dato('Comisión del link de pago', menos(T.com)) : '')
     + dato(pg ? 'Ganancia en caja' : 'Ganarás cuando te pague', `${fmt(T.caja)} <small>${pctGan(T)}</small>`, pg ? 'gn tot' : 'tot')
     + (T.ivaSII > 0 ? dato('IVA a apartar para el SII', menos(T.ivaSII)) + dato(pg ? 'Te queda limpio' : 'Te quedará limpio', fmt(T.gt), 'tot') : '');
 }

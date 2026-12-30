@@ -747,7 +747,7 @@ function pintaEnv() {
   <div class="chs">${ENV_RM.map((c, i) => `<button class="${E.contra.includes(c) ? 'on' : ''}" onclick="envTog(${i})">${esc(c)}</button>`).join('')}</div>
   <div class="f" style="margin-top:8px"><small>Valor del despacho contra entrega ($, 0 = gratis)</small><input inputmode="numeric" value="${esc(fmt(E.contraValor || 0))}" oninput="EE.contraValor=num(this.value)"></div>
   <p class="lab">Domicilio express</p>
-  <p class="hint" style="text-align:left;margin-top:0">${E.express.length ? `Marcadas: <b>${E.express.length}</b> (${esc(E.express.join(', '))}).` : 'Ninguna comuna marcada: no se ofrece express.'} En esas comunas sale en el carro de la tienda y al cotizar, siempre pagado antes. La tienda promete entrega el siguiente día hábil pagando antes de las 14:00.</p>
+  <p class="hint" style="text-align:left;margin-top:0">${E.express.length ? `Marcadas: <b>${E.express.length}</b> (${esc(E.express.join(', '))}).` : 'Ninguna comuna marcada: no se ofrece express.'} En esas comunas sale en el carro de la tienda y al cotizar, siempre pagado antes. La tienda promete entrega en menos de 24 horas hábiles desde que se confirma el pago y muestra la fecha: pagando antes de las 14:00 llega el siguiente día hábil.</p>
   <div class="chs">${ENV_RM.map((c, i) => `<button class="${E.express.includes(c) ? 'on' : ''}" onclick="envTog(${i},'express')">${esc(c)}</button>`).join('')}</div>
   <div class="f" style="margin-top:8px"><small>Valor del domicilio express ($)</small><input inputmode="numeric" value="${esc(fmt(E.expressValor || 0))}" oninput="EE.expressValor=num(this.value)"></div>
   ${TW.envio && TW.envio.actualizado ? `<p class="hint" style="text-align:left">Última vez guardado: ${esc(TW.envio.actualizado)}.</p>` : ''}
