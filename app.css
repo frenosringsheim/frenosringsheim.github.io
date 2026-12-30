@@ -294,3 +294,6 @@ body.inicio .top{display:none}
 .vwfal,.vwrep{margin-top:8px;padding:6px 10px;border-radius:8px;font-size:13px;line-height:1.4;background:#fff6e0;border:1px solid #f0d58a;color:#7a5400}.vwrep{background:#fdecef;border-color:#f3b8c2;color:#9b0d24}
 .res small.vwp{margin-top:5px;color:#1d6b3c;font-weight:600;overflow-wrap:anywhere}
 .vwfal b,.vwrep b{font-size:inherit}
+.etrev{margin:10px 0 4px;padding:10px 12px;border-radius:10px;background:#eef7f0;border:1px solid #b9dcc3;color:#111}.etrev.mal{background:#fff6e0;border-color:#f0d58a}
+.etrev small{display:block;font-size:13px;font-weight:700;color:#1d6b3c;margin-bottom:4px}.etrev.mal small{color:#7a5400}
+.etrev b{display:block;font:800 21px/1.15 'Barlow Condensed';overflow-wrap:anywhere}.etrev b.c{text-transform:uppercase}.etrev a{display:inline-block;margin:6px 18px 0 0;cursor:pointer;text-decoration:underline;color:#b30d29;font-weight:700;font-size:14px}
