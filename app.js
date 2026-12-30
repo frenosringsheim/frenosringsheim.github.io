@@ -648,13 +648,31 @@ function pagado(q){
  return true;
 }
 const PAGOS=['Transferencia','Link de pago','Efectivo','Pendiente'];
-const ENTREGAS=['Retiro','Envío a domicilio'];
+// Forma de entrega de la venta. Express no es otro valor de venta.entrega: es "Envío a domicilio" con despacho.tipo express, igual que cuando viene elegido
+// desde la cotización o la tienda. Así la etiqueta, el seguimiento, los avisos y la ganancia lo tratan igual.
+const ENT_V=['Retiro','Envío a domicilio','Envío express'];
+const COSTO_REP=5000; // lo que se le paga al repartidor por un express: se propone, se puede cambiar
+const entV=q=>q.venta.entrega==='Envío a domicilio'&&esExpress(q)?'Envío express':q.venta.entrega;
+let ENV_ANT=null; // cómo estaba antes de tocar Express, por si se tocó por error
+const conTipo=(t,tipo)=>{const x=String(t||''),k=TIPOS_D.find(k=>x.startsWith(k+' · '));return k?tipo+x.slice(k.length):x};
+function proponeRep(){const V=Q.venta;if(!num(V.envioCosto))V.envioCosto=COSTO_REP}
+function ponEntrega(e){
+ const V=Q.venta,d=Q.despacho=Q.despacho||{direccion:'',valor:0};if(entV(Q)===e)return;
+ const tipo=t=>{d.tipo=t;V.direccion=conTipo(V.direccion,t);if(V.etq&&V.etq.dir)V.etq.dir=conTipo(V.etq.dir,t)};
+ if(e==='Envío express'){
+  if(!esExpress(Q)){ENV_ANT={q:Q,tipo:d.tipo||'',auto:d.auto,costo:V.envioCosto};d.auto=false;tipo('Domicilio express')} // lo cobrado al cliente no se toca
+  proponeRep()}
+ else if(e==='Envío a domicilio'&&esExpress(Q)){const a=ENV_ANT&&ENV_ANT.q===Q?ENV_ANT:null;tipo(a&&a.tipo||'A domicilio');d.auto=a?a.auto:false;
+  if(num(V.envioCosto)===COSTO_REP)V.envioCosto=a&&num(a.costo)!==COSTO_REP?a.costo:''}
+ V.entrega=e==='Retiro'?e:'Envío a domicilio';PINTA.venta();
+}
 function abrirVenta(){
  const d=Q.despacho||{};
  Q.venta=Q.venta||{sel:Q.grupos.map(g=>g.opciones.length===1?0:null),costos:Q.grupos.map(()=>''),pago:'',entrega:d.valor||d.direccion?'Envío a domicilio':'',direccion:despTxt(d)||'',envioCobro:d.valor||0,envioCosto:'',nombre:Q.cliente||'',tel:Q.telefono||'',rut:'',correo:(Q.contacto&&Q.contacto.correo)||'',proveedor:'',fechaCompra:hoyISO(),nota:''};
  const V=Q.venta;while(V.sel.length<Q.grupos.length){V.sel.push(null);V.costos.push('')}
  // costos conocidos del inventario se sugieren solos
  Q.grupos.forEach((g,i)=>{if(V.costos[i]===''&&V.sel[i]!=null&&V.sel[i]>=0){const o=g.opciones[V.sel[i]];const c=o?costoDe(o):0;if(c)V.costos[i]=c}});
+ if(entV(Q)==='Envío express'&&V.envioCosto==='')proponeRep();
  ir('venta');
 }
 function lineasVenta(q){const V=q.venta;return q.grupos.map((g,i)=>{const s=V.sel[i];if(s==null||s===-1)return null;const o=g.opciones[s];if(!o)return null;return {titulo:g.titulo,nombre:o.nombre,precio:conDto(o.precio,dtoQ(q,g)),costo:num(V.costos[i]),sku:o.sku,codigo:o.codigo,cant:g.cant}}).filter(Boolean)}
@@ -675,7 +693,6 @@ function totVenta(q){
  return {L,prod,env,total,neto,ivaM:total-neto,costo,gan,genv,caja,gt,ivaSII:listo?caja-gt:null,listo,rec,com};
 }
 function fv(t,k,ph='',type='text'){return `<div class="f"><small>${t}</small><input type="${type}" placeholder="${ph}" value="${esc(Q.venta[k])}" oninput="Q.venta.${k}=this.value"></div>`}
-function opciones(k,lista,val){return `<div class="opt">${lista.map(x=>`<button class="${val===x?'on':''}" onclick="Q.venta.${k}='${x}';PINTA.venta()">${x}</button>`).join('')}</div>`}
 // Cambiar la forma de pago borra la marca puesta a mano: así una venta "Pendiente" nunca queda como pagada.
 function ponPago(p){const V=Q.venta;if(V.pago!==p){V.pago=p;delete V.pagado;delete V.pagadoFecha}PINTA.venta()}
 PINTA.venta=()=>{
@@ -692,11 +709,11 @@ PINTA.venta=()=>{
  <div class="vg">${fv('Nombre','nombre')}${fv('Teléfono','tel','+56 9 ...','tel')}${fv('RUT (opcional)','rut')}${fv('Correo (opcional)','correo','','email')}</div>
  <p class="lab">3 · Pago</p><div class="opt">${PAGOS.map(x=>`<button class="${V.pago===x?'on':''}" onclick="ponPago('${x}')">${x}</button>`).join('')}</div>
  ${V.pago==='Link de pago'?`<div class="f" style="margin-top:8px"><small>Monto recibido (lo que te llegó de Mercado Pago, solo para ti)</small><input inputmode="numeric" placeholder="$0" value="${num(V.recibido)?fmt(V.recibido):''}" onchange="Q.venta.recibido=num(this.value)||'';this.value=Q.venta.recibido?fmt(Q.venta.recibido):'';pintaTV()"></div><p class="hint" style="text-align:left;margin:6px 0 0">La diferencia con el total es la comisión del link y se descuenta de tu ganancia. <a href="#" id="mpb" onclick="mpTraer();return false" style="color:var(--rojo);font-weight:700">Traer de Mercado Pago</a></p>`:''}
- <p class="lab">4 · Entrega</p>${opciones('entrega',ENTREGAS,V.entrega)}
+ <p class="lab">4 · Entrega</p><div class="opt ent">${ENT_V.map(x=>`<button class="${entV(Q)===x?'on':''}" onclick="ponEntrega('${x}')">${x}</button>`).join('')}</div>
  ${V.entrega==='Envío a domicilio'?`<div class="f" style="margin-top:8px"><small>Dirección, número/depto y comuna</small><input value="${esc(V.direccion)}" oninput="Q.venta.direccion=this.value"></div>
   <div class="opt" style="margin-top:8px"><button class="${gratis(V)?'on':''}" onclick="Q.venta.envioCobro=gratis(Q.venta)?(Q.despacho&&Q.despacho.valor||0):0;PINTA.venta()">${gratis(V)?'✓ ':''}Envío gratis (lo pago yo)</button></div>
-  ${gratis(V)?`<p class="hint" style="text-align:left;margin:6px 0 0">El cliente no paga despacho. Anota abajo lo que pagas ${esExpress(Q)?'por la entrega':'a Blue Express'}: se descuenta de la ganancia de esta venta.</p>`:''}
-  <div class="vg" style="margin-top:6px"><div class="f"><small>Cobro al cliente</small><input inputmode="numeric" value="${V.envioCobro?fmt(V.envioCobro):''}" onchange="Q.venta.envioCobro=num(this.value);this.value=fmt(Q.venta.envioCobro);pintaTV()"></div><div class="f"><small>${esExpress(Q)?'Costo de la entrega':'Costo Blue Express'} (solo para ti)</small><input inputmode="numeric" value="${V.envioCosto!==''&&V.envioCosto!=null?fmt(V.envioCosto):''}" onchange="Q.venta.envioCosto=this.value.trim()===''?'':num(this.value);this.value=Q.venta.envioCosto!==''?fmt(Q.venta.envioCosto):'';pintaTV()"></div></div>`:''}
+  ${gratis(V)?`<p class="hint" style="text-align:left;margin:6px 0 0">El cliente no paga despacho. Anota abajo lo que pagas ${esExpress(Q)?'al repartidor':'a Blue Express'}: se descuenta de la ganancia de esta venta.</p>`:''}
+  <div class="vg" style="margin-top:6px"><div class="f"><small>Cobro al cliente</small><input inputmode="numeric" value="${V.envioCobro?fmt(V.envioCobro):''}" onchange="Q.venta.envioCobro=num(this.value);this.value=fmt(Q.venta.envioCobro);pintaTV()"></div><div class="f"><small>${esExpress(Q)?'Costo repartidor':'Costo Blue Express'} (solo para ti)</small><input inputmode="numeric" value="${V.envioCosto!==''&&V.envioCosto!=null?fmt(V.envioCosto):''}" onchange="Q.venta.envioCosto=this.value.trim()===''?'':num(this.value);this.value=Q.venta.envioCosto!==''?fmt(Q.venta.envioCosto):'';pintaTV()"></div></div>`:''}
  <p class="lab">Documento</p><div class="opt"><button class="${V.factura?'on':''}" onclick="Q.venta.factura=!Q.venta.factura;PINTA.venta()">${V.factura?'✓ ':''}Pide factura (mostrar neto e IVA)</button></div>
  <p class="hint" style="text-align:left;margin:6px 0 0">${V.factura?'La orden mostrará el neto y el IVA por separado.':'La orden muestra solo el total, con IVA incluido.'}</p>
  <div class="f" style="margin-top:8px"><small>Nota en el comprobante (opcional)</small><input value="${esc(V.nota)}" oninput="Q.venta.nota=this.value"></div>
@@ -724,13 +741,13 @@ function pintaTV(){const el=$('tv');if(!el)return;const T=totVenta(Q);
  el.innerHTML=`<div><span>Productos</span><b>${fmt(T.prod)}</b></div>${T.env?`<div><span>Despacho</span><b>${fmt(T.env)}</b></div>`:gratis(Q.venta)?`<div><span>Despacho</span><b style="color:var(--verde)">GRATIS</b></div>`:''}<div class="g"><span>TOTAL</span><span>${fmt(T.total)}</span></div>
  <div style="font-size:12.5px;color:var(--gris)"><span>Neto ${fmt(T.neto)} + IVA ${fmt(T.ivaM)}</span></div>
  ${T.rec?`<div><span>Recibido por link</span><b>${fmt(T.rec)}</b></div><div><span>Comisión del link</span><b style="color:#b30d29">${fmt(T.com)}</b></div>`:''}
- ${T.listo?cajaHTML(T):`<div style="color:var(--gris);font-size:13px"><span>Ganancia: ${T.L.length?'falta '+(T.gan==null?'el costo proveedor':'el costo Blue'):'elige los productos'}</span></div>`}`}
+ ${T.listo?cajaHTML(T):`<div style="color:var(--gris);font-size:13px"><span>Ganancia: ${T.L.length?'falta '+(T.gan==null?'el costo proveedor':esExpress(Q)?'el costo repartidor':'el costo Blue'):'elige los productos'}</span></div>`}`}
 function guardarVenta(){
  const V=Q.venta;const fal=Q.grupos.findIndex((g,i)=>V.sel[i]==null);
  if(fal>=0)return toast('Marca qué llevó en '+Q.grupos[fal].titulo+' (o "No lo llevó")');
  if(!lineasVenta(Q).length)return toast('Elige al menos un producto');
  if(!V.pago)return toast('Elige la forma de pago');
- if(!V.entrega)return toast('Elige Retiro o Envío a domicilio');
+ if(!V.entrega)return toast('Elige Retiro, Envío a domicilio o Envío express');
  if(V.entrega==='Envío a domicilio'&&!String(V.direccion||'').trim())return toast('Falta la dirección de despacho');
  if(cambioAfuera())return;
  if(!V.orden){V.orden=sigOrden();V.fecha=hoyISO()}
