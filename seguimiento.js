@@ -81,24 +81,46 @@ const esVenta = c => estadoDe(c) === 'Vendida' && c.venta && c.venta.orden;
 // Una venta nueva parte "Por comprar". En una anterior queda fijo el paso que ya mostraba.
 { const _g = guardarVenta; guardarVenta = function () { const V = Q.venta, antes = V.avance, p = V.orden && DB.r['cot/' + Q.num] ? pasoDe(DB.r['cot/' + Q.num]) : 'comprar'; if (!antes) V.avance = p; _g(); if (!antes && !V.orden) delete V.avance } }
 
-// ---------- Pantalla Ventas: órdenes en tarjetas compactas con el paso a la vista ----------
-// Van las ventas del mes elegido y, de cualquier mes, las que faltan por entregar o por cobrar. Buscar mira todos los meses.
-let VBUS = '';
+// ---------- Pantalla Ventas: una lista, una fila por venta ----------
+// Arriba lo que falta (por comprar, comprada, enviada o por cobrar) con el botón del paso siguiente; abajo lo entregado y pagado.
+// Al tocar una fila se abre ahí mismo su detalle con todas las opciones. Van las ventas del mes elegido y, de cualquier mes,
+// las que faltan por entregar o por cobrar. Buscar mira todos los meses.
+let VBUS = '', VAB = null; // VAB: venta abierta, por N° de cotización
 const COBRAR = 'cobrar'; // filtro aparte de los pasos
 const tituloCorto = t => String(t).replace(/ de freno(s)?\b/i, '').replace(/ · par$/i, '');
-function tarjetaChica({ c, T }) {
-  const V = c.venta, n = c.num, p = pasoDe(c), ks = pasosDe(c), i = ks.indexOf(p), pg = pagado(c), seg = llevaNum(c) ? segDe(V) : '';
-  const go = p === 'comprar' ? ['Ya la compré', `ponPaso(${n},'comprada')`] : p === 'comprada' ? (conEnvio(c) ? [llevaNum(c) ? 'Ya la envié' : 'Va en camino', `pideEnvio(${n})`] : ['Ya la retiró', `ponPaso(${n},'entregada')`]) : p === 'enviada' ? ['Ya la recibió', `ponPaso(${n},'entregada')`] : null;
-  return `<div class="vt e-${p}"><div class="vt1"><span class="est">${PASOS[p]}</span>${pg ? '' : '<span class="vpg">Por cobrar</span>'}</div>${casoVentaHTML(c)}
-  <div class="vseg">${ks.map((k, j) => `<i class="${j <= i ? 'x' : ''}"></i>`).join('')}</div>
-  <b class="vnom">${esc(V.nombre || c.cliente || 'Cliente')}</b>
-  <small>Orden ${V.orden} · ${dmy(V.fecha).slice(0, 5)} · ${esc(V.pago)}</small>
-  <small>${esc([vehTxt(c.vehiculo), c.vehiculo.patente].map(x => String(x || '').trim()).filter(Boolean).join(' · '))}</small>
-  <div class="vpz">${pg ? '<span class="vsello">PAGADO</span>' : ''}${lineasVenta(c).map(l => `<small>${esc(tituloCorto(l.titulo))} · ${esc(l.nombre)}<br><b>${esc(l.codigo || 'Sin código')}</b>${l.sku ? ' · <b>' + esc(l.sku) + '</b>' : ''}</small>`).join('')}${seg ? `<small>Seguimiento <b>${esc(seg)}</b></small>` : ''}</div>
-  <div class="vpl"><b>${fmt(T.total)}</b><span>${T.listo ? `${pg ? 'Ganancia' : 'Ganarás'} <b>${fmt(T.caja)}</b>` : '<em>Faltan costos</em>'}</span></div>
-  ${T.com || gratis(V) ? `<small>${[T.com ? 'Comisión ' + fmt(T.com) : '', gratis(V) ? 'Envío gratis' + (num(V.envioCosto) ? ', pagaste ' + fmt(num(V.envioCosto)) : '') : ''].filter(Boolean).join(' · ')}</small>` : ''}
-  ${go ? `<button class="vgo" onclick="${go[1]}">${go[0]}</button>` : ''}
-  <div class="vln"><a onclick="abrirNum(${n});ir('comprobante')">Comprobante</a><a onclick="abrirNum(${n});ir('venta')">Editar</a><a onclick="abrir(${n})">Cotización ${n}</a>${conEnvio(c) ? `<a onclick="etiqueta(${n})">Etiqueta</a>` : ''}<a onclick="marcarPagado(${n})">${pg ? 'Quitar pagado' : 'Marcar pagado'}</a>${p === 'enviada' ? `<a onclick="mandaSeg(${n})">Avisar envío</a>` : ''}${telCot(c) ? `<a onclick="escribir(${n})">WhatsApp</a>` : ''}<a onclick="casoNuevo(${n})">Garantía o cambio</a></div></div>`;
+const abreVenta = n => { VAB = VAB === n ? null : n; pintaVentas() };
+function sigPaso(c) {
+  const n = c.num, p = pasoDe(c);
+  if (p === 'comprar') return ['Ya la compré', `ponPaso(${n},'comprada')`];
+  if (p === 'comprada') return conEnvio(c) ? [llevaNum(c) ? 'Ya la envié' : 'Va en camino', `pideEnvio(${n})`] : ['Ya la retiró', `ponPaso(${n},'entregada')`];
+  if (p === 'enviada') return ['Ya la recibió', `ponPaso(${n},'entregada')`];
+  return pagado(c) ? null : ['Marcar pagado', `marcarPagado(${n})`];
+}
+function filaVenta({ c, T, p }) {
+  const V = c.venta, n = c.num, pg = pagado(c), seg = llevaNum(c) ? segDe(V) : '', go = sigPaso(c), L = lineasVenta(c), ab = VAB === n, falta = faltaCot(c);
+  const auto = limpio(vehTxt(c.vehiculo)), pat = limpio(c.vehiculo.patente), f = dmy(V.fecha), dia = f.slice(6) === hoyISO().slice(0, 4) ? f.slice(0, 5) : f;
+  return `<div class="vf e-${p}${ab ? ' ab' : ''}"><div class="vfr" onclick="abreVenta(${n})">
+   <div class="vfc"><b>${esc(nomLindo(limpio(V.nombre || c.cliente) || 'Cliente'))}</b><small>Orden ${esc(V.orden)} · ${dia}</small></div>
+   <div class="vfa"><span>${esc(auto || 'Sin auto anotado')}</span>${pat ? `<small>${esc(pat)}</small>` : ''}</div>
+   <div class="vfp">${L.map(l => `<span>${esc(tituloCorto(l.titulo))} <b>${esc(codVer(l.codigo) || l.sku || 'sin código')}</b></span>`).join('')}</div>
+   <div class="vfe"><span class="est">${PASOS[p]}</span>${seg ? `<small>${esc(seg)}</small>` : ''}</div>
+   <div class="vft"><b>${fmt(T.total)}</b>${pg ? '<i class="vfs">PAGADO</i>' : '<i class="vfs no">POR COBRAR</i>'}</div>
+   <div class="vfg">${T.listo ? `<b>${fmt(T.caja)}</b>` : '<em>Faltan costos</em>'}</div>
+   <div class="vfb">${go ? `<button onclick="event.stopPropagation();${go[1]}">${go[0]}</button>` : ''}</div>
+   <button class="vfx" aria-expanded="${ab}" aria-label="${ab ? 'Cerrar' : 'Ver'} detalle de la orden ${esc(V.orden)}"></button></div>
+  ${falta.length || casosDe(c).length ? `<div class="vfn">${casoVentaHTML(c)}${faltaHTML(falta)}</div>` : ''}${ab ? detalleVenta(c, T, p, falta) : ''}</div>`;
+}
+function detalleVenta(c, T, p, falta) {
+  const V = c.venta, n = c.num, pg = pagado(c), seg = llevaNum(c) ? segDe(V) : '', R = resDe(c), F = V.avanceF || {}, ks = pasosDe(c), i = ks.indexOf(p);
+  const b = (t, fn, k = '') => `<button class="${k}" onclick="${fn}">${t}</button>`, dato = (t, v, k = '') => v ? `<p class="${k}"><span>${t}</span><b>${v}</b></p>` : '';
+  const tel = telCot(c), pideRes = p === 'entregada' && telRes(c).length >= 11;
+  return `<div class="vfd"><div class="vseg">${ks.map((k, j) => `<div class="${j <= i ? 'x' : ''}"><i></i>${PASOS[k]}${F[k] ? ` <small>${dmy(F[k]).slice(0, 5)}</small>` : ''}</div>`).join('')}</div>
+  <div class="vd1"><p class="lab">Productos</p>${T.L.map(l => `<div class="vdp"><div>${esc(tituloCorto(l.titulo))} · ${esc(l.nombre)}<br><b>${esc(l.codigo || 'Sin código')}</b>${l.sku ? ` · <b>${esc(l.sku)}</b>` : ''}</div><span>${fmt(l.precio)}</span></div>`).join('')}</div>
+  <div class="vd2"><p class="lab">Pago y envío</p>${dato('Total', fmt(T.total))}${dato('Pago', esc(V.pago) + (pg ? '' : ' · por cobrar'))}${dato('Comisión', T.com ? fmt(T.com) : '')}${dato(pg ? 'Ganancia' : 'Ganarás', T.listo ? fmt(T.caja) : 'Faltan costos', T.listo ? 'gn' : 'fc')}
+   ${dato('Entrega', esc(conEnvio(c) ? V.direccion || V.entrega : V.entrega))}${gratis(V) ? dato('Envío gratis', num(V.envioCosto) ? 'pagaste ' + fmt(num(V.envioCosto)) : 'sí') : ''}${dato('Seguimiento', esc(seg), 'sel')}</div>
+  <div class="vd3">${tel || pideRes ? `<p class="lab">Cliente</p><div class="acts">${tel ? b(falta.length ? 'Pedir datos por WhatsApp' : 'WhatsApp', `escribir(${n})`, 'cwwa') : ''}${p === 'enviada' ? b('Avisar envío', `mandaSeg(${n})`, 'cwwa') : ''}${pideRes ? b(R.p ? 'Reseña: ' + RES_EST[R.p].toLowerCase() : 'Reseña', `resMas(${n})`) : ''}</div>` : p === 'enviada' ? `<p class="lab">Cliente</p><div class="acts">${b('Avisar envío', `mandaSeg(${n})`, 'cwwa')}</div>` : ''}
+   <p class="lab">Documentos</p><div class="acts">${b('Comprobante', `abrirNum(${n});ir('comprobante')`)}${conEnvio(c) ? b('Etiqueta', `etiqueta(${n})`) : ''}${b('Cotización ' + n, `abrir(${n})`)}</div>
+   <p class="lab">Venta</p><div class="acts">${b('Editar', `abrirNum(${n});ir('venta')`)}${b(pg ? 'Quitar pagado' : 'Marcar pagado', `marcarPagado(${n})`)}${b('Garantía o cambio', `casoNuevo(${n})`)}</div></div></div>`;
 }
 PINTA.ventas = () => {
   RMES = RMES || hoyISO().slice(0, 7);
@@ -113,10 +135,11 @@ function pintaVentas() {
   const L = COTS().filter(c => esVenta(c) && (b ? buscaVenta(c, b) : String(c.venta.fecha).slice(0, 7) === m || pasoDe(c) !== 'entregada' || !pagado(c))).map(c => ({ c, T: totVenta(c), p: pasoDe(c), debe: !pagado(c) })).sort((x, y) => y.c.venta.orden - x.c.venta.orden);
   const va = (x, k) => k === COBRAR ? x.debe : x.p === k;
   const F = L.filter(x => !FPASO || va(x, FPASO)).sort((x, y) => ks.indexOf(x.p) - ks.indexOf(y.p));
+  const pend = x => x.p !== 'entregada' || x.debe;
+  const grupo = (t, G) => G.length ? `<p class="lab vfl">${t} <b>${G.length}</b></p><div class="card vfs0"><div class="vfr vfh"><span>Cliente</span><span>Auto</span><span>Productos</span><span>Estado</span><span>Total</span><span>Ganancia</span><span></span><span></span></div>${G.map(filaVenta).join('')}</div>` : '';
   el.innerHTML = `<div class="pfil p5">${[...ks, COBRAR].map(k => `<button class="e-${k}${FPASO === k ? ' on' : ''}" onclick="FPASO=FPASO==='${k}'?'':'${k}';pintaVentas()"><b>${L.filter(x => va(x, k)).length}</b>${k === COBRAR ? 'Por cobrar' : PASOS[k] + (k === 'comprar' ? '' : 's')}</button>`).join('')}</div>
   ${botonPedido()}
-  <p class="lab">${b ? 'Resultados en todos los meses' : 'Ventas de ' + mesTxt(m) + ' y pendientes'}</p>
-  ${F.length ? `<div class="vgrid">${F.map(tarjetaChica).join('')}</div>` : `<p class="empty">${b ? 'No hay coincidencias' : FPASO ? 'No hay ventas en este paso' : 'Sin ventas este mes'}</p>`}`;
+  ${F.length ? grupo('Por hacer', F.filter(pend)) + grupo(b ? 'Entregadas en todos los meses' : 'Entregadas en ' + mesTxt(m), F.filter(x => !pend(x))) : `<p class="empty">${b ? 'No hay coincidencias' : FPASO ? 'No hay ventas en este paso' : 'Sin ventas este mes'}</p>`}`;
 }
 function verPorCobrar() { FPASO = COBRAR; VBUS = ''; ir('ventas') }
 menus(); // con todo cargado, el menú ya puede mostrar sus números
