@@ -58,9 +58,9 @@ function resPon(n, p) {
   const c = buscar(n); if (!c || !c.venta) return null;
   if (p) c.venta.resena = { p, f: hoyISO() }; else delete c.venta.resena;
   guardar('cot/' + n, c); if (Q && Q.num === n) Q = copia(c);
-  cierraV(); if (VISTA === 'ventas') pintaVentas(); return c;
+  cierraV(); if (VISTA === 'ventas') pintaVentas(); else if (VISTA === 'resenas') PINTA.resenas(); return c;
 }
-function resPregunta(n) { const c = resPon(n, 'consulta'); if (!c) return; enviarTexto(telCot(c), textoConsulta(c), true); toast('Quedó en "Esperando". Cuando te responda, marca ahí cómo le fue.', 4500) }
+function resPregunta(n) { const c = resPon(n, 'consulta'); if (!c) return; enviarTexto(telCot(c), textoConsulta(c), true); toast('Quedó en "Esperando respuesta". Cuando te responda, marca ahí cómo le fue.', 4500) }
 function resPide(n, tipo) { const c = resPon(n, 'pedida'); if (!c) return; enviarTexto(telCot(c), textoResena(c, tipo), true); toast('Reseña pedida. No se le vuelve a insistir.', 4500) }
 function resProblema(n) { resPon(n, 'problema'); casoNuevo(n) }
 function resMarca(n, p, t) { resPon(n, p); toast(t, 4500) }
@@ -79,12 +79,11 @@ function resMas(n) {
   <button class="btn sl" style="color:var(--gris)" onclick="cierraV()">Cerrar</button>`);
 }
 
-// ---------- Inicio ----------
-// Una sola línea con el resumen; al tocarla se abre, con una fila por cliente en tres pestañas.
-// No suma al número rojo de "Pendientes de hoy": ese queda para lo urgente (y calza con el aviso de las 9:00).
-const RES_FILAS = 6, RES_TAB = { hacer: 'Por escribir', espera: 'Esperando', lista: 'Listas' };
+// ---------- Página Reseñas ----------
+// En el menú, con su número (los que toca escribir). En Inicio queda una sola línea que lleva acá y no suma a lo urgente.
+const RES_TAB = { hacer: 'Por escribir', espera: 'Esperando respuesta', lista: 'Listas' };
 const RES_VA = { resuelto: 'hacer', preguntar: 'hacer', sinresp: 'espera', problema: 'espera', espera: 'espera', lista: 'lista' };
-let RESAB = false, RESTAB = '', RESTODO = false;
+let RESTAB = '';
 function resFilas() {
   const V = COTS().filter(esVenta), orden = Object.keys(RES_VA);
   return V.map(c => ({ c, q: resToca(c, V) || (['pedida', 'opino', 'no'].includes(resDe(c).p) && diasA(resDe(c).f) <= RES_VIEJA ? 'lista' : '') })).filter(x => x.q)
@@ -95,26 +94,30 @@ function resFila({ c, q }) {
   const T = { preguntar: () => 'recibió ' + h(pasoF(c)), espera: () => 'preguntaste ' + h(R.f), sinresp: () => 'le escribiste ' + h(R.f) + ' y no responde', problema: () => 'tuvo un problema, falta anotarlo', resuelto: () => 'su problema se resolvió', lista: () => RES_EST[R.p].toLowerCase() + ' ' + h(R.f) }[q]();
   const B = { preguntar: () => bt('Preguntar', `resPregunta(${n})`, 'cwwa'), espera: () => bt('Todo bien', `resPide(${n},'bien')`, 'cwwa') + bt('Problema', `resProblema(${n})`), problema: () => bt('Anotar el caso', `casoNuevo(${n})`, 'pgo'), resuelto: () => bt('Pedir reseña', `resPide(${n},'resuelto')`, 'cwwa'), lista: () => '' };
   B.sinresp = B.espera;
-  return `<div class="rsf${q === 'espera' || q === 'sinresp' ? ' dos' : ''}"><div><b>${esc(nomTit(c.venta.nombre || c.cliente || 'Cliente'))}</b><small>${esc(compraRes(c).replace('tu compra de ', '').replace(' para tu ', ' · '))} · <span${q === 'sinresp' || q === 'problema' ? ' class="al"' : ''}>${T}</span></small></div><div class="acts">${B[q]()}<button class="rsm" onclick="resMas(${n})" aria-label="Más opciones" title="Más opciones">⋯</button></div></div>`;
+  const [que, auto] = compraRes(c).replace('tu compra de ', '').split(' para tu ');
+  return `<div class="rsf"><div class="rsn"><b>${esc(nomTit(c.venta.nombre || c.cliente || 'Cliente'))}</b><small>Orden ${esc(c.venta.orden)}</small></div><div class="rsc"><b>${esc(auto || 'Sin auto')}</b><small>${esc(que)}</small></div><p class="rse${q === 'sinresp' || q === 'problema' ? ' al' : ''}">${T.charAt(0).toUpperCase() + T.slice(1)}</p><div class="acts">${B[q]()}<button class="rsm" onclick="resMas(${n})" aria-label="Más opciones" title="Más opciones">⋯</button></div></div>`;
 }
-function resHTML(F) {
-  const de = k => F.filter(x => RES_VA[x.q] === k), nh = de('hacer').length, ne = de('espera').length, ks = Object.keys(RES_TAB);
-  const res = [nh && `${nh} por escribir`, ne && `${ne} esperando respuesta`].filter(Boolean).join(' · ') || 'Al día';
-  let h = cabSeg('Reseñas de Google', 0, res, RESAB, 'resAbre()');
-  if (RESAB) {
-    const t = RESTAB || (nh ? 'hacer' : ne ? 'espera' : 'lista'), L = de(t), M = RESTODO ? L : L.slice(0, RES_FILAS);
-    h += `<div class="rst">${ks.map(k => `<button class="${k === t ? 'on' : ''}" onclick="resTab('${k}')">${RES_TAB[k]} <b>${de(k).length}</b></button>`).join('')}</div>
-    ${t === 'espera' && L.length ? '<p class="rsa">Cuando te respondan, toca "Todo bien" para mandar el link de Google.</p>' : ''}
-    ${M.map(resFila).join('') || `<p class="rsa">${{ hacer: 'Nadie por escribir hoy.', espera: 'Nadie te debe respuesta.', lista: 'Aquí quedan las de los últimos 30 días.' }[t]}</p>`}
-    ${L.length > M.length ? `<button class="pdm" onclick="RESTODO=true;repintaInicio()">Ver ${L.length - M.length} más</button>` : ''}`;
-  }
-  return `<section class="pd pd-a pd-res">${h}</section>`;
-}
-function resAbre() { RESAB = !RESAB; RESTAB = ''; RESTODO = false; repintaInicio() }
-function resTab(k) { RESTAB = k; RESTODO = false; repintaInicio() }
-{ const _p = pendientes; pendientes = function () { const G = _p(), F = resFilas(); return F.length ? [...G, { c: 'a', t: 'Reseñas de Google', k: 'res', n: 0, L: F, x: '', h: resHTML(F) }] : G } }
+const resDeTab = (F, k) => F.filter(x => RES_VA[x.q] === k);
+PINTA.resenas = () => {
+  const F = resFilas(), n = k => resDeTab(F, k).length, t = RESTAB || (n('hacer') ? 'hacer' : n('espera') ? 'espera' : 'lista'), L = resDeTab(F, t);
+  titulo('RESEÑAS', 'Opiniones en Google');
+  $('view').innerHTML = `<div class="bd vancha"><div class="pfil p3">${Object.keys(RES_TAB).map(k => `<button class="rs-${k}${k === t ? ' on' : ''}" onclick="RESTAB='${k}';PINTA.resenas()"><b>${n(k)}</b>${RES_TAB[k]}</button>`).join('')}</div>
+  <p class="rsa">${{ hacer: `Recibieron su pedido hace ${RES_ESPERA} días o más. Pregúntales cómo les fue.`, espera: 'Cuando te respondan, toca "Todo bien" para mandar el link de Google.', lista: 'Reseñas pedidas o cerradas en los últimos ' + RES_VIEJA + ' días.' }[t]}</p>
+  ${L.length ? `<div class="card rsl">${L.map(resFila).join('')}</div>` : `<p class="empty">${{ hacer: 'Nadie por escribir hoy', espera: 'Nadie te debe respuesta', lista: 'Todavía no hay reseñas pedidas' }[t]}</p>`}</div>`;
+};
+// Menú de la izquierda, bajo Clientes. En el celular se llega por los accesos de Inicio.
+IC.star = '<path d="M12 3.5l2.6 5.4 5.9.8-4.3 4.1 1 5.9-5.2-2.8-5.2 2.8 1-5.9-4.3-4.1 5.9-.8z"/>';
+MENU.splice(MENU.findIndex(m => m[0] === 'clientes') + 1, 0, ['resenas', 'star', 'Reseñas']); TAB.resenas = 'resenas';
+{ const _h = porHacer; porHacer = function (k) { if (k !== 'resenas') return _h(k); const n = resDeTab(resFilas(), 'hacer').length; return [n, n + ' por escribir'] } }
+
+// ---------- Inicio ----------
+{ const _p = pendientes; pendientes = function () { const G = _p(), F = resFilas(), nh = resDeTab(F, 'hacer').length, ne = resDeTab(F, 'espera').length; if (!nh && !ne) return G;
+  const res = [nh && `${nh} por escribir`, ne && `${ne} esperando respuesta`].filter(Boolean).join(' · ');
+  return [...G, { c: 'a', t: 'Reseñas de Google', k: 'res', n: 0, L: F, x: '', h: `<section class="pd pd-a pd-res">${cabSeg('Reseñas de Google', 0, res, false, "RESTAB='';ir('resenas')", 'Ir a Reseñas')}</section>` }] } }
+{ const _i = PINTA.inicio; PINTA.inicio = () => { _i(); const a = document.querySelector('#view .atj'); if (a) a.insertAdjacentHTML('beforeend', `<button onclick="RESTAB='';ir('resenas')">${svg('star', 22)}<span>Reseñas</span>${globo('resenas')}</button>`) } }
 
 // ---------- Ventas ----------
 { const _t = tarjetaChica; tarjetaChica = function (x) { const h = _t(x), c = x.c; if (pasoDe(c) !== 'entregada' || telRes(c).length < 11) return h;
   const i = h.lastIndexOf('</div></div>'), R = resDe(c); return i < 0 ? h : h.slice(0, i) + `<a onclick="resMas(${c.num})">${R.p ? 'Reseña: ' + RES_EST[R.p].toLowerCase() : 'Reseña'}</a>` + h.slice(i) } }
+menus();
 if (VISTA === 'inicio' || VISTA === 'ventas') PINTA[VISTA]();

@@ -50,7 +50,7 @@ function filasPend(g) {
   const ab = PABRE[g.t], L = ab ? g.L : g.L.slice(0, PEND_VER), r = g.L.length - L.length;
   return L.map(filaPend).join('') + (r > 0 || ab ? `<button class="pdm" onclick="PABRE['${g.t}']=${!ab};repintaInicio()">${ab ? 'Ver menos' : `Ver ${r} más`}</button>` : '');
 }
-const cabSeg = (t, n, res, ab, fn) => `<button class="sgh" aria-expanded="${!!ab}" onclick="${fn}"><b>${t}${n ? ` <i>${n}</i>` : ''}</b><span>${res}</span><u>${ab ? 'Cerrar' : 'Ver'}</u></button>`;
+const cabSeg = (t, n, res, ab, fn, ver = 'Ver') => `<button class="sgh" aria-expanded="${!!ab}" onclick="${fn}"><b>${t}${n ? ` <i>${n}</i>` : ''}</b><span>${res}</span><u>${ab ? 'Cerrar' : ver}</u></button>`;
 function resumenSeg(g) {
   const N = g.L.map(x => esc(x.t)), v = g.L.filter(x => /vence (hoy|mañana)/.test(x.s)).length;
   return (v ? `<em>${v} vence${v > 1 ? 'n' : ''} hoy o mañana</em> · ` : '') + N.slice(0, 2).join(', ') + (N.length > 2 ? ` y ${N.length - 2} más` : '');
