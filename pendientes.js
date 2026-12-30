@@ -31,7 +31,7 @@ function pendientes() {
     ['r', 'Por cobrar', 'verPorCobrar()', V.filter(porCobrarHoy).map(c => ({ t: nom(c), m: tot(c), s: sub('Orden ' + c.venta.orden, 'vendida ' + haceDias(diasA(c.venta.fecha)), c.venta.cobroF ? 'le cobraste ' + haceDias(diasA(c.venta.cobroF)) : ''),
       b: (telCot(c) ? bt('Cobrar por WhatsApp', `cobrarWA(${c.num})`, 'cwwa') : '') + bt('Ya me pagó', `marcarPagado(${c.num})`, 'pgo') }))],
     ['n', 'Por comprar al proveedor', "verPaso('comprar')", V.filter(c => pasoDe(c) === 'comprar').map(c => ({ t: nom(c), s: sub('Orden ' + c.venta.orden, piezas(c), faltaTxt(c)), b: bt('Ya la compré', `ponPaso(${c.num},'comprada')`, 'pgo') })), bt('Armar pedido', 'abrePedido()', 'pgr')],
-    ['n', 'Compradas sin entregar', "verPaso('comprada')", V.filter(c => pasoDe(c) === 'comprada').map(c => ({ t: nom(c), s: sub('Orden ' + c.venta.orden, conEnvio(c) ? (c.despacho && c.despacho.tipo) || 'Envío' : 'Retiro', 'comprada ' + haceDias(diasA(pasoF(c))), faltaTxt(c)),
+    ['n', 'Compradas sin entregar', "verPaso('comprada')", V.filter(c => pasoDe(c) === 'comprada').map(c => ({ t: nom(c), s: sub('Orden ' + c.venta.orden, conEnvio(c) ? verTipo(c.despacho && c.despacho.tipo) || 'Envío' : 'Retiro', 'comprada ' + haceDias(diasA(pasoF(c))), faltaTxt(c)),
       b: conEnvio(c) ? bt(llevaNum(c) ? 'Ya la envié' : 'Va en camino', `pideEnvio(${c.num})`, 'pgo') + bt('Etiqueta', `etiqueta(${c.num})`) : bt('Ya la retiró', `ponPaso(${c.num},'entregada')`, 'pgo') }))],
     ['a', 'Enviadas sin confirmar que llegaron', "verPaso('enviada')", V.filter(sinMarcar).map(c => ({ t: nom(c), s: sub('Orden ' + c.venta.orden, 'enviada ' + haceDias(diasA(pasoF(c))), llevaNum(c) && segDe(c.venta) ? 'N° ' + segDe(c.venta) : ''),
       b: bt('Ya la recibió', `ponPaso(${c.num},'entregada')`, 'pgo') + (telCot(c) ? bt('Preguntar por WhatsApp', `preguntaLlego(${c.num})`, 'cwwa') : '') }))],
@@ -39,7 +39,7 @@ function pendientes() {
       b: (c.telefono ? bt('Recordar', `recordar(${c.num})`, 'cwwa') : '') + bt('Abrir', `abrir(${c.num})`) + bt('Perdida', `marcar(${c.num},'Perdida')`) } })],
     ['a', 'Garantías abiertas', "GFIL=GBUS='';ir('casos')", todosCasos().filter(x => x.k.est !== 'listo').sort((x, y) => x.k.fecha < y.k.fecha ? -1 : 1).map(({ c, k }) => ({ t: nom(c), s: sub('Orden ' + c.venta.orden, k.motivo, CASOS[k.est].toLowerCase(), 'abierta ' + haceDias(diasCaso(k))),
       b: k.est === 'revisar' ? bt('Lo vi con el proveedor', `casoProv(${c.num},'${esc(k.id)}')`, 'pgo') : bt('Ya quedó resuelto', `casoCierra(${c.num},'${esc(k.id)}')`, 'pgo') }))],
-    ['a', 'Carros abandonados', "ir('web')", CWNUEVOS().map(c => ({ t: c.nombre || waBonito(c.wa), m: fmt(c.total), s: sub(c.vehiculo, c.comuna), b: bt('Escribir por WhatsApp', `cwEscribir('${esc(c.wa)}')`, 'cwwa') + bt('Descartar', `cwMarcar('${esc(c.wa)}','Descartado')`) }))]
+    ['a', 'Carros abandonados', "ir('web')", CWNUEVOS().map(c => ({ t: c.nombre || waBonito(c.wa), m: fmt(c.total), s: sub(c.vehiculo, verTipo(c.comuna)), b: bt('Escribir por WhatsApp', `cwEscribir('${esc(c.wa)}')`, 'cwwa') + bt('Descartar', `cwMarcar('${esc(c.wa)}','Descartado')`) }))]
   ];
   return G.map(([c, t, ver, L, x]) => ({ c, t, ver, L, x: x || '' })).filter(g => g.L.length);
 }

@@ -48,7 +48,7 @@ function pideEnvio(n) {
   const V = Q.venta, num_ = llevaNum(Q);
   let m = $('etqm'); if (!m) { m = document.createElement('div'); m.id = 'etqm'; document.body.appendChild(m) }
   m.innerHTML = `<div class="etqb"><p class="lab" style="margin-top:0">Orden ${esc(V.orden)} · ${esc(V.nombre || Q.cliente || 'Cliente')}</p>
-   ${num_ ? `<div class="f"><small>N° de seguimiento Blue Express</small><input id="segN" inputmode="numeric" autocomplete="off" placeholder="Ej: 2517495643" value="${esc(segDe(V))}"></div>` : `<p style="margin:0 0 4px">${esExpress(Q) ? 'Domicilio express' : 'Contra entrega'}: no lleva N° de seguimiento.</p>`}
+   ${num_ ? `<div class="f"><small>N° de seguimiento Blue Express</small><input id="segN" inputmode="numeric" autocomplete="off" placeholder="Ej: 2517495643" value="${esc(segDe(V))}"></div>` : `<p style="margin:0 0 4px">${esExpress(Q) ? 'Envío express' : 'Contra entrega'}: no lleva N° de seguimiento.</p>`}
    <button class="btn gr" onclick="marcaEnviada(${n},true)">Guardar y avisar por WhatsApp</button>
    <button class="btn sl" onclick="marcaEnviada(${n},false)">Guardar sin avisar</button>
    <button class="btn sl" style="color:var(--gris)" onclick="$('etqm').remove()">Cancelar</button></div>`;
@@ -114,8 +114,8 @@ function filaVenta({ c, T, p }) {
 const pctGan = T => T.total ? Math.round(T.caja * 100 / T.total) + '%' : '';
 function cuentaGan(c, T, pg, dato) {
   const V = c.venta, menos = n => n ? '− ' + fmt(n) : fmt(0), sin = T.L.filter(l => !l.costo).map(l => tituloCorto(l.titulo).toLowerCase());
-  if (!T.listo) return dato('Total de la venta', fmt(T.total)) + `<p class="vdf"><b>Falta anotar el costo de ${esc(listaY([...sin, T.genv == null ? (esExpress(c) ? 'el repartidor' : 'el envío') : ''].filter(Boolean)))}.</b></p><div class="acts"><button onclick="abrirNum(${c.num});ir('venta')">Anotar costos</button></div>`;
-  return dato('Total de la venta', fmt(T.total)) + dato('Costo de los productos, con IVA', menos(Math.round(T.costo * (1 + IVA() / 100)))) + (conEnvio(c) ? dato(esExpress(c) ? 'Pagaste al repartidor' : 'Envío que pagaste', menos(num(V.envioCosto))) : '') + (T.com ? dato('Comisión del link de pago', menos(T.com)) : '')
+  if (!T.listo) return dato('Total de la venta', fmt(T.total)) + `<p class="vdf"><b>Falta anotar el costo de ${esc(listaY([...sin, T.genv == null ? (esRep(c) ? 'el repartidor' : 'el envío') : ''].filter(Boolean)))}.</b></p><div class="acts"><button onclick="abrirNum(${c.num});ir('venta')">Anotar costos</button></div>`;
+  return dato('Total de la venta', fmt(T.total)) + dato('Costo de los productos, con IVA', menos(Math.round(T.costo * (1 + IVA() / 100)))) + (conEnvio(c) ? dato(esRep(c) ? 'Pagaste al repartidor' : 'Envío que pagaste', menos(num(V.envioCosto))) : '') + (T.com ? dato('Comisión del link de pago', menos(T.com)) : '')
     + dato(pg ? 'Ganancia en caja' : 'Ganarás cuando te pague', `${fmt(T.caja)} <small>${pctGan(T)}</small>`, pg ? 'gn tot' : 'tot')
     + (T.ivaSII > 0 ? dato('IVA a apartar para el SII', menos(T.ivaSII)) + dato(pg ? 'Te queda limpio' : 'Te quedará limpio', fmt(T.gt), 'tot') : '');
 }
@@ -132,7 +132,7 @@ function detalleVenta(c, T, p, falta) {
   const tel = telCot(c), pideRes = p === 'entregada' && telRes(c).length >= 11;
   return `<div class="vfd"><div class="vseg">${ks.map((k, j) => `<div class="${j <= i ? 'x' : ''}"><i></i>${PASOS[k]}${F[k] ? ` <small>${dmy(F[k]).slice(0, 5)}</small>` : ''}</div>`).join('')}</div>
   <div class="vd1"><p class="lab">Productos</p>${T.L.map(l => `<div class="vdp"><div>${esc(tituloCorto(l.titulo))} · ${esc(l.nombre)}<br><b>${esc(l.codigo || 'Sin código')}</b>${l.sku ? ` · <b>${esc(l.sku)}</b>` : ''}</div><span>${fmt(l.precio)}</span></div>`).join('')}${T.env ? `<div class="vdp"><div>Envío cobrado</div><span>${fmt(T.env)}</span></div>` : ''}
-   <p class="lab">Pago y envío</p><div class="vd2">${dato('Pago', esc(V.pago) + (pg ? '' : ' · por cobrar'))}${dato('Entrega', esc(conEnvio(c) ? V.direccion || V.entrega : V.entrega) + (gratis(V) ? ' · envío gratis' : ''))}${dato('Seguimiento', esc(seg), 'sel')}</div></div>
+   <p class="lab">Pago y envío</p><div class="vd2">${dato('Pago', esc(V.pago) + (pg ? '' : ' · por cobrar'))}${dato('Entrega', esc([entTxt(c), conEnvio(c) ? dirSola(V.direccion) : ''].filter(Boolean).join(' · ')) + (gratis(V) ? ' · envío gratis' : ''))}${dato('Seguimiento', esc(seg), 'sel')}</div></div>
   <div class="vd2"><p class="lab">Cómo sale la ganancia</p>${cuentaGan(c, T, pg, dato)}</div>
   <div class="vd3">${tel || pideRes ? `<p class="lab">Cliente</p><div class="acts">${tel ? b(falta.length ? 'Pedir datos por WhatsApp' : 'WhatsApp', `escribir(${n})`, 'cwwa') : ''}${p === 'enviada' ? b('Avisar envío', `mandaSeg(${n})`, 'cwwa') : ''}${pideRes ? b(R.p ? 'Reseña: ' + RES_EST[R.p].toLowerCase() : 'Reseña', `resMas(${n})`) : ''}</div>` : p === 'enviada' ? `<p class="lab">Cliente</p><div class="acts">${b('Avisar envío', `mandaSeg(${n})`, 'cwwa')}</div>` : ''}
    <p class="lab">Documentos</p><div class="acts">${b('Comprobante', `abrirNum(${n});ir('comprobante')`)}${conEnvio(c) ? b('Etiqueta', `etiqueta(${n})`) : ''}${b('Cotización ' + n, `abrir(${n})`)}</div>

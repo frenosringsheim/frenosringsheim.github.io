@@ -80,7 +80,7 @@ function etqExpressHTML(q) {
   const nom = `<small>ENTREGAR A</small><b class="etn">${esc(d.nombre || 'Cliente')}</b>`, alto = d.nota || otro;
   return `<div class="etx" id="qq"><style>${CSS_EXPRESS}</style><div class="et">
   <div class="eth"><img src="img/logo-termico.png"><div><b>ORDEN N° ${esc(V.orden)}</b><small>${dmy(V.fecha)}</small></div></div>
-  <div class="etp">DOMICILIO EXPRESS</div>
+  <div class="etp">ENVÍO EXPRESS</div>
   <div class="etd">${alto ? '' : nom}
    <div class="fila"><div>${alto ? nom : ''}<p class="edir">${esc(p.calle || '—')}</p>${p.comuna ? `<small class="lc">COMUNA</small><b class="com">${esc(p.comuna)}</b>` : ''}<p class="etel">${esc(waBonito(d.tel) || '—')}</p></div>
    ${p.calle ? `<div class="qm"><b>REPARTIDOR:<br>ABRIR EN EL MAPA</b>${qrImg(urlMapa(p), 104)}</div>` : ''}</div>

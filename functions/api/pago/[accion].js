@@ -46,12 +46,12 @@ async function tablaEnvio() {
 }
 // caja = lo que lleva el pedido (TALLAS.caja). null = no se puede calcular.
 async function envioDe(comuna, tabla, caja) {
-  const p = String(comuna || '').replace(/\s*·\s*envío .*$/i, '').split('·').map(x => x.trim());
+  const p = String(comuna || '').replace(/\s*·\s*envío (?!express).*$/i, '').split('·').map(x => x.trim());
   const c = comunaDe(p[0]); if (!c) return null;
-  const tipo = /punto/i.test(p[1] || '') ? 'punto' : /domicilio express/i.test(p[1] || '') ? 'express' : /contra/i.test(p[1] || '') ? 'contra' : 'domicilio';
+  const tipo = /punto/i.test(p[1] || '') ? 'punto' : /(domicilio|env[ií]o) express/i.test(p[1] || '') ? 'express' : /contra/i.test(p[1] || '') ? 'contra' : 'domicilio';
   const E = await (tabla || tablaEnvio());
   if (tipo === 'contra') return (E.contra || []).some(x => { const y = comunaDe(x); return y && y.n === c.n }) ? { valor: Number(E.contraValor) || 0, txt: 'Despacho contra entrega (' + c.n + ')' } : null;
-  if (tipo === 'express') return TALLAS.hayExpress(E, c.n) ? { valor: Number(E.expressValor) || TALLAS.BASE.expressValor, txt: 'Domicilio express (' + c.n + ')' } : null;
+  if (tipo === 'express') return TALLAS.hayExpress(E, c.n) ? { valor: Number(E.expressValor) || TALLAS.BASE.expressValor, txt: 'Envío express (' + c.n + ')' } : null;
   const valor = TALLAS.valor(E, c.r, caja, tipo === 'punto'); if (valor == null) return null;
   return { valor, bultos: caja.bultos, txt: (tipo === 'punto' ? 'Envío a punto Blue Express (' : 'Envío Blue Express a domicilio (') + c.n + ')' + (caja.bultos > 1 ? ' · ' + caja.bultos + ' bultos' : '') };
 }
@@ -87,7 +87,7 @@ async function envioCot(q, tipo, comuna, tabla, caja, completo) {
   const c = comunaDe(comuna); if (!c || !/^(domicilio|punto|express)$/.test(tipo)) return null;
   const d = q.despacho || {}, dc = comunaDe(d.comuna);
   // Express: solo si Charlie lo cotizó, en la comuna cotizada (o en las comunas con express si no puso comuna).
-  if (tipo === 'express') return d.tipo === 'express' && d.valor > 0 && (dc ? dc.n === c.n : TALLAS.hayExpress(await tabla, c.n)) ? { valor: d.valor, txt: 'Despacho a domicilio express (' + c.n + ')', comuna: c.n } : null;
+  if (tipo === 'express') return d.tipo === 'express' && d.valor > 0 && (dc ? dc.n === c.n : TALLAS.hayExpress(await tabla, c.n)) ? { valor: d.valor, txt: 'Envío express (' + c.n + ')', comuna: c.n } : null;
   const cot = dc && dc.n === c.n && d.tipo === tipo && d.valor > 0;
   let e = await envioDe(c.n + ' · ' + tipo, tabla, caja);
   if (cot && !(e && d.auto && !completo && e.valor < d.valor)) e = { bultos: caja.bultos, txt: (tipo === 'punto' ? 'Envío a punto Blue Express (' : 'Envío Blue Express a domicilio (') + c.n + ')', ...e, valor: d.valor };

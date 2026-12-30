@@ -593,7 +593,7 @@ async function guardaPDF() {
 const TIT_PW = { pastillas: 'Pastillas de freno', discos: 'Discos de freno', tambores: 'Tambores de freno', patines: 'Patines de freno', liquido: 'Líquido de frenos' };
 function pwTarjeta(p) {
   return `<div class="res" style="border-left:4px solid #1faa59"><b>${esc(p.id)} · Patente ${esc(p.patente)}</b><span class="chip cW">WEB · ${esc(p.estado)}</span>
-  <small>${esc([p.nombre, p.wa ? waBonito(p.wa) : '', p.comuna, p.vehiculo, dmy(p.fecha) + ' ' + (p.hora || ''), fmt(p.total)].filter(Boolean).join(' · '))}</small>
+  <small>${esc([p.nombre, p.wa ? waBonito(p.wa) : '', verTipo(p.comuna), p.vehiculo, dmy(p.fecha) + ' ' + (p.hora || ''), fmt(p.total)].filter(Boolean).join(' · '))}</small>
   <div style="font-size:13px;color:#33373c;margin-top:4px">${(p.items || []).map(i => `${i.cant} x ${esc(i.nombre)} ${esc(i.marca)} <span style="color:#7a7e84">(${esc(i.cod)})</span>`).join('<br>')}</div>
   <div class="acts">${p.estado === 'Nuevo' ? `<button class="rd" onclick="pwACot('${esc(p.id)}')">Pasar a cotización</button><button onclick="pwMarcar('${esc(p.id)}','Descartado')">Descartar</button>${p.wa ? `<button class="cwwa" onclick="pwEscribir('${esc(p.id)}')">WhatsApp</button>` : ''}` : p.cot ? `<button class="rd" onclick="abrir(${Number(p.cot)})">Ver cotización N° ${Number(p.cot)}</button>` : p.estado === 'Descartado' ? `<button onclick="pwMarcar('${esc(p.id)}','Nuevo')">Reabrir</button>` : ''}<button class="del" onclick="pwEliminar('${esc(p.id)}')">Eliminar</button></div></div>`;
 }
@@ -644,7 +644,7 @@ function msgCarro(c) {
 function cwTarjeta(c) {
   const id = esc(c.wa);
   return `<div class="res" style="border-left:4px solid #e08a00"><b>${esc(c.nombre || 'Cliente sin nombre')} · ${esc(waBonito(c.wa))}</b><span class="chip cA">CARRO · ${esc(c.estado === 'Escrito' ? 'Ya le escribiste' : c.estado === 'Cotizado' ? 'Cotizado' : 'Sin confirmar')}</span>
-  <small>${esc([c.comuna, c.patente ? 'Patente ' + c.patente : '', c.vehiculo, 'Última vez ' + dmy(c.fecha) + ' ' + (c.hora || ''), fmt(c.total)].filter(Boolean).join(' · '))}</small>
+  <small>${esc([verTipo(c.comuna), c.patente ? 'Patente ' + c.patente : '', c.vehiculo, 'Última vez ' + dmy(c.fecha) + ' ' + (c.hora || ''), fmt(c.total)].filter(Boolean).join(' · '))}</small>
   <div style="font-size:13px;color:#33373c;margin-top:4px">${(c.items || []).map(i => `${i.cant} x ${esc(i.nombre)} ${esc(i.marca)} <span style="color:#7a7e84">(${esc(i.cod)})</span>`).join('<br>')}</div>
   <div class="acts"><button class="cwwa" onclick="cwEscribir('${id}')">Escribir por WhatsApp</button>${c.cot ? `<button class="rd" onclick="abrir(${Number(c.cot)})">Ver cotización N° ${Number(c.cot)}</button>` : `<button class="rd" onclick="cwACot('${id}')">Pasar a cotización</button>`}<button onclick="cwMarcar('${id}','Descartado')">Descartar</button></div></div>`;
 }
@@ -662,8 +662,8 @@ function cwACot(wa) {
   ir('editar'); toast('Carro de ' + (c.nombre || waBonito(c.wa)) + ' listo para revisar. Completa los datos y presiona LISTO.', 6000);
 }
 // La tienda manda la comuna así: "Maipú · Punto Blue Express · envío $2.990". El valor pasa al despacho de la cotización.
-function envioWeb(c) { c = String(c || ''); const m = c.match(/envío \$([\d.]+)/i); const p = c.replace(/\s*·\s*envío .*$/i, '').split('·').map(x => x.trim());
-  const tipo = /punto/i.test(p[1] || '') ? 'Punto Blue Express' : /domicilio express/i.test(p[1] || '') ? 'Domicilio express' : /contra/i.test(p[1] || '') ? 'Contra entrega' : p[1] ? 'A domicilio' : '';
+function envioWeb(c) { c = String(c || ''); const m = c.match(/envío \$([\d.]+)/i); const p = c.replace(/\s*·\s*envío (?!express).*$/i, '').split('·').map(x => x.trim());
+  const tipo = /punto/i.test(p[1] || '') ? 'Punto Blue Express' : /(domicilio|env[ií]o) express/i.test(p[1] || '') ? 'Domicilio express' : /contra/i.test(p[1] || '') ? 'Contra entrega' : p[1] ? 'A domicilio' : '';
   return { tipo, calle: '', comuna: p[0] || '', ciudad: '', direccion: p[0] || '', valor: m ? +m[1].replace(/\./g, '') : 0, ...(/llega \d\d-\d\d/.test(c) ? { promesa: /llega (\d\d-\d\d)/.exec(c)[1] } : {}) } }
 // Pestaña "Tienda web": pedidos y carros abandonados juntos. Un pedido ya cotizado vive en Cotizaciones o Ventas: aquí no se repite.
 PINTA.web = () => {
@@ -746,10 +746,10 @@ function pintaEnv() {
   <p class="hint" style="text-align:left;margin-top:0">${E.contra.length ? `Marcadas: <b>${E.contra.length}</b>. En esas comunas el carro ofrece "Contra entrega".` : 'Ninguna comuna marcada: el carro no ofrece contra entrega.'} Toca una comuna para marcarla o quitarla.</p>
   <div class="chs">${ENV_RM.map((c, i) => `<button class="${E.contra.includes(c) ? 'on' : ''}" onclick="envTog(${i})">${esc(c)}</button>`).join('')}</div>
   <div class="f" style="margin-top:8px"><small>Valor del despacho contra entrega ($, 0 = gratis)</small><input inputmode="numeric" value="${esc(fmt(E.contraValor || 0))}" oninput="EE.contraValor=num(this.value)"></div>
-  <p class="lab">Domicilio express</p>
+  <p class="lab">Envío express</p>
   <p class="hint" style="text-align:left;margin-top:0">${E.express.length ? `Marcadas: <b>${E.express.length}</b> (${esc(E.express.join(', '))}).` : 'Ninguna comuna marcada: no se ofrece express.'} En esas comunas sale en el carro de la tienda y al cotizar, siempre pagado antes. La tienda promete entrega en menos de 24 horas hábiles desde que se confirma el pago y muestra la fecha: pagando antes de las 14:00 llega el siguiente día hábil.</p>
   <div class="chs">${ENV_RM.map((c, i) => `<button class="${E.express.includes(c) ? 'on' : ''}" onclick="envTog(${i},'express')">${esc(c)}</button>`).join('')}</div>
-  <div class="f" style="margin-top:8px"><small>Valor del domicilio express ($)</small><input inputmode="numeric" value="${esc(fmt(E.expressValor || 0))}" oninput="EE.expressValor=num(this.value)"></div>
+  <div class="f" style="margin-top:8px"><small>Valor del envío express ($)</small><input inputmode="numeric" value="${esc(fmt(E.expressValor || 0))}" oninput="EE.expressValor=num(this.value)"></div>
   ${TW.envio && TW.envio.actualizado ? `<p class="hint" style="text-align:left">Última vez guardado: ${esc(TW.envio.actualizado)}.</p>` : ''}
   <button class="btn red" id="env_g" onclick="guardaEnv()">GUARDAR PRECIOS DE ENVÍO</button>`;
 }
@@ -757,7 +757,7 @@ function envTog(i, lista = 'contra') { const c = ENV_RM[i], a = EE[lista], k = a
 async function guardaEnv() {
   const E = EE;
   if (Object.values(E.blue).some(r => [...r.d, ...r.p].some(v => !(v > 0)))) return toast('Falta una tarifa de Blue Express');
-  if (!(E.expressValor > 0)) return toast('Falta el valor del domicilio express');
+  if (!(E.expressValor > 0)) return toast('Falta el valor del envío express');
   const b = $('env_g'); b.disabled = true; b.textContent = 'Guardando…';
   try {
     TW.envio = await apiT('guardarEnvioWeb', { blue: E.blue, embalaje: E.embalaje || 0, contra: E.contra, contraValor: E.contraValor || 0, express: E.express, expressValor: E.expressValor });
