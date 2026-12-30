@@ -459,13 +459,14 @@ function envUsar(){Q.despacho.auto=true;Q.despacho.valor=0;envCalc()}
 function precioWeb(r,dto,tipo){const p=Number(r.precio)||0,D=typeof DTO==='function'?DTO():{activo:false};
  if(p&&typeof dtoAplica==='function'&&dtoAplica(Object.assign({},r,{dto:!!dto}),tipo,D)){const n=Math.round(p*(1-D.pct/100)/10)*10;if(n>0&&n<p)return {precio:n,pct:D.pct}}
  return {precio:p,pct:0}}
-// Líquido de frenos: en el carro de la tienda baja otro 10% si va con pastillas. Los dos litros ATE no están en Inventario: viven en la tienda (catalogo-extra.json).
-// Si cambia su precio allá, hay que cambiarlo aquí. Si algún día se agregan a Inventario, manda Inventario.
+// Líquido de frenos: en el carro de la tienda baja otro 10% si va con pastillas. El precio de los litros ATE sale de Inventario (SKU ATE-SL6 y ATE-SL).
+// Los valores de aquí son solo respaldo, por si la planilla aún no baja.
 const LIQ_DTO=10,LIQ_ATE={'ATE-SL6':15500,'ATE-SL':10000};
+const ateInv=c=>{const r=typeof TW!=='undefined'&&(TW.inventario||[]).find(x=>x.sku===c);return r&&Number(r.precio)||LIQ_ATE[c]};
 const esPast=g=>g.tipo==='pastillas'||/pastill/i.test(g.titulo||'');
 function esLiq(o,g){return !!g&&(g.tipo==='liquido'||(!esPast(g)&&/LIQUIDO|DOT ?[345]|\bATE-SL/.test(norm([g.titulo,o.nombre,o.codigo].join(' ')))))}
 function ateDe(o,g){const t=norm([g.titulo,o.nombre,o.codigo,o.sku,o.descripcion].join(' '));
- if(!/\bATE\b/.test(t)||/\b(250|500) ?(ML|CC)\b|\b[0O][.,]5 ?L|\b(5|20) ?L(T|TS|ITROS)?\b/.test(t))return 0;return /\bSL[ .-]?6\b/.test(t)?LIQ_ATE['ATE-SL6']:/\bSL\b/.test(t)?LIQ_ATE['ATE-SL']:0}
+ if(!/\bATE\b/.test(t)||/\b(250|500) ?(ML|CC)\b|\b[0O][.,]5 ?L|\b(5|20) ?L(T|TS|ITROS)?\b/.test(t))return 0;return /\bSL[ .-]?6\b/.test(t)?ateInv('ATE-SL6'):/\bSL\b/.test(t)?ateInv('ATE-SL'):0}
 function precioLiq(unit,cant,G){const baja=G.some(g=>esPast(g)&&g.opciones.some(o=>num(o.precio)));return {precio:(baja?Math.round(unit*(1-LIQ_DTO/100)):unit)*cant,normal:unit*cant,pct:baja?LIQ_DTO:0,liq:true}}
 // Al agregar o quitar pastillas, el líquido que tenía el precio de la tienda pasa al que corresponde. Si escribiste otro precio, no se toca. Vacío, se completa.
 function ponLiq(){if(!Q||(Q.venta&&Q.venta.orden)||(typeof pagadaWeb==='function'&&pagadaWeb(Q)))return;
