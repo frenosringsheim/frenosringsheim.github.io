@@ -19,6 +19,18 @@ const sinMarcar = c => pasoDe(c) === 'enviada' && diasA(pasoF(c)) >= (llevaNum(c
 const venceYa = c => !!c.valida && c.valida <= masDias(hoyISO(), 1);
 const porSeguir = c => estadoDe(c) === 'Abierta' && (sinResp(c) || venceYa(c)) && !(c.seguidoF && diasA(c.seguidoF) < DIAS_SEG);
 
+// Pedidos de la tienda: los pagados van primero. El monto lleva el envío; si ya pagó, es lo que pagó.
+const pedOrden = () => { const L = PWNUEVOS(), pg = p => !!pagoPed(p); return [...L.filter(pg), ...L.filter(p => !pg(p))] };
+const waPed = p => String(p.wa || '').replace(/\D/g, '').slice(-9);
+function pedPago(p) {
+  const pg = pagoPed(p), envio = envioWeb(p.comuna), rep = repetidos(p), otros = PWNUEVOS().filter(x => x.id !== p.id && waPed(p) && waPed(x) === waPed(p));
+  const ids = L => listaY(L.map(x => x.id)), pagados = otros.filter(x => pagoPed(x)), sin = otros.filter(x => !pagoPed(x)), igual = L => L.some(x => rep.includes(x));
+  const nota = pg ? (pagados.length ? `<b>Ojo: también pagó ${ids(pagados)}.</b> Confirma si quiere los dos.` : sin.length ? `<b>Tiene otro pedido sin pagar: ${ids(sin)}.</b> ${igual(sin) ? 'Parece repetido: despacha solo este.' : 'Pregúntale si también lo quiere.'}` : '')
+    : pagados.length ? `<b>Este cliente ya pagó el ${ids(pagados)}.</b> ${igual(pagados) ? 'Este parece repetido: no lo despaches sin confirmar.' : 'Este no está pagado.'}` : otros.length ? `<b>Tiene otro pedido sin pagar: ${ids(otros)}.</b>` : '';
+  return { m: fmt(pg ? pg.monto : p.total + envio.valor), pg: !!pg, k: pg ? '<i class="chip cV">PAGADO</i>' : `<i class="chip cP">${envio.tipo === 'Contra entrega' ? 'Paga al recibir' : 'Sin pagar'}</i>`, n: nota,
+    mt: envio.valor ? 'con envío' : '' };
+}
+
 function pendientes() {
   const C = COTS(), V = C.filter(esVenta).sort((a, b) => a.venta.orden - b.venta.orden);
   const bt = (t, fn, c = '') => `<button class="${c}" onclick="${fn}">${t}</button>`;
@@ -26,7 +38,7 @@ function pendientes() {
   const sub = (...x) => x.map(y => String(y || '').trim()).filter(Boolean).join(' · ');
   const piezas = c => lineasVenta(c).map(l => sub(tituloCorto(l.titulo), l.codigo)).join(', ');
   const G = [
-    ['r', 'Pedidos nuevos de la tienda', "ir('web')", PWNUEVOS().map(p => ({ t: p.nombre || p.id, m: fmt(p.total), s: sub(p.id, p.vehiculo, (p.comuna || '').split('·')[0]),
+    ['r', 'Pedidos nuevos de la tienda', "ir('web')", pedOrden().map(p => ({ ...pedPago(p), t: p.nombre || p.id, s: sub(p.id, p.vehiculo, (p.comuna || '').split('·')[0]),
       b: bt('Pasar a cotización', `pwACot('${esc(p.id)}')`, 'pgo') + (p.wa ? bt('WhatsApp', `pwEscribir('${esc(p.id)}')`, 'cwwa') : '') }))],
     ['r', 'Por cobrar', 'verPorCobrar()', V.filter(porCobrarHoy).map(c => ({ t: nom(c), m: tot(c), s: sub('Orden ' + c.venta.orden, 'vendida ' + haceDias(diasA(c.venta.fecha)), c.venta.cobroF ? 'le cobraste ' + haceDias(diasA(c.venta.cobroF)) : ''),
       b: (telCot(c) ? bt('Cobrar por WhatsApp', `cobrarWA(${c.num})`, 'cwwa') : '') + bt('Ya me pagó', `marcarPagado(${c.num})`, 'pgo') }))],
@@ -45,7 +57,7 @@ function pendientes() {
 }
 // Dos bloques: "Hacer hoy" (rojo y naranjo) siempre a la vista, y "Para seguir" (amarillo) en una línea por tema que se abre al tocarla.
 let SEGAB = {}; // temas abiertos de "Para seguir"
-const filaPend = x => `<div class="pdl"><div class="pdt"><b>${esc(x.t)}</b>${x.m ? `<b>${x.m}</b>` : ''}</div><small>${esc(x.s)}</small><div class="acts">${x.b}</div></div>`;
+const filaPend = x => `<div class="pdl${x.pg ? ' pdp' : ''}"><div class="pdt"><b>${esc(x.t)}${x.k || ''}</b>${x.m ? `<b>${x.m}${x.mt ? `<small>${x.mt}</small>` : ''}</b>` : ''}</div><small>${esc(x.s)}</small>${x.n ? `<div class="vwrep pdn">${x.n}</div>` : ''}<div class="acts">${x.b}</div></div>`;
 function filasPend(g) {
   const ab = PABRE[g.t], L = ab ? g.L : g.L.slice(0, PEND_VER), r = g.L.length - L.length;
   return L.map(filaPend).join('') + (r > 0 || ab ? `<button class="pdm" onclick="PABRE['${g.t}']=${!ab};repintaInicio()">${ab ? 'Ver menos' : `Ver ${r} más`}</button>` : '');
