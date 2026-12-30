@@ -7,7 +7,7 @@
 // =====================================================================
 const MESES_CAMBIO = { pastillas: 18, patines: 30, discos: 36, tambores: 48, liquido: 24 };
 const DIAS_PRONTO = 30; // cuántos días antes se empieza a mostrar
-let CBUS = '', CFIL = '', CLI = null, CLIS = [];
+let CBUS = '', CFIL = '', CORD = '', CMAX = 50, CLI = null, CLIS = [];
 
 // ---------- Juntar por persona ----------
 const limpio = s => String(s ?? '').replace(/\s+/g, ' ').trim();
@@ -71,33 +71,48 @@ const nomCli = x => x.nombre || (x.pats.size ? 'Patente ' + [...x.pats][0] : x.t
 const pilaDe = x => { const n = x.nombre.split(' ')[0]; return n.charAt(0).toUpperCase() + n.slice(1).toLowerCase() };
 const mesAnio = iso => iso ? mesTxt(iso.slice(0, 7)) : '';
 
-// ---------- Pantalla Clientes ----------
-const FCLI = [['toca', 'Les toca cambio', x => x.toca.length], ['compra', 'Compraron', x => x.ventas.length], ['cotiza', 'Solo cotizaron', x => !x.ventas.length]];
+// ---------- Pantalla Clientes: una lista, una fila por cliente ----------
+const FCLI = [['', 'Todos', () => true], ['toca', 'Les toca cambio', x => x.toca.length], ['compra', 'Compraron', x => x.ventas.length], ['cotiza', 'Solo cotizaron', x => !x.ventas.length]];
+const OCLI = { '': 'Más recientes', nombre: 'Nombre (A a Z)', total: 'Más han comprado' };
+// Solo para mostrar: "EMILIO CEBRA" y "rodrigo godoy" se ven parejos. Lo guardado no cambia.
+const nomLindo = n => n !== n.toUpperCase() && n !== n.toLowerCase() ? n : n.toLowerCase().replace(/(^|[\s.'-])(\p{L})/gu, (m, a, l) => a + l.toUpperCase()).replace(/ (De|Del|La|Las|Los|Y)(?= )/g, m => m.toLowerCase());
+const telLindo = x => { const m = /^569(\d{4})(\d{4})$/.exec(x.tel); return m ? `+56 9 ${m[1]} ${m[2]}` : x.telTxt };
 PINTA.clientes = () => {
-  CLIS = clientes();
+  CLIS = clientes(); CMAX = 50;
   titulo('CLIENTES', CLIS.length + ' en total');
-  $('view').innerHTML = `<div class="bd vancha"><input class="search" placeholder="Buscar nombre, teléfono, patente, auto o código" value="${esc(CBUS)}" oninput="CBUS=this.value;pintaClientes()"><div id="cl"></div></div>`;
+  $('view').innerHTML = `<div class="bd vancha"><div class="clb"><input class="search" placeholder="Buscar nombre, teléfono, patente, auto o código" value="${esc(CBUS)}" oninput="CBUS=this.value;CMAX=50;pintaClientes()"><div class="clf" id="clf"></div></div><div id="cl"></div></div>`;
   pintaClientes();
 };
+const ordenCli = k => { CORD = k; CMAX = 50; pintaClientes() };
+function pintaClientes() {
+  const el = $('cl'); if (!el) return;
+  const b = norm(CBUS.trim()), L = CLIS.filter(x => !b || buscaCli(x, b)), F = L.filter(FCLI.find(f => f[0] === CFIL)[2]);
+  if (!CORD) F.sort((a, b) => a.ult < b.ult ? 1 : a.ult > b.ult ? -1 : 0);
+  if (CORD === 'nombre') F.sort((a, b) => !a.nombre - !b.nombre || a.nombre.localeCompare(b.nombre, 'es', { sensitivity: 'base' }));
+  if (CORD === 'total') F.sort((a, b) => b.total - a.total);
+  $('clf').innerHTML = FCLI.map(([k, t, va]) => `<button class="${k ? 'c-' + k : ''}${CFIL === k ? ' on' : ''}" onclick="CFIL='${k}';CMAX=50;pintaClientes()">${t} <b>${L.filter(va).length}</b></button>`).join('');
+  const cab = (k, t) => `<a class="${CORD === k ? 'on' : ''}" onclick="ordenCli('${k}')">${t}${CORD === k ? ' ↓' : ''}</a>`;
+  el.innerHTML = F.length ? `<label class="clo">Ordenar por <select onchange="ordenCli(this.value)">${Object.entries(OCLI).map(([k, t]) => `<option value="${k}"${CORD === k ? ' selected' : ''}>${t}</option>`).join('')}</select></label>
+  <div class="card cll"><div class="clr clh">${cab('nombre', 'Cliente')}<span>Auto</span><span>Patente</span>${cab('', 'Último movimiento')}${cab('total', 'Ha comprado')}<span></span></div>${F.slice(0, CMAX).map(filaCli).join('')}
+  ${F.length > CMAX ? `<button class="pdm" onclick="CMAX+=50;pintaClientes()">Ver más clientes (quedan ${F.length - CMAX})</button>` : ''}</div>` : `<p class="empty">${b ? 'No hay coincidencias' : CFIL === 'toca' ? 'A nadie le toca cambio todavía' : 'No hay clientes aquí'}</p>`;
+}
+function filaCli(x) {
+  const a = x.autos[0], mas = x.autos.length - 1, n = x.ventas.length, tel = telLindo(x);
+  const compro = x.ventas.some(c => String(c.venta.fecha || c.fecha || '').slice(0, 10) === x.ult);
+  return `<div class="clr${x.toca.length ? ' toca' : ''}" onclick="verCli(${x.id})">
+   <div class="cln"><b${x.nombre ? '' : ' class="sn"'}>${x.nombre ? esc(nomLindo(x.nombre)) : 'Sin nombre'}</b><small>${esc(tel || 'Sin teléfono')}</small>${x.toca.length ? '<span class="chip cX">Le toca cambio</span>' : ''}</div>
+   <div class="cla"><span>${esc(a && a.txt || 'Sin auto anotado')}</span>${a && a.pat ? `<em> · ${a.pat}</em>` : ''}${mas > 0 ? `<small>y ${mas} auto${mas > 1 ? 's' : ''} más</small>` : ''}</div>
+   <div class="clp">${a && a.pat || ''}</div>
+   <div class="clu"><span>${dmy(x.ult)}</span><small>${compro ? 'Compró' : 'Cotizó'}</small></div>
+   <div class="clt">${n ? `<b>${fmt(x.total)}</b><small>${n} compra${n > 1 ? 's' : ''}</small>` : '<small>Sin compras</small>'}</div>
+   <div class="acts" onclick="event.stopPropagation()"><button class="rd" onclick="cotizarA(${x.id})">Cotizar</button>${x.tel ? `<button class="wa" onclick="escribirCli(${x.id})">WhatsApp</button>` : ''}<button class="vf" onclick="verCli(${x.id})">Ver ficha</button></div></div>`;
+}
 function buscaCli(x, b) {
   const d = b.replace(/[\s.+-]/g, '');
   if (/^\d{4,}$/.test(d) && x.tel.includes(d)) return true;
   if (d.length >= 4 && [...x.pats].some(p => d.startsWith(p) || p.startsWith(d))) return true;
   const t = norm([x.nombre, x.correo, ...x.cots.flatMap(c => [c.num, autoTxt(c), c.vehiculo.patente, ...(esVenta(c) ? [c.venta.orden, ...lineasVenta(c).flatMap(l => [l.codigo, l.sku])] : [])])].join(' '));
   return b.split(/\s+/).every(w => t.includes(w));
-}
-function pintaClientes() {
-  const el = $('cl'); if (!el) return;
-  const b = norm(CBUS.trim()), L = CLIS.filter(x => !b || buscaCli(x, b)), fil = FCLI.find(f => f[0] === CFIL), F = fil ? L.filter(fil[2]) : L;
-  el.innerHTML = `<div class="pfil p3">${FCLI.map(([k, t, va]) => `<button class="c-${k}${CFIL === k ? ' on' : ''}" onclick="CFIL=CFIL==='${k}'?'':'${k}';pintaClientes()"><b>${L.filter(va).length}</b>${t}</button>`).join('')}</div>
-  ${F.length ? `<div class="vgrid cgrid">${F.map(tarjetaCli).join('')}</div>` : `<p class="empty">${b ? 'No hay coincidencias' : CFIL === 'toca' ? 'A nadie le toca cambio todavía' : 'No hay clientes aquí'}</p>`}`;
-}
-function tarjetaCli(x) {
-  return `<div class="vt ct${x.toca.length ? ' c-toca' : ''}"><a class="ctn" onclick="verCli(${x.id})"><b class="vnom">${esc(nomCli(x))}</b>${x.toca.length ? '<span class="est">Le toca cambio</span>' : ''}
-   ${x.nombre && x.telTxt ? `<small>${esc(x.telTxt)}</small>` : ''}
-   ${x.autos.slice(0, 3).map(a => `<small><b>${esc(a.txt || 'Auto sin datos')}</b>${a.pat ? ' · ' + a.pat : ''}</small>`).join('')}${x.autos.length > 3 ? `<small>y ${x.autos.length - 3} autos más</small>` : ''}
-   <small class="cres">${x.ventas.length ? `${x.ventas.length} compra${x.ventas.length > 1 ? 's' : ''} · ${fmt(x.total)}` : `${x.cots.length} cotización${x.cots.length > 1 ? 'es' : ''}, sin compras`} · ${dmy(x.ult)}</small></a>
-   <div class="acts"><button class="rd" onclick="cotizarA(${x.id})">Cotizar</button>${x.tel ? `<button class="cwwa" onclick="escribirCli(${x.id})">WhatsApp</button>` : ''}<button onclick="verCli(${x.id})">Ver ficha</button></div></div>`;
 }
 
 // ---------- Ficha del cliente ----------
