@@ -38,9 +38,11 @@ function resToca(c, V) {
 }
 
 // ---------- Mensajes ----------
-const nomRes = c => { const n = limpio(c.venta.nombre || c.cliente).split(' ')[0]; return n ? ' ' + n : '' };
+// "JAIME" o "virtus" se escriben Jaime y Virtus; los nombres ya bien escritos no cambian.
+const nomTit = t => limpio(t).split(' ').map(w => w === w.toUpperCase() || w === w.toLowerCase() ? w.charAt(0).toUpperCase() + w.slice(1).toLowerCase() : w).join(' ');
+const nomRes = c => { const n = nomTit(c.venta.nombre || c.cliente).split(' ')[0]; return n ? ' ' + n : '' };
 function compraRes(c) { // solo lo que compró, no todo lo cotizado
-  const s = c.venta.sel || [], g = c.grupos.filter((x, i) => s[i] != null && s[i] !== -1), { que, autoT } = queCot(Object.assign({}, c, { grupos: g.length ? g : c.grupos }));
+  const s = c.venta.sel || [], g = c.grupos.filter((x, i) => s[i] != null && s[i] !== -1), { que, autoT } = queCot(Object.assign({}, c, { grupos: g.length ? g : c.grupos, vehiculo: Object.assign({}, c.vehiculo, { modelo: c.vehiculo.modelo ? limpio(c.vehiculo.modelo).replace(/^./, x => x.toUpperCase()) : '' }) }));
   return `tu compra de ${que}${autoT}`;
 }
 const textoConsulta = c => `Hola${nomRes(c)}, te escribe Frenos Ringsheim. ¿Cómo te fue con ${compraRes(c)}? ¿Te quedó todo bien?\n\nSi tienes alguna duda o algo no calzó, respóndeme por aquí y lo vemos.`;
@@ -58,7 +60,7 @@ function resPon(n, p) {
   guardar('cot/' + n, c); if (Q && Q.num === n) Q = copia(c);
   cierraV(); if (VISTA === 'ventas') pintaVentas(); return c;
 }
-function resPregunta(n) { const c = resPon(n, 'consulta'); if (!c) return; enviarTexto(telCot(c), textoConsulta(c), true); toast('Cuando te responda, marca aquí cómo le fue', 4500) }
+function resPregunta(n) { const c = resPon(n, 'consulta'); if (!c) return; enviarTexto(telCot(c), textoConsulta(c), true); toast('Quedó en "Esperando". Cuando te responda, marca ahí cómo le fue.', 4500) }
 function resPide(n, tipo) { const c = resPon(n, 'pedida'); if (!c) return; enviarTexto(telCot(c), textoResena(c, tipo), true); toast('Reseña pedida. No se le vuelve a insistir.', 4500) }
 function resProblema(n) { resPon(n, 'problema'); casoNuevo(n) }
 function resMarca(n, p, t) { resPon(n, p); toast(t, 4500) }
@@ -70,30 +72,47 @@ function resMas(n) {
   const pide = R.p === 'consulta' ? 'bien' : R.p === 'problema' ? 'resuelto' : 'igual', fin = ['pedida', 'opino', 'no'].includes(R.p);
   ventana(`${cabV(c)}<p style="margin:0 0 4px"><b>Reseña de Google.</b> ${R.p ? `${RES_EST[R.p]} · ${dmy(R.f)}` : 'Todavía no le preguntas.'}</p>
   ${ab ? '<p class="hint" style="text-align:left">Tiene una garantía abierta. Resuélvela antes de pedirle la reseña.</p>' : ''}
-  ${fin || ab ? '' : (R.p === 'consulta' || R.p === 'problema' ? '' : b('Preguntar cómo le fue', `resPregunta(${n})`, 'gr')) + (R.p ? b('Pedir la reseña', `resPide(${n},'${pide}')`, 'gr') : '')}
-  ${R.p === 'consulta' ? b('Aún no los instala', `resMarca(${n},'instala','Anotado: te lo recuerdo en ${RES_INSTALA} días')`) + b('Tuvo un problema', `resProblema(${n})`) : ''}
+  ${fin || ab ? '' : (R.p === 'consulta' || R.p === 'problema' ? '' : b('Preguntar cómo le fue', `resPregunta(${n})`, 'gr')) + (R.p ? b(R.p === 'consulta' ? 'Está todo bien: pedir la reseña' : 'Pedir la reseña', `resPide(${n},'${pide}')`, 'gr') : '')}
+  ${R.p === 'consulta' ? b('No contestó: pedirla igual', `resPide(${n},'igual')`) + b('Aún no los instala', `resMarca(${n},'instala','Anotado: te lo recuerdo en ${RES_INSTALA} días')`) + b('Tuvo un problema', `resProblema(${n})`) : ''}
   ${fin ? '' : b('Ya dejó su reseña', `resMarca(${n},'opino','Anotado: no se le vuelve a pedir')`) + b('No pedirle', `resMarca(${n},'no','Listo, no se le pedirá')`)}
   ${R.p ? b('Empezar de nuevo', `resMarca(${n},'','Quedó como al principio')`) : ''}
   <button class="btn sl" style="color:var(--gris)" onclick="cierraV()">Cerrar</button>`);
 }
 
 // ---------- Inicio ----------
-function resGrupo() {
-  const V = COTS().filter(esVenta), bt = (t, fn, c = '') => `<button class="${c}" onclick="${fn}">${t}</button>`;
-  const orden = ['resuelto', 'preguntar', 'sinresp', 'problema', 'espera'];
-  const L = V.map(c => ({ c, q: resToca(c, V) })).filter(x => x.q).sort((a, b) => orden.indexOf(a.q) - orden.indexOf(b.q) || a.c.venta.orden - b.c.venta.orden);
-  const T = { preguntar: c => 'recibió ' + haceDias(diasA(pasoF(c))), espera: c => 'le preguntaste ' + haceDias(diasA(resDe(c).f)) + ' · ¿qué te respondió?', sinresp: c => 'le preguntaste ' + haceDias(diasA(resDe(c).f)) + ' y no has marcado respuesta', problema: () => 'tuvo un problema · falta anotar el caso', resuelto: () => 'su problema ya se resolvió' };
-  const B = {
-    preguntar: n => bt('Preguntar cómo le fue', `resPregunta(${n})`, 'cwwa'),
-    espera: n => bt('Todo bien: pedir reseña', `resPide(${n},'bien')`, 'cwwa') + bt('Tuvo un problema', `resProblema(${n})`),
-    sinresp: n => bt('Todo bien: pedir reseña', `resPide(${n},'bien')`, 'cwwa') + bt('No contestó: pedir igual', `resPide(${n},'igual')`) + bt('Tuvo un problema', `resProblema(${n})`),
-    problema: n => bt('Anotar el caso', `casoNuevo(${n})`, 'pgo') + bt('Ya se resolvió: pedir reseña', `resPide(${n},'resuelto')`, 'cwwa'),
-    resuelto: n => bt('Pedir reseña', `resPide(${n},'resuelto')`, 'cwwa') };
-  // Las que esperan respuesta se ven, pero no suman al número: ahí no hay nada que hacer todavía.
-  return { c: 'a', t: 'Reseñas de Google', ver: "FPASO='entregada';VBUS='';ir('ventas')", x: '', k: 'res', n: L.filter(x => x.q !== 'espera').length,
-    L: L.map(({ c, q }) => ({ t: c.venta.nombre || c.cliente || 'Cliente', s: ['Orden ' + c.venta.orden, compraRes(c).replace('tu compra de ', '').replace(' para tu ', ' · '), T[q](c)].join(' · '), b: B[q](c.num) + bt('Más', `resMas(${c.num})`) })) };
+// Una sola línea con el resumen; al tocarla se abre, con una fila por cliente en tres pestañas.
+// No suma al número rojo de "Pendientes de hoy": ese queda para lo urgente (y calza con el aviso de las 9:00).
+const RES_FILAS = 6, RES_TAB = { hacer: 'Por escribir', espera: 'Esperando', lista: 'Listas' };
+const RES_VA = { resuelto: 'hacer', preguntar: 'hacer', sinresp: 'espera', problema: 'espera', espera: 'espera', lista: 'lista' };
+let RESAB = false, RESTAB = '', RESTODO = false;
+function resFilas() {
+  const V = COTS().filter(esVenta), orden = Object.keys(RES_VA);
+  return V.map(c => ({ c, q: resToca(c, V) || (['pedida', 'opino', 'no'].includes(resDe(c).p) && diasA(resDe(c).f) <= RES_VIEJA ? 'lista' : '') })).filter(x => x.q)
+    .sort((a, b) => orden.indexOf(a.q) - orden.indexOf(b.q) || (a.q === 'lista' ? (resDe(a.c).f < resDe(b.c).f ? 1 : -1) : a.c.venta.orden - b.c.venta.orden));
 }
-{ const _p = pendientes; pendientes = function () { const G = _p(), g = resGrupo(); return g.L.length ? [...G, g] : G } }
+function resFila({ c, q }) {
+  const n = c.num, R = resDe(c), h = f => haceDias(diasA(f)), bt = (t, fn, k = '') => `<button class="${k}" onclick="${fn}">${t}</button>`;
+  const T = { preguntar: () => 'recibió ' + h(pasoF(c)), espera: () => 'preguntaste ' + h(R.f), sinresp: () => 'le escribiste ' + h(R.f) + ' y no responde', problema: () => 'tuvo un problema, falta anotarlo', resuelto: () => 'su problema se resolvió', lista: () => RES_EST[R.p].toLowerCase() + ' ' + h(R.f) }[q]();
+  const B = { preguntar: () => bt('Preguntar', `resPregunta(${n})`, 'cwwa'), espera: () => bt('Todo bien', `resPide(${n},'bien')`, 'cwwa') + bt('Problema', `resProblema(${n})`), problema: () => bt('Anotar el caso', `casoNuevo(${n})`, 'pgo'), resuelto: () => bt('Pedir reseña', `resPide(${n},'resuelto')`, 'cwwa'), lista: () => '' };
+  B.sinresp = B.espera;
+  return `<div class="rsf${q === 'espera' || q === 'sinresp' ? ' dos' : ''}"><div><b>${esc(nomTit(c.venta.nombre || c.cliente || 'Cliente'))}</b><small>${esc(compraRes(c).replace('tu compra de ', '').replace(' para tu ', ' · '))} · <span${q === 'sinresp' || q === 'problema' ? ' class="al"' : ''}>${T}</span></small></div><div class="acts">${B[q]()}<button class="rsm" onclick="resMas(${n})" aria-label="Más opciones" title="Más opciones">⋯</button></div></div>`;
+}
+function resHTML(F) {
+  const de = k => F.filter(x => RES_VA[x.q] === k), nh = de('hacer').length, ne = de('espera').length, ks = Object.keys(RES_TAB);
+  const res = [nh && `${nh} por escribir`, ne && `${ne} esperando respuesta`].filter(Boolean).join(' · ') || 'Al día';
+  let h = cabSeg('Reseñas de Google', 0, res, RESAB, 'resAbre()');
+  if (RESAB) {
+    const t = RESTAB || (nh ? 'hacer' : ne ? 'espera' : 'lista'), L = de(t), M = RESTODO ? L : L.slice(0, RES_FILAS);
+    h += `<div class="rst">${ks.map(k => `<button class="${k === t ? 'on' : ''}" onclick="resTab('${k}')">${RES_TAB[k]} <b>${de(k).length}</b></button>`).join('')}</div>
+    ${t === 'espera' && L.length ? '<p class="rsa">Cuando te respondan, toca "Todo bien" para mandar el link de Google.</p>' : ''}
+    ${M.map(resFila).join('') || `<p class="rsa">${{ hacer: 'Nadie por escribir hoy.', espera: 'Nadie te debe respuesta.', lista: 'Aquí quedan las de los últimos 30 días.' }[t]}</p>`}
+    ${L.length > M.length ? `<button class="pdm" onclick="RESTODO=true;repintaInicio()">Ver ${L.length - M.length} más</button>` : ''}`;
+  }
+  return `<section class="pd pd-a pd-res">${h}</section>`;
+}
+function resAbre() { RESAB = !RESAB; RESTAB = ''; RESTODO = false; repintaInicio() }
+function resTab(k) { RESTAB = k; RESTODO = false; repintaInicio() }
+{ const _p = pendientes; pendientes = function () { const G = _p(), F = resFilas(); return F.length ? [...G, { c: 'a', t: 'Reseñas de Google', k: 'res', n: 0, L: F, x: '', h: resHTML(F) }] : G } }
 
 // ---------- Ventas ----------
 { const _t = tarjetaChica; tarjetaChica = function (x) { const h = _t(x), c = x.c; if (pasoDe(c) !== 'entregada' || telRes(c).length < 11) return h;
