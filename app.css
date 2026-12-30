@@ -294,3 +294,5 @@ body.inicio .top{display:none}
 .vwfal,.vwrep{margin-top:8px;padding:6px 10px;border-radius:8px;font-size:13px;line-height:1.4;background:#fff6e0;border:1px solid #f0d58a;color:#7a5400}.vwrep{background:#fdecef;border-color:#f3b8c2;color:#9b0d24}
 .res small.vwp{margin-top:5px;color:#1d6b3c;font-weight:600;overflow-wrap:anywhere}
 .vwfal b,.vwrep b{font-size:inherit}
+/* Reseñas de Google en Inicio: en el computador los botones van debajo, porque son más largos. */
+@media(min-width:900px){.pd-res .pdl{grid-template-columns:minmax(0,1fr)}.pd-res .pdl .acts{grid-area:3/1;margin-top:8px;justify-content:flex-start;flex-wrap:wrap}}
