@@ -6,10 +6,10 @@
 // - Los archivos quedan en el Drive de Charlie. Quitar una foto aquí no la borra de Drive.
 // - Nada de esto impide marcar la venta como enviada.
 // =====================================================================
-const FOTOS = { producto: ['Producto', 'Con el código de la caja a la vista'], paquete: ['Paquete cerrado', 'Con la etiqueta y el N° legibles'], punto: ['Comprobante de entrega', 'El que te dan en el Punto Blue'], pago: ['Boleta, factura o transferencia', 'Blue la pide para reclamos sobre $85.000'] };
+const FOTOS = { producto: ['Producto', 'Con el código de la caja a la vista'], paquete: ['Paquete cerrado', 'Con la etiqueta y el N° legibles'], punto: ['Comprobante de Blue', 'Opcional: captura o PDF del correo que te mandan'], pago: ['Boleta, factura o transferencia', 'Blue la pide para reclamos sobre $85.000'] };
 const BLUE_RESPALDO = 85000; // regla que Blue le mandó a Charlie el 31-dic-2026: sobre este valor hay que acreditar la compra
 const fotosDe = c => Array.isArray(c.venta.fotos) ? c.venta.fotos : [];
-const fotoTipos = c => Object.keys(FOTOS).filter(k => k === 'punto' ? llevaNum(c) : k === 'pago' ? llevaNum(c) && valorDecl(c) > BLUE_RESPALDO : true); // lo de Blue no va en las del repartidor
+const fotoTipos = c => Object.keys(FOTOS).filter(k => k === 'punto' ? false : k === 'pago' ? llevaNum(c) && valorDecl(c) > BLUE_RESPALDO : true); // los que se cuentan; el comprobante de Blue llega por correo y es opcional
 // Lo que hay que declarar, y lo que Blue acepta reclamar (neto más IVA, sin despacho): lo que pagó el cliente por los productos, con IVA y sin el envío.
 const valorDecl = c => totVenta(c).prod;
 function respFalta(c) {
@@ -23,11 +23,12 @@ function respHTML(c) {
   const n = c.num, F = fotosDe(c), o = c.venta.ordenBlue;
   const sube = (t, fn, img) => `<label class="arp">${t}<input type="file" accept="${img ? 'image/*' : 'application/pdf,image/*'}"${img ? ' multiple' : ''} onchange="${fn};this.value=''"></label>`;
   const fila = (t, s, ok, b, x = '') => `<div class="rpf${ok ? ' ok' : ''}"><div class="rpt"><b>${t}</b><small>${s}</small></div>${b}${x}</div>`;
+  const filaF = k => { const L = F.map((f, i) => [f, i]).filter(x => x[0].t === k), doc = k === 'pago' || k === 'punto';
+    return fila(FOTOS[k][0], FOTOS[k][1], L.length, sube(L.length ? 'Otra' : doc ? 'Agregar' : 'Agregar foto', `subeFotos(this.files,${n},'${k}')`, !doc),
+      L.length ? `<div class="rpx">${L.map(([f, i], j) => `<span><button onclick="abreArchivo('${esc(f.url)}')">${doc ? 'Ver' : 'Ver foto'}${L.length > 1 ? ' ' + (j + 1) : ''}</button><button aria-label="Quitar" title="Quitar" onclick="quitaFoto(${n},${i})">✕</button></span>`).join('')}</div>` : '') };
   return (llevaNum(c) ? `<div class="rpv"><span>Valor a declarar en Blue<small>Los productos con IVA, sin el envío</small></span><b>${fmt(valorDecl(c))}</b><button class="arp" onclick="copiaValor(${valorDecl(c)})">Copiar</button></div>` : '')
-    + fotoTipos(c).map(k => { const L = F.map((f, i) => [f, i]).filter(x => x[0].t === k);
-      return fila(FOTOS[k][0], FOTOS[k][1], L.length, sube(L.length ? 'Otra' : k === 'pago' ? 'Agregar' : 'Agregar foto', `subeFotos(this.files,${n},'${k}')`, k !== 'pago'),
-        L.length ? `<div class="rpx">${L.map(([f, i], j) => `<span><button onclick="abreArchivo('${esc(f.url)}')">${k === 'pago' ? 'Ver' : 'Ver foto'}${L.length > 1 ? ' ' + (j + 1) : ''}</button><button aria-label="Quitar" title="Quitar" onclick="quitaFoto(${n},${i})">✕</button></span>`).join('')}</div>` : '') }).join('')
-    + (llevaNum(c) ? fila('Orden de Blue', 'El PDF o una foto de la orden', o, sube(o ? 'Cambiar' : 'Subir orden', `subeOrden(this.files[0],${n})`), o ? `<div class="rpx"><span><button onclick="abreArchivo('${esc(o.url)}')">Abrir e imprimir</button></span></div>` : '') : '');
+    + fotoTipos(c).map(filaF).join('')
+    + (llevaNum(c) ? fila('Orden de Blue', 'El PDF o una foto de la orden', o, sube(o ? 'Cambiar' : 'Subir orden', `subeOrden(this.files[0],${n})`), o ? `<div class="rpx"><span><button onclick="abreArchivo('${esc(o.url)}')">Abrir e imprimir</button></span></div>` : '') + filaF('punto') : '');
 }
 const cajaResp = c => `<div id="rsp" data-n="${c.num}">${respHTML(c)}</div>`;
 function abreResp(n) {
