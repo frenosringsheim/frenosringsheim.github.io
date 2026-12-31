@@ -38,7 +38,7 @@ function etapas() {
   const viejo = (a, b) => b.d - a.d, paso = (p, tope) => V.filter(c => pasoDe(c) === p).map(c => venta(c, pasoF(c), tope(c))).sort(viejo);
   return [
     ['web', 'Pedidos web', pedOrden().map(p => { const g = pedPago(p), d = diasA(p.fecha); return { ver: "ir('web')", t: p.nombre || p.id, a: p.vehiculo || '', s: p.id, m: num(g.m), k: g.k, d, p, pl: g.pg ? p.fecha : masDias(p.fecha, 1), tarde: g.pg || d >= 1, b: bt('Pasar a cotización', `pwACot('${esc(p.id)}')`, 'pgo') } })],
-    ['cot', 'Cotizadas', C.filter(c => estadoDe(c) === 'Abierta').map(c => { const T = totales(c), d = diasA(c.fecha); return { n: c.num, t: nomSis(c), a: autoTxt(c), s: 'N° ' + c.num + (venceYa(c) ? c.valida === hoyISO() ? ' · vence hoy' : ' · vence mañana' : c.seguidoF ? ' · le recordaste ' + haceDias(diasA(c.seguidoF)) : ''), m: T.hay ? T.total : 0, desde: T.hay && !T.unico, k: '', d, pl: [c.valida, masDias(String(c.seguidoF || c.fecha).slice(0, 10), DIAS_SEG)].filter(Boolean).sort()[0], tarde: porSeguir(c), b: c.telefono ? bt('Recordar', `recordar(${c.num})`, 'cwwa') : bt('Abrir', `abrir(${c.num})`), c } }).sort((a, b) => b.tarde - a.tarde || a.d - b.d)],
+    ['cot', 'Cotizadas', C.filter(c => estadoDe(c) === 'Abierta').map(c => { const T = totales(c), d = diasA(c.fecha); return { n: c.num, t: nomSis(c), a: autoTxt(c), s: 'N° ' + c.num + (venceYa(c) ? c.valida === hoyISO() ? ' · vence hoy' : ' · vence mañana' : c.seguidoF ? ' · le escribiste ' + haceDias(diasA(c.seguidoF)) : ''), m: T.hay ? T.total : 0, desde: T.hay && !T.unico, k: '', d, pl: [c.seguidoF && diasA(c.seguidoF) < DIAS_SEG ? '' : c.valida, masDias(String(c.seguidoF || c.fecha).slice(0, 10), DIAS_SEG)].filter(Boolean).sort()[0], tarde: porSeguir(c), b: c.telefono ? bt('Recordar', `recordar(${c.num})`, 'cwwa') : bt('Abrir', `abrir(${c.num})`), c } }).sort((a, b) => b.tarde - a.tarde || a.d - b.d)],
     ['comprar', 'Por comprar', paso('comprar', () => 1)],
     ['comprada', 'Compradas', paso('comprada', () => 1)],
     ['enviada', 'Enviadas', paso('enviada', c => llevaNum(c) ? DIAS_LLEGA : DIAS_LLEGA_RM)],
@@ -52,7 +52,7 @@ const sumaEt = e => Object.assign(e, { total: e.L.reduce((s, x) => s + x.m, 0), 
 function tarjTab(x) {
   const r = x.c && recPend(x.c)[0], nn = x.c ? notasDe(x.c).length : 0;
   return `<div class="tbt${x.tarde ? ' tarde' : ''}" onclick="${x.ver || `verFicha(${x.n})`}"><div class="tb1"><b>${esc(x.t)}</b><span title="Tiempo en esta etapa">${haceD(x.d)}</span></div>
-  ${x.a ? `<p>${esc(x.a)}</p>` : ''}<small>${esc(x.s)}</small>${r ? `<small class="tbr${r.r <= hoyISO() ? ' ya' : ''}">⏰ ${esc(r.t)} · ${recTxt(r.r)}</small>` : nn ? `<small class="tbr">📝 ${nn} nota${nn > 1 ? 's' : ''}</small>` : ''}
+  ${x.a ? `<p>${esc(x.a)}</p>` : ''}<small>${esc(x.s)}</small>${r ? `<small class="tbr${r.r <= hoyISO() ? ' ya' : ''}">⏰ ${esc(r.t)} · ${recTxt(r.r)}</small>` : nn ? `<small class="tbr">📝 ${nn} nota${nn > 1 ? 's' : ''}</small>` : ''}${waFila(x.c)}
   <div class="tb2"><b>${x.m ? (x.desde ? 'desde ' : '') + fmt(x.m) : ''}</b>${x.k}</div>${x.b ? `<div class="acts">${x.b}</div>` : ''}</div>`;
 }
 // E: las etapas que se muestran, ya filtradas (ordenes.js).
@@ -66,6 +66,7 @@ function tableroHTML(E) {
 // ---------- Registro de cambios ----------
 // cot.hist = [{f, h, k, a, b, t}]: k es el paso (cot, venta, pagado, comprada...) o "total" con el monto anterior y el nuevo. Se anota solo al guardar.
 const HIST_MAX = 40;
+let HCAMBIA = null; // contacto.js agrega o quita su línea al guardar
 const totSis = c => (esVenta(c) ? totVenta(c) : totales(c)).total || 0;
 function cambiosDe(a, b) {
   if (!a) return [{ k: 'cot' }];
@@ -81,18 +82,19 @@ function cambiosDe(a, b) {
 }
 const horaAhora = () => { const d = new Date(); return String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0') };
 { const _g = guardar; guardar = function (k, v) {
-  if (k.startsWith('cot/') && !v.borrado) try { junta(); const a = DB.r[k], L = cambiosDe(a, v).map(x => Object.assign({ f: hoyISO(), h: horaAhora() }, x)), H = [...(a && a.hist || []), ...L]; if (H.length) v.hist = H.slice(-HIST_MAX) } catch (e) { console.warn('Historial:', e) } // el registro nunca puede impedir que se guarde
+  if (k.startsWith('cot/') && !v.borrado) try { junta(); const a = DB.r[k], L = cambiosDe(a, v).map(x => Object.assign({ f: hoyISO(), h: horaAhora() }, x)), H0 = [...(a && a.hist || []), ...L], H = HCAMBIA ? HCAMBIA(H0) : H0; if (H.length || HCAMBIA) v.hist = H.slice(-HIST_MAX) } catch (e) { console.warn('Historial:', e) } // el registro nunca puede impedir que se guarde
   _g(k, v); setTimeout(repintaSis) } }
-{ const _d = duplicar; duplicar = function (q) { q = copia(q); delete q.hist; _d(q) } }
+{ const _d = duplicar; duplicar = function (q) { q = copia(q); delete q.hist; delete q.seguidoF; _d(q) } }
 // Junta las fechas que la app ya guardaba (también en lo antiguo), el registro de cambios y las notas.
 function historial(c) {
   const V = c.venta, R = c.hist || [], H = [], p = (k, f, t, o) => { if (!f) return; f = String(f).slice(0, 10); const r = R.filter(x => x.k === k && x.f === f).pop(); H.push(Object.assign({ f, h: r ? r.h : '', i: H.length, k, t }, o)) };
   p('cot', c.fecha, 'Cotización N° ' + c.num + (c.pedidoWeb ? ', desde el pedido web ' + c.pedidoWeb : c.carroWeb ? ', desde un carro de la tienda' : ''));
-  p('rec', c.seguidoF, 'Le recordaste la cotización');
+  const wa = (f, t) => R.some(x => x.k === 'wa' && x.f === String(f || '').slice(0, 10) && (!t || x.t === t)); // ya sale con su hora
+  if (!wa(c.seguidoF)) p('rec', c.seguidoF, 'Le recordaste la cotización');
   if (esVenta(c)) {
     const A = V.avanceF || {};
     p('venta', V.fecha, 'Pasó a venta, orden ' + V.orden);
-    if (pagado(c)) p('pagado', pagoFe(c), 'Pagado' + (V.pago && V.pago !== 'Pendiente' ? ' · ' + V.pago : '')); else p('cobro', V.cobroF, 'Le cobraste');
+    if (pagado(c)) p('pagado', pagoFe(c), 'Pagado' + (V.pago && V.pago !== 'Pendiente' ? ' · ' + V.pago : '')); else if (!wa(V.cobroF, 'Le cobraste')) p('cobro', V.cobroF, 'Le cobraste');
     p('comp', V.compEnv, 'Comprobante enviado'); p('comprada', A.comprada, 'Comprada al proveedor');
     p('enviada', A.enviada, 'Enviada' + (llevaNum(c) && segDe(V) ? ' · N° ' + segDe(V) : '')); p('entregada', A.entregada, 'Entregada');
     casosDe(c).forEach(k => { p('caso', k.fecha, 'Garantía: ' + k.motivo); p('caso', k.cierre, 'Garantía resuelta') });
@@ -144,7 +146,7 @@ const PCUERPO = {
     return `<div class="vwd">${pDato('Cliente', esc(nomSis(c)))}${pDato('Teléfono', esc(tel))}${pDato('Correo', esc(V.correo || k.correo || ''))}${pDato('RUT', esc(V.rut || k.rut || ''))}${pDato('Auto', esc(autoTxt(c)))}${pDato('Patente', esc(limpio(c.vehiculo.patente)))}
      ${pDato('Entrega', esc(v ? (conEnvio(c) && NOM_ENV[d.tipo] || entTxt(c)) : NOM_ENV[d.tipo] || ''))}${pDato('Dirección', esc(v ? (conEnvio(c) ? dirSola(V.direccion) : '') : dirTxt(d) || ''))}${v ? pDato('N° de seguimiento', esc(llevaNum(c) ? segDe(V) : '')) + (typeof blueLinea === 'function' ? blueLinea(c) : '') : pDato('Vence', c.valida ? dmy(c.valida) : '')}${pDato('Nota del comprobante', esc(V.nota))}</div>
      ${v ? pasoHTML(c) : ''}
-     <div class="acts">${tel ? pBt('Escribir por WhatsApp', `escribir(${n})`, 'cwwa') : ''}${pBt('Ficha del cliente', `cliDeCot(${n})`)}${v ? pBt('Editar datos', `abrirNum(${n});ir('venta')`) + pBt('Garantía o cambio', `casoNuevo(${n})`) : pBt('Editar datos', `abrirNum(${n});ir('editar')`)}</div>`;
+     <div class="acts">${tel ? pBt('Escribir por WhatsApp', `escribir(${n})`, 'cwwa') : ''}${waHoy(c) ? '' : pBt('Ya le escribí', `waMano(${n})`)}${pBt('Ficha del cliente', `cliDeCot(${n})`)}${v ? pBt('Editar datos', `abrirNum(${n});ir('venta')`) + pBt('Garantía o cambio', `casoNuevo(${n})`) : pBt('Editar datos', `abrirNum(${n});ir('editar')`)}</div>`;
   },
   prod(c, v, T) {
     const f = (t, s, p, u, i) => `<div class="ppl"><div>${t}<small>${s}</small></div><span>${p}</span><span>${u}</span><b>${i}</b></div>`, cab = '<div class="ppl pph"><span>Producto</span><span>Precio</span><span>Cant.</span><span>Importe</span></div>';
@@ -166,13 +168,13 @@ const PCUERPO = {
   }
 };
 function cliDeCot(n) { CLIS = clientes(); const x = CLIS.find(x => x.cots.some(c => c.num === n)); if (x) verCli(x.id); else toast('Agrega su nombre o teléfono para tener su ficha') }
-const PICO = { total: '$', nota: '✎', pagado: '✓', entregada: '✓', caso: '!' };
+const PICO = { wa: '➤', total: '$', nota: '✎', pagado: '✓', entregada: '✓', caso: '!' };
 function pintaPan(nuevo) {
   const el = $('pan'), c = DB.r['cot/' + FN]; if (!el) return; if (!c || c.borrado) return quitaPan();
   const n = c.num, v = esVenta(c), T = v ? totVenta(c) : totales(c), x = filasOrd().F.find(y => y.n === n), ta = $('fnT'), foco = ta && document.activeElement === ta && [ta.selectionStart, ta.selectionEnd], txt = ta && !nuevo ? ta.value : '', sc = nuevo ? [0, 0] : ['.pcu', '.phl'].map(s => (el.querySelector(s) || {}).scrollTop || 0), cs = !nuevo && (el.firstChild || {}).scrollTop || 0;
   const H = historial(c).filter(y => !PHIS || y.nota), rap = [['', 'Sin aviso'], [masDias(hoyISO(), 1), 'Mañana'], [masDias(hoyISO(), 3), '3 días'], [masDias(hoyISO(), 7), '1 semana']]; let dia = '';
   el.innerHTML = `<div class="pcj" role="dialog" aria-label="Orden"><div class="pma"><div class="pca"><div><b>${v ? 'Orden ' + esc(c.venta.orden) : 'Cotización ' + n}</b><small>${esc(nomSis(c))}${autoTxt(c) ? ' · ' + esc(autoTxt(c)) : ''}</small></div><button class="pcx" aria-label="Cerrar" onclick="cierraPan()">✕</button></div>
-   <div class="pes">${estSel(x)}${v ? `<span class="chip ${x.pg ? 'cV' : 'cX'}">${x.pg ? 'Pagado' : 'Por cobrar'}</span>` : ''}${x.pl ? `<span class="ppz${x.tarde ? ' tarde' : ''}">Plazo: ${plTxt(x).toLowerCase()}</span>` : ''}</div>
+   <div class="pes">${estSel(x)}${v ? `<span class="chip ${x.pg ? 'cV' : 'cX'}">${x.pg ? 'Pagado' : 'Por cobrar'}</span>` : ''}${x.pl ? `<span class="ppz${x.tarde ? ' tarde' : ''}">Plazo: ${plTxt(x).toLowerCase()}</span>` : ''}${waPanel(c)}</div>
    <div class="ptb" role="tablist">${Object.entries(PTABS).map(([k, t]) => `<button role="tab" aria-selected="${PTAB === k}" class="${PTAB === k ? 'on' : ''}" onclick="PTAB='${k}';pintaPan()">${t}</button>`).join('')}</div>
    <div class="pcu">${PCUERPO[PTAB](c, v, T)}</div>
    <div class="ppi"><span>Total<b>${T.total ? (!v && !T.unico ? '<i>desde</i> ' : '') + fmt(T.total) : '$0'}</b></span>${v ? (g => g ? pBt(g[0], g[1], 'btn red') : '')(sigPaso(c)) : pBt('Pasar a venta', `abrirNum(${n});abrirVenta()`, 'btn red')}</div></div>

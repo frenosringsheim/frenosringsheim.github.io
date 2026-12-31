@@ -90,7 +90,7 @@ function filaOrd(x) {
   <div class="o-id"><b>${esc(x.id)}</b><small>${x.tip}</small></div><div class="o-pl">${x.pl ? `<b>${plTxt(x)}</b><small>${dmy(x.pl).slice(0, 5)}</small>` : '<small>—</small>'}</div><div class="o-es">${estSel(x)}</div>
   <div class="o-f">${dmy(x.f)}<small>${x.web ? 'Tienda web' : ''}</small></div><div class="o-a">${esc(x.a || 'Sin auto anotado')}<small>${esc(x.pat)}</small></div>
   <div class="o-pr">${esc(x.pr)}${r ? `<small class="tbr${r.r <= hoyISO() ? ' ya' : ''}">⏰ ${esc(r.t)} · ${recTxt(r.r)}</small>` : nn ? `<small>📝 ${nn} nota${nn > 1 ? 's' : ''}</small>` : ''}</div>
-  <div class="o-t"><b>${esc(x.t)}</b><small>${esc(x.tel)}</small></div><div class="o-m"><b>${x.m ? (x.desde ? '<i>desde</i> ' : '') + fmt(x.m) : ''}</b>${x.v || x.p ? `<small class="${x.pg ? 'si' : 'no'}">${x.pg ? 'Pagado' : x.p ? 'Sin pagar' : 'Por cobrar'}</small>` : ''}</div></div>`;
+  <div class="o-t"><b>${esc(x.t)}</b><small>${esc(x.tel)}</small>${waFila(x.c)}</div><div class="o-m"><b>${x.m ? (x.desde ? '<i>desde</i> ' : '') + fmt(x.m) : ''}</b>${x.v || x.p ? `<small class="${x.pg ? 'si' : 'no'}">${x.pg ? 'Pagado' : x.p ? 'Sin pagar' : 'Por cobrar'}</small>` : ''}</div></div>`;
 }
 // Calendario: cada orden en el día de su plazo (lo atrasado, hoy) y los recordatorios en su fecha.
 function calHTML(L) {
