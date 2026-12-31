@@ -577,6 +577,7 @@ PINTA.vista=async()=>{
 
   <p class="lab">Venta</p>
   <button class="btn red" style="margin-top:0" onclick="abrirVenta()">${vend?'VER ORDEN DE VENTA N° '+Q.venta.orden:'PASAR A VENTA'}</button>
+  <button class="btn sl" onclick="pedirProv()">Pedir al proveedor</button>
   <div class="g2" style="margin-top:8px"><button class="btn sl" onclick="ir('editar')">Editar</button><button class="btn sl" onclick="duplicar(Q)">Duplicar</button></div>
  </div></div></div>`;
  try{const url=await dibujar(cotHTML(Q),'Cotizacion-'+Q.num+(Q.vehiculo.patente?'-'+Q.vehiculo.patente.replace(/[^A-Z0-9]/gi,''):''));if($('pv'))$('pv').innerHTML=`<img src="${url}" alt="Cotización">`}
@@ -774,7 +775,9 @@ PINTA.venta=()=>{
  ${Q.grupos.map((g,i)=>`<div class="card"><div class="ch"><span style="flex:1;font:800 15px 'Barlow Condensed';color:var(--rojo);letter-spacing:.04em;text-transform:uppercase">${esc(g.titulo)}</span></div>
   <div style="padding:6px 12px 10px">${g.opciones.map((o,oi)=>`<label class="rad"><input type="radio" name="g${i}" ${V.sel[i]===oi?'checked':''} onchange="elegir(${i},${oi})"><span>${esc(o.nombre)}${codTxt(o)?`<small class="codo">${codTxt(o)}</small>`:''}</span><b>${fmt(conDto(o.precio,dtoQ(Q,g)))}</b></label>`).join('')}
   <label class="rad" style="color:var(--gris);font-size:13.5px"><input type="radio" name="g${i}" ${V.sel[i]===-1?'checked':''} onchange="elegir(${i},-1)"><span style="font-weight:500">No lo llevó</span></label>
-  <div class="f" style="margin-top:4px"><small>Costo proveedor neto, sin IVA${/par/i.test(g.titulo)?', total del par':''} (solo para ti)</small><input inputmode="numeric" placeholder="$0" value="${V.costos[i]?fmt(V.costos[i]):''}" onchange="Q.venta.costos[${i}]=num(this.value)||'';this.value=Q.venta.costos[${i}]?fmt(Q.venta.costos[${i}]):'';pintaTV()"></div></div></div>`).join('')}
+  <div class="f" style="margin-top:4px"><small>Costo proveedor neto, sin IVA${/par/i.test(g.titulo)?', total del par':''} (solo para ti)</small><input inputmode="numeric" placeholder="Costo pendiente" value="${V.costos[i]?fmt(V.costos[i]):''}" onchange="Q.venta.costos[${i}]=num(this.value)||'';this.value=Q.venta.costos[${i}]?fmt(Q.venta.costos[${i}]):'';pintaTV()"></div></div></div>`).join('')}
+ <button class="btn sl" onclick="pedirProv()">Pedir al proveedor</button>
+ <p class="hint" style="text-align:left;margin:6px 0 0">Si todavía no sabes el costo, déjalo vacío y guarda igual. La venta queda con "Costo pendiente" y lo anotas cuando el proveedor te responda.</p>
  <div class="vg" style="margin-top:8px">${fv('Proveedor','proveedor')}${fv('Fecha de compra','fechaCompra','','date')}</div>
  <p class="lab">2 · Cliente</p>
  <div class="vg">${fv('Nombre','nombre')}${fv('Teléfono','tel','+56 9 ...','tel')}${fv('RUT (opcional)','rut')}${fv('Correo (opcional)','correo','','email')}</div>
@@ -814,14 +817,14 @@ function ivaHTML(T){
  if(!T.L.length)return '';
  const fila=(t,v,k='')=>`<p class="${k}"><span>${t}</span><b>${v}</b></p>`,ivP=T.prod-Math.round(T.prod/(1+IVA()/100)),ivC=Math.round(T.costo*(1+IVA()/100))-T.costo,sin=T.gan==null,paga=ivP-ivC,ivE=T.ivaM-ivP;
  return `<div class="ivaf vd2"><p class="lab">IVA de esta venta · solo para ti</p>${fila(T.env?'IVA de los productos':'IVA de la venta',fmt(ivP))}
- ${sin?'<p class="vdf"><b>Falta el costo del proveedor para saber cuánto pagas.</b></p>':fila(`IVA de la factura del proveedor<small>Costo ${fmt(T.costo)} neto, ${fmt(T.costo+ivC)} con IVA</small>`,'− '+fmt(ivC))+fila(paga<0?'IVA a tu favor':'IVA por pagar al SII',fmt(Math.abs(paga)),'tot ivap')+(T.listo?fila('Te queda limpio, ya descontado el IVA',fmt(T.gt),'tot'):'<p class="vdf"><b>Falta el costo del envío para saber cuánto te queda limpio.</b></p>')}
+ ${sin?'<p class="vdf cpe"><b>Costo pendiente: al anotarlo verás cuánto pagas.</b></p>':fila(`IVA de la factura del proveedor<small>Costo ${fmt(T.costo)} neto, ${fmt(T.costo+ivC)} con IVA</small>`,'− '+fmt(ivC))+fila(paga<0?'IVA a tu favor':'IVA por pagar al SII',fmt(Math.abs(paga)),'tot ivap')+(T.listo?fila('Te queda limpio, ya descontado el IVA',fmt(T.gt),'tot'):'<p class="vdf"><b>Falta el costo del envío para saber cuánto te queda limpio.</b></p>')}
  <div class="ivan">${sin?`Si el proveedor te da factura, pagarás menos de ${fmt(ivP)}: se descuenta el IVA de su factura. Anota el costo neto, sin IVA, arriba en el producto.`:'El descuento vale solo si el proveedor te da factura.'}${ivE>0?` El envío agrega ${fmt(ivE)} de IVA a tu factura (${fmt(T.ivaM)} en total) y no está en esta cuenta.`:''} Con boleta el IVA es el mismo.</div></div>`}
 function pintaTV(){const el=$('tv');if(!el)return;pintaCobro();const T=totVenta(Q);
  const iv=$('ivaf');if(iv)iv.innerHTML=Q.venta.factura?ivaHTML(T):'';
  el.innerHTML=`<div><span>Productos</span><b>${fmt(T.prod)}</b></div>${T.env?`<div><span>Despacho</span><b>${fmt(T.env)}</b></div>`:gratis(Q.venta)?`<div><span>Despacho</span><b style="color:var(--verde)">GRATIS</b></div>`:''}<div class="g"><span>TOTAL</span><span>${fmt(T.total)}</span></div>
  <div style="font-size:12.5px;color:var(--gris)"><span>Neto ${fmt(T.neto)} + IVA ${fmt(T.ivaM)}</span></div>
  ${T.rec?`<div><span>Recibido por link</span><b>${fmt(T.rec)}</b></div><div><span>Comisión del link</span><b style="color:#b30d29">${fmt(T.com)}</b></div>`:''}
- ${T.listo?cajaHTML(T):`<div style="color:var(--gris);font-size:13px"><span>Ganancia: ${T.L.length?'falta '+(T.gan==null?'el costo proveedor':esRep(Q)?'el costo repartidor':'el costo Blue'):'elige los productos'}</span></div>`}`}
+ ${T.listo?cajaHTML(T):`<div style="color:var(--gris);font-size:13px"><span>Ganancia: ${T.L.length?T.gan==null?'costo pendiente, la verás al anotarlo':'falta '+(esRep(Q)?'el costo repartidor':'el costo Blue'):'elige los productos'}</span></div>`}`}
 function guardarVenta(){
  const V=Q.venta;const fal=Q.grupos.findIndex((g,i)=>V.sel[i]==null);
  if(fal>=0)return toast('Marca qué llevó en '+Q.grupos[fal].titulo+' (o "No lo llevó")');
@@ -858,7 +861,7 @@ PINTA.comprobante=async()=>{
  titulo('VENTA N° '+Q.venta.orden,'Cotización N° '+Q.num+' · '+(vehTxt(Q.vehiculo)||''));ARCH={};
  $('view').innerHTML=`<div class="bd wide"><div class="cols"><div class="prev" id="pv"><p class="empty">Preparando comprobante…</p></div><div class="side">
   <div class="ban ok" style="margin:0 0 10px">Venta guardada. Cotización N° ${Q.num} marcada como vendida.</div>
-  <div class="card" style="margin:0 0 10px;padding:8px 12px"><p class="lab" style="margin:0">Piezas vendidas · solo para ti</p>${codsVenta(Q)}</div>
+  <div class="card" style="margin:0 0 10px;padding:8px 12px"><p class="lab" style="margin:0">Piezas vendidas · solo para ti</p>${codsVenta(Q)}${botonesProv(Q)?`<div class="acts">${botonesProv(Q)}</div>`:''}</div>
   <div class="card" style="margin:0 0 14px;padding:8px 12px 10px"><p class="lab" style="margin:0">En qué va</p><div id="pasoC">${pasoHTML(Q)}</div></div>
   <div class="card" style="margin:0 0 14px;padding:8px 12px 10px"><p class="lab" style="margin:0">Garantías y cambios</p>${casoVentaHTML(Q)}<div class="acts"><button onclick="casoNuevo(${Q.num})">Anotar un caso</button></div></div>
   ${botonesEnvio('waCB')}
