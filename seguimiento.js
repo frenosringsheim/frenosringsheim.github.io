@@ -31,6 +31,7 @@ function pasoHTML(q) {
   else if (p === 'comprada') a = !conEnvio(q) ? b('Ya la retiró', `ponPaso(${n},'entregada')`, 'pgo') : b(llevaNum(q) ? 'Ya la envié' : 'Va en camino', `pideEnvio(${n})`, 'pgo');
   else if (p === 'enviada') a = b('Ya la recibió', `ponPaso(${n},'entregada')`, 'pgo') + (llevaNum(q) ? b(seg ? 'Cambiar N°' : 'Agregar N°', `pideEnvio(${n})`) : '');
   if (p === 'enviada') a += b(seg ? 'Mandar seguimiento por WhatsApp' : 'Avisar por WhatsApp', `mandaSeg(${n})`, 'cwwa');
+  if (p !== 'comprar') a += respBoton(q);
   return `<div class="paso"><div class="pbar">${ks.map((k, j) => `<button class="${j < i || p === 'entregada' ? 'ok' : j === i ? 'on' : ''}" onclick="${k === 'enviada' && llevaNum(q) && !seg ? `pideEnvio(${n})` : `ponPaso(${n},'${k}')`}"${j === i ? ' aria-current="step"' : ''}><i></i>${PASOS[k]}</button>`).join('')}</div>
   ${f || seg ? `<p class="pinf">${[f ? PASOS[p] + ' el ' + dmy(f) : '', seg ? `Seguimiento <b>${esc(seg)}</b>` : ''].filter(Boolean).join(' · ')}</p>` : ''}${a ? `<div class="acts">${a}</div>` : ''}</div>`;
 }
@@ -47,12 +48,12 @@ function pideEnvio(n) {
   abrirNum(n); if (!Q || !Q.venta) return toast('No encontré la venta');
   const V = Q.venta, num_ = llevaNum(Q);
   let m = $('etqm'); if (!m) { m = document.createElement('div'); m.id = 'etqm'; document.body.appendChild(m) }
-  m.innerHTML = `<div class="etqb"><p class="lab" style="margin-top:0">Orden ${esc(V.orden)} · ${esc(V.nombre || Q.cliente || 'Cliente')}</p>
+  m.innerHTML = `<div class="etqb ped"><p class="lab" style="margin-top:0">Orden ${esc(V.orden)} · ${esc(V.nombre || Q.cliente || 'Cliente')}</p>
+   ${cajaResp(Q)}
    ${num_ ? `<div class="f"><small>N° de seguimiento Blue Express</small><input id="segN" inputmode="numeric" autocomplete="off" placeholder="Ej: 2517495643" value="${esc(segDe(V))}"></div>` : `<p style="margin:0 0 4px">${esExpress(Q) ? 'Envío express' : 'Contra entrega'}: no lleva N° de seguimiento.</p>`}
    <button class="btn gr" onclick="marcaEnviada(${n},true)">Guardar y avisar por WhatsApp</button>
    <button class="btn sl" onclick="marcaEnviada(${n},false)">Guardar sin avisar</button>
    <button class="btn sl" style="color:var(--gris)" onclick="$('etqm').remove()">Cancelar</button></div>`;
-  if (num_) $('segN').focus();
 }
 function marcaEnviada(n, avisar) {
   const e = $('segN'), s = e ? e.value.replace(/\s/g, '') : '';
@@ -132,10 +133,10 @@ function detalleVenta(c, T, p, falta) {
   const tel = telCot(c), pideRes = p === 'entregada' && telRes(c).length >= 11;
   return `<div class="vfd"><div class="vseg">${ks.map((k, j) => `<div class="${j <= i ? 'x' : ''}"><i></i>${PASOS[k]}${F[k] ? ` <small>${dmy(F[k]).slice(0, 5)}</small>` : ''}</div>`).join('')}</div>
   <div class="vd1"><p class="lab">Productos</p>${T.L.map(l => `<div class="vdp"><div>${esc(tituloCorto(l.titulo))} · ${esc(l.nombre)}<br><b>${esc(l.codigo || 'Sin código')}</b>${l.sku ? ` · <b>${esc(l.sku)}</b>` : ''}</div><span>${fmt(l.precio)}</span></div>`).join('')}${T.env ? `<div class="vdp"><div>Envío cobrado</div><span>${fmt(T.env)}</span></div>` : ''}
-   <p class="lab">Pago y envío</p><div class="vd2">${dato('Pago', esc(V.pago) + (pg ? '' : ' · por cobrar'))}${dato('Entrega', esc([entTxt(c), conEnvio(c) ? dirSola(V.direccion) : ''].filter(Boolean).join(' · ')) + (gratis(V) ? ' · envío gratis' : ''))}${dato('Seguimiento', esc(seg), 'sel')}</div></div>
+   <p class="lab">Pago y envío</p><div class="vd2">${dato('Pago', esc(V.pago) + (pg ? '' : ' · por cobrar'))}${dato('Entrega', esc([entTxt(c), conEnvio(c) ? dirSola(V.direccion) : ''].filter(Boolean).join(' · ')) + (gratis(V) ? ' · envío gratis' : ''))}${dato('Seguimiento', esc(seg), 'sel')}${llevaNum(c) ? dato('Valor a declarar', fmt(valorDecl(c))) : ''}</div></div>
   <div class="vd2"><p class="lab">Cómo sale la ganancia</p>${cuentaGan(c, T, pg, dato)}</div>
   <div class="vd3">${tel || pideRes ? `<p class="lab">Cliente</p><div class="acts">${tel ? b(falta.length ? 'Pedir datos por WhatsApp' : 'WhatsApp', `escribir(${n})`, 'cwwa') : ''}${p === 'enviada' ? b('Avisar envío', `mandaSeg(${n})`, 'cwwa') : ''}${pideRes ? b(R.p ? 'Reseña: ' + RES_EST[R.p].toLowerCase() : 'Reseña', `resMas(${n})`) : ''}</div>` : p === 'enviada' ? `<p class="lab">Cliente</p><div class="acts">${b('Avisar envío', `mandaSeg(${n})`, 'cwwa')}</div>` : ''}
-   <p class="lab">Documentos</p><div class="acts">${b('Comprobante', `abrirNum(${n});ir('comprobante')`)}${conEnvio(c) ? b('Etiqueta', `etiqueta(${n})`) : ''}${b('Cotización ' + n, `abrir(${n})`)}</div>
+   <p class="lab">Documentos</p><div class="acts">${b('Comprobante', `abrirNum(${n});ir('comprobante')`)}${conEnvio(c) ? b('Etiqueta', `etiqueta(${n})`) : ''}${respBoton(c)}${b('Cotización ' + n, `abrir(${n})`)}</div>
    <p class="lab">Venta</p><div class="acts">${p === 'comprar' ? b('Pedir al proveedor', `abrirNum(${n});pedirProv()`) : ''}${b('Editar', `abrirNum(${n});ir('venta')`)}${b(pg ? 'Quitar pagado' : 'Marcar pagado', `marcarPagado(${n})`)}${b('Garantía o cambio', `casoNuevo(${n})`)}</div></div></div>`;
 }
 PINTA.ventas = () => {
