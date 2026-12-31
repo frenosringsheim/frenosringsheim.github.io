@@ -786,7 +786,8 @@ PINTA.venta=()=>{
   ${gratis(V)?`<p class="hint" style="text-align:left;margin:6px 0 0">El cliente no paga despacho. Anota abajo lo que pagas ${esRep(Q)?'al repartidor':'a Blue Express'}: se descuenta de la ganancia de esta venta.</p>`:''}`:''}
   <div class="vg" style="margin-top:6px"><div class="f"><small>Cobro al cliente</small><input id="cobv" inputmode="numeric" value="${V.envioCobro?fmt(V.envioCobro):''}" onchange="Q.venta.envioCobro=num(this.value);ve().mano=true;this.value=fmt(Q.venta.envioCobro);pintaTV()"></div><div class="f"><small><span id="cosl">${esRep(Q)?'Costo repartidor':'Costo Blue Express'}</span> (solo para ti)</small><input id="cosv" inputmode="numeric" value="${V.envioCosto!==''&&V.envioCosto!=null?fmt(V.envioCosto):''}" onchange="Q.venta.envioCosto=this.value.trim()===''?'':num(this.value);this.value=Q.venta.envioCosto!==''?fmt(Q.venta.envioCosto):'';pintaTV()"></div></div><p class="hint" id="cobh" style="text-align:left;margin:6px 0 0"></p>`:''}
  <p class="lab">Documento</p><div class="opt"><button class="${V.factura?'on':''}" onclick="Q.venta.factura=!Q.venta.factura;PINTA.venta()">${V.factura?'✓ ':''}Pide factura (mostrar neto e IVA)</button></div>
- <p class="hint" style="text-align:left;margin:6px 0 0">${V.factura?'La orden mostrará el neto y el IVA por separado.':'La orden muestra solo el total, con IVA incluido.'}</p>
+ <p class="hint" style="text-align:left;margin:6px 0 0">${V.factura?'La orden mostrará el neto y el IVA por separado.':'La orden muestra solo el total, con IVA incluido. Con boleta también se paga IVA.'}</p>
+ <div id="ivaf"></div>
  <div class="f" style="margin-top:8px"><small>Nota en el comprobante (opcional)</small><input value="${esc(V.nota)}" oninput="Q.venta.nota=this.value"></div>
  <div class="tbox" id="tv"></div>
  <button class="btn red" onclick="guardarVenta()">${V.orden?'GUARDAR Y VER COMPROBANTE':'CONFIRMAR VENTA Y CREAR COMPROBANTE'}</button>
@@ -808,7 +809,15 @@ async function mpTraer(){const b=$('mpb');const T=totVenta(Q);if(!T.total)return
   const p=d.pagos[0];Q.venta.recibido=Math.round(Number(p.recibido)||0);Q.venta.mpId=p.id;PINTA.venta();
   toast(`Mercado Pago: te llegaron ${fmt(Q.venta.recibido)} de ${fmt(p.monto)}${p.pagador?' ('+p.pagador+')':''}${d.pagos.length>1?`. Había ${d.pagos.length} pagos de ese monto: usé el más reciente, revísalo`:''}`,7000)}
  catch(e){toast('No se pudo: '+e.message,7000);if(b)b.textContent='Traer de Mercado Pago'}}
+// Cuenta del IVA de una venta con factura. Solo se ve en la app: nunca va en la orden de venta. Es el mismo "IVA a apartar" de Finanzas (totVenta), que cuenta los productos y no el envío.
+function ivaHTML(T){
+ if(!T.L.length)return '';
+ const fila=(t,v,k='')=>`<p class="${k}"><span>${t}</span><b>${v}</b></p>`,ivP=T.prod-Math.round(T.prod/(1+IVA()/100)),ivC=Math.round(T.costo*(1+IVA()/100))-T.costo,sin=T.gan==null,paga=ivP-ivC,ivE=T.ivaM-ivP;
+ return `<div class="ivaf vd2"><p class="lab">IVA de esta venta · solo para ti</p>${fila(T.env?'IVA de los productos':'IVA de la venta',fmt(ivP))}
+ ${sin?'<p class="vdf"><b>Falta el costo del proveedor para saber cuánto pagas.</b></p>':fila(`IVA de la factura del proveedor<small>Costo ${fmt(T.costo)} neto, ${fmt(T.costo+ivC)} con IVA</small>`,'− '+fmt(ivC))+fila(paga<0?'IVA a tu favor':'IVA por pagar al SII',fmt(Math.abs(paga)),'tot ivap')+(T.listo?fila('Te queda limpio, ya descontado el IVA',fmt(T.gt),'tot'):'<p class="vdf"><b>Falta el costo del envío para saber cuánto te queda limpio.</b></p>')}
+ <div class="ivan">${sin?`Si el proveedor te da factura, pagarás menos de ${fmt(ivP)}: se descuenta el IVA de su factura. Anota el costo neto, sin IVA, arriba en el producto.`:'El descuento vale solo si el proveedor te da factura.'}${ivE>0?` El envío agrega ${fmt(ivE)} de IVA a tu factura (${fmt(T.ivaM)} en total) y no está en esta cuenta.`:''} Con boleta el IVA es el mismo.</div></div>`}
 function pintaTV(){const el=$('tv');if(!el)return;pintaCobro();const T=totVenta(Q);
+ const iv=$('ivaf');if(iv)iv.innerHTML=Q.venta.factura?ivaHTML(T):'';
  el.innerHTML=`<div><span>Productos</span><b>${fmt(T.prod)}</b></div>${T.env?`<div><span>Despacho</span><b>${fmt(T.env)}</b></div>`:gratis(Q.venta)?`<div><span>Despacho</span><b style="color:var(--verde)">GRATIS</b></div>`:''}<div class="g"><span>TOTAL</span><span>${fmt(T.total)}</span></div>
  <div style="font-size:12.5px;color:var(--gris)"><span>Neto ${fmt(T.neto)} + IVA ${fmt(T.ivaM)}</span></div>
  ${T.rec?`<div><span>Recibido por link</span><b>${fmt(T.rec)}</b></div><div><span>Comisión del link</span><b style="color:#b30d29">${fmt(T.com)}</b></div>`:''}
