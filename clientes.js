@@ -30,11 +30,12 @@ function clientes() {
     if (nom) x.nombre = nom;
     if (tel) { x.tel = tel; x.telTxt = limpio(telCot(c)) }
     if (pat) x.pats.add(pat);
-    x.correo = limpio(c.contacto && c.contacto.correo || c.venta && c.venta.correo) || x.correo;
+    if (typeof correoPropio === 'function') { x.correo = correoPropio(c) || x.correo; x.deMp = correoMp(c) || x.deMp || '' } // ventaweb.js se carga después. El de Mercado Pago solo se usa si no hay otro
     x.dir = c.despacho && dirTxt(c.despacho) || x.dir;
     x.cots.unshift(c);
   }
   for (const x of L) {
+    if (x.correo) x.deMp = ''; else x.correo = x.deMp;
     x.autos = [];
     for (const c of x.cots) {
       const pat = patDe(c), t = autoTxt(c); if (!pat && !t) continue;
@@ -124,7 +125,7 @@ PINTA.cliente = () => {
   titulo(nomCli(x).toUpperCase(), 'Ficha del cliente');
   const dato = (t, v) => v ? `<p class="cdat"><small>${t}</small>${esc(v)}</p>` : '';
   $('view').innerHTML = `<div class="bd vancha">
-  <div class="card cfic"><div class="cdts">${dato('Teléfono', x.telTxt)}${dato('Correo', x.correo)}${dato('Dirección', x.dir)}${dato('Compró', x.ventas.length ? `${fmt(x.total)} en ${x.ventas.length} compra${x.ventas.length > 1 ? 's' : ''}` : 'Todavía no')}</div>
+  <div class="card cfic"><div class="cdts">${dato('Teléfono', x.telTxt)}${dato(x.deMp ? 'Correo · de Mercado Pago' : 'Correo', x.correo)}${dato('Dirección', x.dir)}${dato('Compró', x.ventas.length ? `${fmt(x.total)} en ${x.ventas.length} compra${x.ventas.length > 1 ? 's' : ''}` : 'Todavía no')}</div>
    ${x.tel ? `<button class="btn gr" onclick="escribirCli(${x.id})">Escribir por WhatsApp</button>` : '<p class="hint" style="text-align:left">Sin teléfono: agrégalo en una de sus cotizaciones para escribirle.</p>'}</div>
   <div class="vdos"><div><p class="lab">Sus autos</p>${x.autos.map((a, i) => autoHTML(x, a, i)).join('') || `<div class="card cauto"><p class="hint">Sin auto anotado</p><button class="btn red" onclick="cotizarA(${x.id})">COTIZAR</button></div>`}</div>
   <div>${x.ventas.length ? `<p class="lab">Compras</p>${x.ventas.map(compraHTML).join('')}` : ''}${x.otras.length ? `<p class="lab">Cotizaciones</p>${x.otras.map(cotCliHTML).join('')}` : ''}</div></div></div>`;
@@ -155,7 +156,7 @@ function cotCliHTML(c) {
 function datosCli(x, c) {
   const d = (x.cots.find(y => y.despacho && limpio(y.despacho.comuna)) || {}).despacho, k = (c && c.contacto) || (x.cots.find(y => y.contacto) || {}).contacto;
   const q = { cliente: x.nombre, telefono: x.telTxt, descuento: 0, carrito: '', despacho: d ? { tipo: d.tipo || '', calle: d.calle || '', comuna: d.comuna || '', ciudad: d.ciudad || '', direccion: d.direccion || '', valor: 0, auto: true } : { direccion: '', valor: 0 } };
-  if (k) q.contacto = Object.assign({}, k, { correo: k.correo || x.correo }); else if (x.correo) q.correoAnt = x.correo;
+  if (k) q.contacto = Object.assign({}, k, { correo: k.correo || x.correo }, !k.correo && x.deMp ? { correoMp: x.deMp } : {}); else if (x.correo) { if (x.deMp) { prepDC(q); Object.assign(q.contacto, { correo: x.correo, correoMp: x.deMp }) } else q.correoAnt = x.correo }
   return q;
 }
 function abreNueva(q) { Q = Object.assign({ num: null, estado: 'Abierta' }, q); BQS.e = { user: {} }; ir('editar'); if (Q.despacho.tipo) envCalc() }

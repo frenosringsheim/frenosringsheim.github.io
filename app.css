@@ -356,3 +356,4 @@ body.inicio .top{display:none}
 .pdl .chip{font-style:normal}.pdl .chip.cV{background:#1d8a4a;color:#fff;letter-spacing:.03em}.pdj .pdp{background:#effaf3}.pdt b+b{text-align:right}.pdt b+b small{font:500 11.5px Barlow,sans-serif;margin:0;color:#6d7177}.pdp .pdn{background:#fff6e0;border-color:#f0d58a;color:#7a5400}
 @media(max-width:899px){.pdh+.pdr>.pdp:first-child{margin-top:8px}}
 @media(min-width:900px){.pdl .pdn{grid-area:3/1/4/4}.pdl .pdt b+b small{grid-area:auto}}
+.chip.cMP{background:#e6f1fb;color:#0b5a94;margin-left:4px}.f .nmp{display:block;margin:4px 0 0;font-size:12px;line-height:1.35;color:#0b5a94;text-transform:none;letter-spacing:0;font-weight:500}

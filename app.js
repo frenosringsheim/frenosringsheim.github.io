@@ -512,7 +512,7 @@ function docVeh(v){return docDato('Vehículo',vehTxt(v),[v.patente?'Patente '+v.
 function pie(der){return `<div class="fin"></div><div class="ft"><div><b>FRENOS RINGSHEIM</b>WhatsApp ${TIENDA_WA}<br>www.frenosringsheim.cl · ${esc(AJ().instagram)}</div><div>${der}</div></div>`}
 function cotHTML(q){
  const v=q.vehiculo||{},k=q.contacto||{},D=q.despacho,T=totales(q);
- const cli=[q.cliente,q.telefono,k.correo].filter(x=>String(x||'').trim());
+ const cli=[q.cliente,q.telefono,correoDoc(k)].filter(x=>String(x||'').trim());
  return `<div class="q" id="qq">${docCab('COTIZACIÓN',q.num,`Fecha <b>${dmy(q.fecha)}</b>`,`Válida hasta <b>${dmy(q.valida)}</b>`)}
  <div class="dos">${cli.length?docDato('Cliente',cli[0],cli.slice(1)):''}${docVeh(v)}</div>
  <div class="sec"><span>Calidades disponibles</span>${q.descuento>0?`<span class="dto">${esc(q.descuento)}% DE DESCUENTO</span>`:''}</div>
@@ -810,7 +810,7 @@ function anularVenta(){if(!confirm('¿Anular la orden N° '+Q.venta.orden+'? La 
 function cbHTML(q){
  const V=q.venta,v=q.vehiculo||{},T=totVenta(q),envio=V.entrega==='Envío a domicilio';
  return `<div class="q" id="qq">${docCab('ORDEN DE VENTA',V.orden,`Fecha <b>${dmy(V.fecha)}</b>`,`Cotización <b>N° ${esc(q.num)}</b>`)}
- <div class="dos">${docDato('Cliente',V.nombre,[V.factura&&q.factura?q.factura.razon:'',V.tel,V.rut?'RUT '+V.rut:'',V.correo])}${docVeh(v)}</div>
+ <div class="dos">${docDato('Cliente',V.nombre,[V.factura&&q.factura?q.factura.razon:'',V.tel,V.rut?'RUT '+V.rut:'',correoDoc(V)])}${docVeh(v)}</div>
  <div class="sec"><span>Detalle de la compra</span></div>
  ${T.L.map(l=>`<div class="it"><span class="nm"><small>${esc(l.titulo)}</small>${esc(l.nombre)}</span><b>${fmt(l.precio)}</b></div>`).join('')}
  ${envio?`<div class="it"><span class="nm"><small>Despacho</small>${entTxt(q)}</span><b${T.env?'':' style="color:#1d8a4a"'}>${T.env?fmt(T.env):'GRATIS'}</b></div>`:''}
