@@ -1,12 +1,17 @@
 'use strict';
 // =====================================================================
 // Frenos Ringsheim · Cotizador · Gastos e IVA (archivo agregado)
-// - Entrada propia en el menú: tres números del mes. El detalle se abre al tocar cada uno. No guarda nada: sale de las ventas.
+// - Entrada propia en el menú: ventas, proveedor y Blue con el IVA de cada uno, y abajo el IVA a pagar al SII. El detalle se abre al tocar cada fila.
+// - Sale de las ventas. Solo guarda si le dan factura: en Ajustes de la planilla, clave "cuentas-factura".
 // - Blue Express: venta.envioCosto de lo que ya se envió por Blue. El repartidor (express y contra entrega) no entra.
 // - Proveedor: costo anotado en las ventas del mes, con IVA, igual que en Finanzas.
 // - IVA a pagar: el de todas las ventas del mes, con envío, menos el de las compras con factura. Es una estimación.
 // =====================================================================
-const FACTURA = { prov: true, blue: false }; // quién le da factura a la empresa: solo eso rebaja IVA
+// Quién le da factura a la empresa: solo eso rebaja IVA. Se cambia tocando la etiqueta. Lo que espera subir manda; si no, lo de la planilla.
+const FAC_K = 'cta/factura';
+function facturaDe() { let g = PEND[FAC_K]; if (!g) try { g = JSON.parse((DB.r.aj || {})['cuentas-factura'] || '{}') } catch (e) { g = {} } return { prov: g.prov !== false, blue: g.blue !== false } }
+{ const _s = subirUno; subirUno = async function (k, v) { if (k !== FAC_K) return _s(k, v); DB.r.aj = limpiaAj(await api('guardarAjustes', { 'cuentas-factura': JSON.stringify({ prov: v.prov, blue: v.blue }) })) } }
+function ctaFactura(k) { const f = facturaDe(); f[k] = !f[k]; guardar(FAC_K, f); PINTA.cuentas() }
 
 // Una venta antigua sin forma de envío ni N° de seguimiento no se sabe si fue por Blue: no se cuenta.
 const esBlue = c => esVenta(c) && llevaNum(c) && !!((c.despacho || {}).tipo || segDe(c.venta));
@@ -15,9 +20,8 @@ const sinEnvio = V => V.envioCosto === '' || V.envioCosto == null;
 function cuentasDe(m, V) {
   const B = COTS().filter(c => esBlue(c) && ['enviada', 'entregada'].includes(pasoDe(c)) && blueDia(c).slice(0, 7) === m).sort((a, b) => b.venta.orden - a.venta.orden);
   const P = [...V].sort((a, b) => b.c.venta.orden - a.c.venta.orden), ivaP = x => Math.round(x.T.costo * IVA() / 100), suma = (L, f) => L.reduce((t, x) => t + f(x), 0);
-  const blue = suma(B, c => num(c.venta.envioCosto)), ventas = suma(V, x => x.T.ivaM);
-  const rProv = FACTURA.prov ? suma(V, ivaP) : 0, rBlue = FACTURA.blue ? Math.round(blue * IVA() / (100 + IVA())) : 0;
-  return { B, P, blue, prov: suma(V, x => x.T.costo + ivaP(x)), ventas, rProv, rBlue, iva: ventas - rProv - rBlue,
+  const F = facturaDe(), blue = suma(B, c => num(c.venta.envioCosto)), iv = suma(V, x => x.T.ivaM), ip = suma(V, ivaP), ib = Math.round(blue * IVA() / (100 + IVA()));
+  return { B, P, F, blue, prov: suma(V, x => x.T.costo + ivaP(x)), ventas: suma(V, x => x.T.total), iv, ip, ib, iva: iv - (F.prov ? ip : 0) - (F.blue ? ib : 0),
     sinB: B.filter(c => sinEnvio(c.venta)).length, sinP: V.filter(x => x.T.L.some(l => !l.costo)).length };
 }
 // "IVA a apartar" de Finanzas, Ventas e Inicio es este mismo número: nunca dos distintos.
@@ -26,15 +30,19 @@ function cuentasDe(m, V) {
 let CTAB = '';
 const ctaFila = (c, dia, sub, monto, falta) => `<div class="ctf"><div><b>${esc(nomLindo(limpio(c.venta.nombre || c.cliente) || 'Cliente'))}</b><small>${dmy(dia).slice(0, 5)}${sub ? ' · ' + esc(sub) : ''}</small></div>${falta ? `<button class="cpb" onclick="anotaCosto(${c.num})">Anotar costo</button>` : `<b>${fmt(monto)}</b>`}</div>`;
 PINTA.cuentas = () => {
-  RMES = RMES || hoyISO().slice(0, 7); const C = resumen(RMES).cta, favor = C.iva < 0, linea = (t, v) => `<div class="ctf"><div>${t}</div><b>${v}</b></div>`;
+  RMES = RMES || hoyISO().slice(0, 7); const C = resumen(RMES).cta, favor = C.iva < 0, prox = mesTxt(mesMas(RMES, 1)).split(' ')[0].toLowerCase();
   titulo('GASTOS E IVA', 'Solo para ti');
   const falta = n => n ? `<em>${n} sin costo anotado</em>` : '';
-  const caja = (k, i, t, s, v, det) => `<div class="card cta${CTAB === k ? ' ab' : ''}"><button class="ctb" aria-expanded="${CTAB === k}" onclick="CTAB=CTAB==='${k}'?'':'${k}';PINTA.cuentas()">${svg(i, 26)}<span>${t}<small>${s}</small></span><b class="${k}">${fmt(v)}</b></button>${CTAB === k ? `<div class="ctd">${det || '<p class="empty">Nada este mes</p>'}</div>` : ''}</div>`;
+  const fila = (k, i, t, s, v, iva, det) => { const rebaja = k !== 'ven', si = !rebaja || C.F[k];
+    return `<div class="ctr"><button class="ctb" aria-expanded="${CTAB === k}" onclick="CTAB=CTAB==='${k}'?'':'${k}';PINTA.cuentas()">${svg(i, 24)}<span>${t}<small>${s}</small></span><b>${fmt(v)}</b><b class="iv${si ? '' : ' no'}">${rebaja && si && iva ? '− ' : ''}${fmt(iva)}</b></button>
+    ${rebaja ? `<button class="ctc${si ? ' si' : ''}" aria-pressed="${si}" onclick="ctaFactura('${k}')">${si ? '✓ Con factura: rebaja' : 'Sin factura: no rebaja'}<u>Cambiar</u></button>` : ''}${CTAB === k ? `<div class="ctd">${det || '<p class="empty">Nada este mes</p>'}</div>` : ''}</div>` };
   $('view').innerHTML = `<div class="bd ctav">${mesHTML('cuentas')}
-  ${caja('blue', 'camion', 'Blue Express', C.B.length + (C.B.length === 1 ? ' envío' : ' envíos') + falta(C.sinB), C.blue, C.B.map(c => ctaFila(c, blueDia(c), segDe(c.venta), num(c.venta.envioCosto), sinEnvio(c.venta))).join(''))}
-  ${caja('prov', 'box', 'Proveedor', 'con IVA' + falta(C.sinP), C.prov, C.P.map(({ c, T }) => ctaFila(c, c.venta.fecha, 'Orden ' + c.venta.orden, Math.round(T.costo) + Math.round(T.costo * IVA() / 100), T.L.some(l => !l.costo))).join(''))}
-  ${caja('iva', 'graf', favor ? 'IVA a tu favor' : 'IVA a pagar', 'de tus ventas', Math.abs(C.iva), linea('IVA de tus ventas', fmt(C.ventas)) + (C.rProv ? linea('Menos el IVA del proveedor', '− ' + fmt(C.rProv)) : '') + (C.rBlue ? linea('Menos el IVA de Blue', '− ' + fmt(C.rBlue)) : '') + `<p class="cts">Cálculo aproximado.${C.sinP && FACTURA.prov ? ' Baja al anotar el costo que falta.' : ''} Confírmalo con tu contador.</p>`)}
-  </div>`;
+  <div class="card cta"><div class="cth"><span></span><b>Monto</b><b>IVA</b></div>
+  ${fila('ven', 'cash', 'Ventas', C.P.length + (C.P.length === 1 ? ' venta' : ' ventas'), C.ventas, C.iv, C.P.map(({ c, T }) => ctaFila(c, c.venta.fecha, 'Orden ' + c.venta.orden, T.total)).join(''))}
+  ${fila('prov', 'box', 'Proveedor', 'gastado' + falta(C.sinP), C.prov, C.ip, C.P.map(({ c, T }) => ctaFila(c, c.venta.fecha, 'Orden ' + c.venta.orden, T.costo + Math.round(T.costo * IVA() / 100), T.L.some(l => !l.costo))).join(''))}
+  ${fila('blue', 'camion', 'Blue Express', 'gastado, ' + C.B.length + (C.B.length === 1 ? ' envío' : ' envíos') + falta(C.sinB), C.blue, C.ib, C.B.map(c => ctaFila(c, blueDia(c), segDe(c.venta), num(c.venta.envioCosto), sinEnvio(c.venta))).join(''))}
+  <div class="cts${favor ? ' fav' : ''}"><span>${favor ? 'IVA a tu favor' : 'IVA a pagar al SII'}<small>${favor ? 'te sirve para ' + prox : 'se paga en ' + prox}</small></span><b>${fmt(Math.abs(C.iva))}</b></div></div>
+  <p class="hint">Cálculo aproximado. Confírmalo con tu contador.</p></div>`;
 };
 { const _g = guardaCosto; guardaCosto = function (n) { _g(n); if (VISTA === 'cuentas') PINTA.cuentas() } }
 
