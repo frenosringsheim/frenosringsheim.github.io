@@ -86,7 +86,7 @@ const esVenta = c => estadoDe(c) === 'Vendida' && c.venta && c.venta.orden;
 // Al tocar una fila se abre ahí mismo su detalle con todas las opciones. Van las ventas del mes elegido y, de cualquier mes,
 // las que faltan por entregar o por cobrar. Buscar mira todos los meses.
 let VBUS = '', VAB = null; // VAB: venta abierta, por N° de cotización
-const COBRAR = 'cobrar'; // filtro aparte de los pasos
+const COBRAR = 'cobrar', COSTEAR = 'costear'; // filtros aparte de los pasos
 const tituloCorto = t => String(t).replace(/ de freno(s)?\b/i, '').replace(/ · par$/i, '');
 const abreVenta = n => { VAB = VAB === n ? null : n; pintaVentas() };
 function sigPaso(c) {
@@ -105,7 +105,7 @@ function filaVenta({ c, T, p }) {
    <div class="vfp">${L.map(l => `<span>${esc(tituloCorto(l.titulo))} <b>${esc(codVer(l.codigo) || l.sku || 'sin código')}</b></span>`).join('')}</div>
    <div class="vfe"><span class="est">${PASOS[p]}</span>${seg ? `<small>${esc(seg)}</small>` : ''}</div>
    <div class="vft"><b>${fmt(T.total)}</b>${pg ? '<i class="vfs">✓ Pagado</i>' : '<i class="vfs no">POR COBRAR</i>'}</div>
-   <div class="vfg${pg ? '' : ' pte'}">${T.listo ? `<b><i>${pg ? 'Ganancia' : 'Ganarás'} </i>${fmt(T.caja)}</b><small>${pctGan(T)}</small>` : '<em>Faltan costos</em>'}</div>
+   <div class="vfg${pg ? '' : ' pte'}">${T.listo ? `<b><i>${pg ? 'Ganancia' : 'Ganarás'} </i>${fmt(T.caja)}</b><small>${pctGan(T)}</small>` : sinCosto(c) ? `<button class="cpb" onclick="event.stopPropagation();anotaCosto(${n})">Costo pendiente</button>` : '<em>Falta costo del envío</em>'}</div>
    <div class="vfb">${go ? `<button${p === 'entregada' ? ' class="cob"' : ''} onclick="event.stopPropagation();${go[1]}">${go[0]}</button>` : ''}</div>
    <button class="vfx" aria-expanded="${ab}" aria-label="${ab ? 'Cerrar' : 'Ver'} detalle de la orden ${esc(V.orden)}"></button></div>
   ${falta.length || casosDe(c).length ? `<div class="vfn">${casoVentaHTML(c)}${faltaHTML(falta)}</div>` : ''}${ab ? detalleVenta(c, T, p, falta) : ''}</div>`;
@@ -114,7 +114,7 @@ function filaVenta({ c, T, p }) {
 const pctGan = T => T.total ? Math.round(T.caja * 100 / T.total) + '%' : '';
 function cuentaGan(c, T, pg, dato) {
   const V = c.venta, menos = n => n ? '− ' + fmt(n) : fmt(0), sin = T.L.filter(l => !l.costo).map(l => tituloCorto(l.titulo).toLowerCase());
-  if (!T.listo) return dato('Total de la venta', fmt(T.total)) + `<p class="vdf"><b>Falta anotar el costo de ${esc(listaY([...sin, T.genv == null ? (esRep(c) ? 'el repartidor' : 'el envío') : ''].filter(Boolean)))}.</b></p><div class="acts"><button onclick="abrirNum(${c.num});ir('venta')">Anotar costos</button></div>`;
+  if (!T.listo) return dato('Total de la venta', fmt(T.total)) + `<p class="vdf cpe"><b>${sin.length ? 'Costo pendiente' : 'Falta anotar el costo'} de ${esc(listaY([...sin, T.genv == null ? (esRep(c) ? 'el repartidor' : 'el envío') : ''].filter(Boolean)))}.</b></p><div class="acts"><button onclick="anotaCosto(${c.num})">Anotar costo</button></div>`;
   return dato('Total de la venta', fmt(T.total)) + dato('Costo de los productos, con IVA', menos(Math.round(T.costo * (1 + IVA() / 100)))) + (conEnvio(c) ? dato(esRep(c) ? 'Pagaste al repartidor' : 'Envío que pagaste', menos(num(V.envioCosto))) : '') + (T.com ? dato('Comisión del link de pago', menos(T.com)) : '')
     + dato(pg ? 'Ganancia en caja' : 'Ganarás cuando te pague', `${fmt(T.caja)} <small>${pctGan(T)}</small>`, pg ? 'gn tot' : 'tot')
     + (T.ivaSII > 0 ? dato('IVA a apartar para el SII', menos(T.ivaSII)) + dato(pg ? 'Te queda limpio' : 'Te quedará limpio', fmt(T.gt), 'tot') : '');
@@ -124,7 +124,7 @@ function mesVentas(m) {
   const r = resumen(m); if (!r.n && !r.gastos && !r.casos) return '';
   const k = (t, v, s, c = '') => `<div class="${c}"><small>${t}</small><b>${v}</b><span>${s}</span></div>`;
   const resta = [r.gastos ? 'gastos ' + fmt(r.gastos) : '', r.casos ? 'garantías ' + fmt(r.casos) : ''].filter(Boolean).join(' − ');
-  return `<div class="card vms" onclick="ir('finanzas')">${k('Vendido', fmt(r.total), `${r.n} venta${r.n === 1 ? '' : 's'}`)}${k('Ganancia en caja', fmt(r.final), resta ? `ventas ${fmt(r.caja)} − ${resta}` : 'de lo ya pagado', 'gn')}${k('IVA a apartar', fmt(r.iva), 'para el SII')}</div>${r.sinCosto ? `<p class="vmf">${r.sinCosto} venta${r.sinCosto > 1 ? 's' : ''} sin costos: no suma${r.sinCosto > 1 ? 'n' : ''} en la ganancia.</p>` : ''}`;
+  return `<div class="card vms" onclick="ir('finanzas')">${k('Vendido', fmt(r.total), `${r.n} venta${r.n === 1 ? '' : 's'}`)}${k('Ganancia en caja', fmt(r.final), resta ? `ventas ${fmt(r.caja)} − ${resta}` : 'de lo ya pagado', 'gn')}${k('IVA a apartar', fmt(r.iva), 'para el SII')}</div>${r.sinCosto && !porCostear().length ? `<p class="vmf cpe">${r.sinCosto} venta${r.sinCosto > 1 ? 's' : ''} pagada${r.sinCosto > 1 ? 's' : ''} con costos por anotar: todavía no suma${r.sinCosto > 1 ? 'n' : ''} en la ganancia.</p>` : ''}`;
 }
 function detalleVenta(c, T, p, falta) {
   const V = c.venta, n = c.num, pg = pagado(c), seg = llevaNum(c) ? segDe(V) : '', R = resDe(c), F = V.avanceF || {}, ks = pasosDe(c), i = ks.indexOf(p);
@@ -136,7 +136,7 @@ function detalleVenta(c, T, p, falta) {
   <div class="vd2"><p class="lab">Cómo sale la ganancia</p>${cuentaGan(c, T, pg, dato)}</div>
   <div class="vd3">${tel || pideRes ? `<p class="lab">Cliente</p><div class="acts">${tel ? b(falta.length ? 'Pedir datos por WhatsApp' : 'WhatsApp', `escribir(${n})`, 'cwwa') : ''}${p === 'enviada' ? b('Avisar envío', `mandaSeg(${n})`, 'cwwa') : ''}${pideRes ? b(R.p ? 'Reseña: ' + RES_EST[R.p].toLowerCase() : 'Reseña', `resMas(${n})`) : ''}</div>` : p === 'enviada' ? `<p class="lab">Cliente</p><div class="acts">${b('Avisar envío', `mandaSeg(${n})`, 'cwwa')}</div>` : ''}
    <p class="lab">Documentos</p><div class="acts">${b('Comprobante', `abrirNum(${n});ir('comprobante')`)}${conEnvio(c) ? b('Etiqueta', `etiqueta(${n})`) : ''}${b('Cotización ' + n, `abrir(${n})`)}</div>
-   <p class="lab">Venta</p><div class="acts">${b('Editar', `abrirNum(${n});ir('venta')`)}${b(pg ? 'Quitar pagado' : 'Marcar pagado', `marcarPagado(${n})`)}${b('Garantía o cambio', `casoNuevo(${n})`)}</div></div></div>`;
+   <p class="lab">Venta</p><div class="acts">${p === 'comprar' ? b('Pedir al proveedor', `abrirNum(${n});pedirProv()`) : ''}${b('Editar', `abrirNum(${n});ir('venta')`)}${b(pg ? 'Quitar pagado' : 'Marcar pagado', `marcarPagado(${n})`)}${b('Garantía o cambio', `casoNuevo(${n})`)}</div></div></div>`;
 }
 PINTA.ventas = () => {
   RMES = RMES || hoyISO().slice(0, 7);
@@ -148,14 +148,19 @@ const buscaVenta = (c, b) => norm([c.num, c.vehiculo.patente, vehTxt(c.vehiculo)
 function pintaVentas() {
   const el = $('vl'); if (!el) return;
   const b = norm(VBUS.trim()), m = RMES, ks = Object.keys(PASOS);
-  const L = COTS().filter(c => esVenta(c) && (b ? buscaVenta(c, b) : String(c.venta.fecha).slice(0, 7) === m || pasoDe(c) !== 'entregada' || !pagado(c))).map(c => ({ c, T: totVenta(c), p: pasoDe(c), debe: !pagado(c) })).sort((x, y) => y.c.venta.orden - x.c.venta.orden);
-  const va = (x, k) => k === COBRAR ? x.debe : x.p === k;
+  const L = COTS().filter(c => esVenta(c) && (b ? buscaVenta(c, b) : String(c.venta.fecha).slice(0, 7) === m || pasoDe(c) !== 'entregada' || !pagado(c) || (FPASO === COSTEAR && sinCosto(c)))).map(c => ({ c, T: totVenta(c), p: pasoDe(c), debe: !pagado(c) })).sort((x, y) => y.c.venta.orden - x.c.venta.orden);
+  const va = (x, k) => k === COBRAR ? x.debe : k === COSTEAR ? sinCosto(x.c) : x.p === k;
   const F = L.filter(x => !FPASO || va(x, FPASO)).sort((x, y) => ks.indexOf(x.p) - ks.indexOf(y.p));
   const pend = x => x.p !== 'entregada' || x.debe;
   const grupo = (t, G) => G.length ? `<p class="lab vfl">${t} <b>${G.length}</b></p><div class="card vfs0"><div class="vfr vfh"><span>Cliente</span><span>Auto</span><span>Productos</span><span>Estado</span><span>Total</span><span>Ganancia</span><span></span><span></span></div>${G.map(filaVenta).join('')}</div>` : '';
   el.innerHTML = `<div class="pfil p5">${[...ks, COBRAR].map(k => `<button class="e-${k}${FPASO === k ? ' on' : ''}" onclick="FPASO=FPASO==='${k}'?'':'${k}';pintaVentas()"><b>${L.filter(x => va(x, k)).length}</b>${k === COBRAR ? 'Por cobrar' : PASOS[k] + (k === 'comprar' ? '' : 's')}</button>`).join('')}</div>
-  ${b ? '' : mesVentas(m)}${botonPedido()}
+  ${b ? '' : mesVentas(m)}${barraCosto()}${botonPedido()}
   ${F.length ? grupo('Por hacer', F.filter(pend)) + grupo(b ? 'Entregadas en todos los meses' : 'Entregadas en ' + mesTxt(m), F.filter(x => !pend(x))) : `<p class="empty">${b ? 'No hay coincidencias' : FPASO ? 'No hay ventas en este paso' : 'Sin ventas este mes'}</p>`}`;
+}
+// Ventas de cualquier mes que esperan el costo del proveedor.
+function barraCosto() {
+  const n = porCostear().length, on = FPASO === COSTEAR; if (!n && !on) return '';
+  return `<button class="cpl${on ? ' on' : ''}" onclick="FPASO=FPASO===COSTEAR?'':COSTEAR;pintaVentas()"><span><b>${n}</b> ${n === 1 ? 'venta' : 'ventas'} con costo pendiente<small>Todavía no ${n === 1 ? 'suma' : 'suman'} en tu ganancia</small></span><u>${on ? 'Ver todas las ventas' : 'Ver'}</u></button>`;
 }
 function verPorCobrar() { FPASO = COBRAR; VBUS = ''; ir('ventas') }
 menus(); // con todo cargado, el menú ya puede mostrar sus números
