@@ -101,7 +101,9 @@ function avisaRetiro(n) {
 // ---------- Ventas y comprobante ----------
 const blueLinea = c => { if (!enBlue(c)) return ''; const t = blueTxt(c), q = blueQuieto(c); return t || blueToca(c) ? `<small class="blt${q ? ' q' : ''}">${q ? 'Detenido: ' : 'Blue: '}${t || 'sin confirmar'}</small>` : '' };
 { const _f = filaVenta; filaVenta = function (x) { const l = blueLinea(x.c); return l ? _f(x).replace(/(<div class="vfe">.*?)<\/div>/, (m, a) => a + l + '</div>') : _f(x) } }
-{ const _d = detalleVenta; detalleVenta = function (c, ...r) { const h = _d(c, ...r); return enBlue(c) && ['enviada', 'entregada'].includes(pasoDe(c)) ? h.replace('<p class="lab">Venta</p><div class="acts">', x => x + `<button onclick="revisaBlue(${c.num})">Revisar en Blue</button>`) : h } }
-{ const _h = pasoHTML; pasoHTML = function (q) { const h = _h(q), l = blueLinea(q); return l && ['enviada', 'entregada'].includes(pasoDe(q)) ? h.replace(/<\/div>$/, `<p class="pinf">${l} <a class="vwa" onclick="revisaBlue(${q.num})">Revisar en Blue</a></p></div>`) : h } }
+// Toda orden enviada con N° de Blue lleva siempre su acceso directo al seguimiento; "Revisar en Blue" (anotar lo que dice) sale cuando toca.
+const verBlue = c => enBlue(c) && ['enviada', 'entregada'].includes(pasoDe(c)) ? `<a class="bvs" href="${esc(blueUrl(segDe(c.venta)))}" target="_blank" rel="noopener">Ver seguimiento en Blue ↗</a>` : '';
+{ const _d = detalleVenta; detalleVenta = function (c, ...r) { const h = _d(c, ...r); return enBlue(c) && ['enviada', 'entregada'].includes(pasoDe(c)) ? h.replace('<p class="lab">Venta</p><div class="acts">', x => x + verBlue(c) + `<button onclick="revisaBlue(${c.num})">Revisar en Blue</button>`) : h } }
+{ const _h = pasoHTML; pasoHTML = function (q) { const v = verBlue(q), h0 = _h(q), h = !v ? h0 : h0.includes('<div class="acts">') ? h0.replace('<div class="acts">', x => x + v) : h0.replace(/<\/div>$/, `<div class="acts">${v}</div></div>`), l = blueLinea(q); return l && ['enviada', 'entregada'].includes(pasoDe(q)) ? h.replace(/<\/div>$/, `<p class="pinf">${l} <a class="vwa" onclick="revisaBlue(${q.num})">Revisar en Blue</a></p></div>`) : h } }
 
 if (VISTA === 'inicio' || VISTA === 'ventas') PINTA[VISTA]();

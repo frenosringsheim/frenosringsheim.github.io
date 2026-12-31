@@ -144,7 +144,7 @@ const PCUERPO = {
   info(c, v) {
     const V = c.venta || {}, d = c.despacho || {}, tel = telCot(c), k = c.contacto || {}, n = c.num;
     return `<div class="vwd">${pDato('Cliente', esc(nomSis(c)))}${pDato('Teléfono', esc(tel))}${pDato('Correo', esc(V.correo || k.correo || ''))}${pDato('RUT', esc(V.rut || k.rut || ''))}${pDato('Auto', esc(autoTxt(c)))}${pDato('Patente', esc(limpio(c.vehiculo.patente)))}
-     ${pDato('Entrega', esc(v ? (conEnvio(c) && NOM_ENV[d.tipo] || entTxt(c)) : NOM_ENV[d.tipo] || ''))}${pDato('Dirección', esc(v ? (conEnvio(c) ? dirSola(V.direccion) : '') : dirTxt(d) || ''))}${v ? pDato('N° de seguimiento', esc(llevaNum(c) ? segDe(V) : '')) + (typeof blueLinea === 'function' ? blueLinea(c) : '') : pDato('Vence', c.valida ? dmy(c.valida) : '')}${pDato('Nota del comprobante', esc(V.nota))}</div>
+     ${pDato('Entrega', esc(v ? (conEnvio(c) && NOM_ENV[d.tipo] || entTxt(c)) : NOM_ENV[d.tipo] || ''))}${pDato('Dirección', esc(v ? (conEnvio(c) ? dirSola(V.direccion) : '') : dirTxt(d) || ''))}${v ? pDato('N° de seguimiento', enBlue(c) ? `<a class="bvn" href="${esc(blueUrl(segDe(V)))}" target="_blank" rel="noopener">${esc(segDe(V))} ↗</a>` : '') + (typeof blueLinea === 'function' ? blueLinea(c) : '') : pDato('Vence', c.valida ? dmy(c.valida) : '')}${pDato('Nota del comprobante', esc(V.nota))}</div>
      ${v ? pasoHTML(c) : ''}
      <div class="acts">${tel ? pBt('Escribir por WhatsApp', `escribir(${n})`, 'cwwa') : ''}${waHoy(c) ? '' : pBt('Ya le escribí', `waMano(${n})`)}${pBt('Ficha del cliente', `cliDeCot(${n})`)}${v ? pBt('Editar datos', `abrirNum(${n});ir('venta')`) + pBt('Garantía o cambio', `casoNuevo(${n})`) : pBt('Editar datos', `abrirNum(${n});ir('editar')`)}</div>`;
   },
