@@ -113,7 +113,25 @@ function verFicha(n) {
 }
 function cierraPan() { const t = $('fnT'); if (t && limpio(t.value) && !confirm('Tienes una nota sin guardar. ¿Cerrar igual?')) return false; quitaPan(); return true }
 function quitaPan() { const e = $('pan'); if (e) e.remove(); document.body.classList.remove('conpan') }
-{ const _i = ir; ir = function (...a) { quitaPan(); return _i(...a) } }
+// Si un botón del panel abre otra pantalla, "← Volver" regresa a la misma orden, en la misma pestaña. i = lugar de esa pantalla en HIST.
+let PREG = [];
+{ const _i = ir; ir = function (v, atras) {
+  const de = VISTA, lleno = HIST.length >= 30, p = $('pan') && !atras && v !== de && { v: de, n: FN, tab: PTAB, his: PHIS, rec: NREC, txt: $('fnT') ? $('fnT').value : '', y: scrollY };
+  const r = atras ? PREG.find(x => x.i === HIST.length && x.v === v) : null;
+  quitaPan(); _i(v, atras);
+  if (atras) {
+    PREG = PREG.filter(x => x.i < HIST.length);
+    const c = r && DB.r['cot/' + r.n];
+    if (c && !c.borrado) { scrollTo(0, r.y); verFicha(r.n); PTAB = r.tab; PHIS = r.his; NREC = r.rec; $('fnT').value = r.txt; pintaPan() }
+    return;
+  }
+  if (v === 'inicio') { PREG = []; return }
+  if (v === de) return;
+  if (lleno) PREG = PREG.map(x => Object.assign(x, { i: x.i - 1 })).filter(x => x.i >= 0);
+  if (p) PREG.push(Object.assign(p, { i: HIST.length - 1 }));
+  // Después de guardar, Volver va directo a la orden y no de nuevo a la edición.
+  else if ((v === 'vista' || v === 'comprobante') && (de === 'editar' || de === 'venta') && PREG.some(x => x.i === HIST.length - 2)) HIST.pop();
+} }
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && $('pan') && !$('etqm') && !$('gbus')) cierraPan() });
 function notaHTML(n, x) {
   const b = (t, fn) => `<a onclick="${fn}(${n},'${esc(x.id)}')">${t}</a>`;
