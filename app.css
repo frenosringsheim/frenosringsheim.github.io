@@ -352,3 +352,8 @@ body.inicio .top{display:none}
 .opt.ent small,#envop small{display:block;font-weight:700;font-size:13px}#envop button{min-width:150px}.opt.ent small:empty{display:none}@media(max-width:600px){.opt.ent{gap:6px}.opt.ent button{min-width:0;flex:1 1 40%;padding:9px 4px;font-size:14px}}
 
 .facx{margin-top:8px;padding:8px 10px;border-radius:8px;font-size:13.5px;line-height:1.5;background:#eef4ff;border:1px solid #b9cff5;color:#1d2b45;overflow-wrap:anywhere}.facx small{color:#55627a}.facx a{color:var(--rojo);font-weight:700;cursor:pointer}
+/* Inicio: pedidos de la tienda pagados y sin pagar */
+.pdl .chip{font-style:normal}.pdl .chip.cV{background:#1d8a4a;color:#fff;letter-spacing:.03em}.pdj .pdp{background:#effaf3}.pdt b+b{text-align:right}.pdt b+b small{font:500 11.5px Barlow,sans-serif;margin:0;color:#6d7177}.pdp .pdn{background:#fff6e0;border-color:#f0d58a;color:#7a5400}
+@media(max-width:899px){.pdh+.pdr>.pdp:first-child{margin-top:8px}}
+@media(min-width:900px){.pdl .pdn{grid-area:3/1/4/4}.pdl .pdt b+b small{grid-area:auto}}
+.chip.cMP{background:#e6f1fb;color:#0b5a94;margin-left:4px}.f .nmp{display:block;margin:4px 0 0;font-size:12px;line-height:1.35;color:#0b5a94;text-transform:none;letter-spacing:0;font-weight:500}

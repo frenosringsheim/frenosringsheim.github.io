@@ -625,7 +625,7 @@ function pedidoACot(p, extra) {
   const v = String(p.vehiculo || '').toUpperCase().split(' ');
   Q = Object.assign({ num: null, estado: 'Abierta', origen: 'web', vehiculo: { patente: p.patente, marca: v[0] || '', modelo: v.slice(1, -1).join(' ') || '', anio: /^\d{4}$/.test(v[v.length - 1]) ? v[v.length - 1] : '' }, grupos: Object.values(gs), cliente: p.nombre || '', telefono: p.wa || '', descuento: 0, despacho: envioWeb(p.comuna), carrito: '' }, extra);
   const ant = p.patente && norm(p.patente) !== norm('por confirmar') ? COTS().find(c => norm(c.vehiculo.patente) === norm(p.patente)) : null;
-  if (ant) { if (ant.contacto && ant.contacto.correo) Q.correoAnt = ant.contacto.correo; Q.telefono = Q.telefono || ant.telefono || ''; Q.cliente = Q.cliente || ant.cliente || ''; ['marca', 'modelo', 'anio'].forEach(k => { if (!Q.vehiculo[k]) Q.vehiculo[k] = ant.vehiculo[k] || '' }) }
+  if (ant) { if (correoDoc(ant.contacto)) Q.correoAnt = correoDoc(ant.contacto); Q.telefono = Q.telefono || ant.telefono || ''; Q.cliente = Q.cliente || ant.cliente || ''; ['marca', 'modelo', 'anio'].forEach(k => { if (!Q.vehiculo[k]) Q.vehiculo[k] = ant.vehiculo[k] || '' }) }
 }
 function pwEliminar(id) {
   const p = PW.find(x => x.id === id); if (!p) return;

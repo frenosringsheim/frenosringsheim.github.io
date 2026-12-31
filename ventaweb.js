@@ -25,7 +25,14 @@ function calleDe(c) {
   return String(V.direccion).split(/ · |,/).map(limpio).filter(x => x && !conocido.includes(norm(x)) && !/^REGION /.test(norm(x))).join(', ');
 }
 const rutDe = c => limpio(c.venta && c.venta.rut || c.contacto && c.contacto.rut);
-const correoDe = c => limpio(c.venta && c.venta.correo || c.contacto && c.contacto.correo);
+// Correo: primero el que se anotó o el que el cliente dejó para la factura. Si no hay, el de la cuenta que pagó en Mercado Pago.
+// El que se llenó solo queda marcado en correoMp: puede ser de otra persona, así que no sale en los documentos del cliente hasta que Charlie lo guarde o lo cambie.
+const esDeMp = o => !!(o && o.correoMp && norm(o.correo) === norm(o.correoMp));
+const correoDoc = o => o && !esDeMp(o) ? limpio(o.correo) : '';
+const correoPropio = c => correoDoc(c.venta) || correoDoc(c.contacto) || limpio(typeof facDe === 'function' && (facDe(c) || {}).correo || '');
+const correoMp = c => { const pg = pagoCot(c); return pg && correoEn(pg.pagador) || limpio([c.venta, c.contacto].filter(esDeMp).map(o => o.correo)[0]) };
+const correoDe = c => correoPropio(c) || correoMp(c);
+const NOTA_MP = 'Viene de la cuenta de Mercado Pago que pagó. Si es de otra persona, cámbialo.';
 // El RUT es opcional (Charlie, 29-dic): se puede anotar, pero no cuenta como faltante ni se le pide al cliente.
 function faltan(nombre, calle, correo) {
   return [calle ? '' : 'dirección', limpio(nombre).includes(' ') ? '' : limpio(nombre) ? 'apellido' : 'nombre', correo ? '' : 'correo'].filter(Boolean);
@@ -38,7 +45,8 @@ function faltaCot(c) {
 }
 const nomCot = c => limpio(c.venta && c.venta.nombre || c.cliente);
 const faltaTxt = c => { const f = faltaCot(c); return f.length ? 'Falta ' + listaY(f) : '' };
-const faltaPed = p => { const d = envioWeb(p.comuna); return pagoPed(p) && d.tipo ? faltan(p.nombre, '', '') : [] };
+const correoPed = p => { const pg = pagoPed(p); return limpio(p.factura && p.factura.correo) || (pg ? correoEn(pg.pagador) : '') };
+const faltaPed = p => { const d = envioWeb(p.comuna); return pagoPed(p) && d.tipo ? faltan(p.nombre, '', correoPed(p)) : [] };
 
 // ---------- Pedidos repetidos ----------
 // Mismo cliente y mismos productos con menos de dos días de diferencia.
@@ -78,11 +86,11 @@ function copiaCorreo(b) { const t = b.dataset.c, ok = () => toast('Correo copiad
 const linkCorreo = t => `${esc(t)} <a data-c="${esc(t)}" onclick="copiaCorreo(this)">Copiar</a>`;
 const faltaHTML = f => f.length ? `<div class="vwfal"><b>Falta para despachar:</b> ${esc(listaY(f))}</div>` : '';
 function fichaWeb(c) {
-  const p = pedDe(c), pg = pagoCot(c), f = faltaCot(c), mp = pg ? correoEn(pg.pagador) : '', co = correoDe(c), tel = telCot(c), d = c.despacho || {}, V = c.venta;
+  const p = pedDe(c), pg = pagoCot(c), f = faltaCot(c), mp = pg ? correoEn(pg.pagador) : '', co = correoDe(c), deMp = !!co && !correoPropio(c), tel = telCot(c), d = c.despacho || {}, V = c.venta;
   const fila = (t, h, ancho) => `<p class="cdat"${ancho ? ' style="grid-column:1/-1"' : ''}><small>${t}</small>${h || '<i>Sin dato</i>'}</p>`;
   return `<div class="card vwf"><p class="lab" style="margin:0">Cliente de la tienda · solo para ti</p>${pg ? `<span class="chip cV">${pagoTxt(pg)}</span>` : ''}
-  ${repHTML(p)}<div class="vwd">${fila('Nombre', esc(nomCot(c)))}${fila('WhatsApp', tel ? esc(waBonito(tel)) : '')}${fila('Correo de contacto', co ? linkCorreo(co) : '', co)}${mp && norm(mp) !== norm(co) ? fila('Correo de la cuenta que pagó', linkCorreo(mp), 1) : ''}${rutDe(c) ? fila('RUT', esc(rutDe(c))) : ''}${fila('Entrega', esc(V && V.entrega ? verTipo((conEnvio(c) ? V.direccion : V.entrega)) : verTipo(despTxt(d))), 1)}</div>
-  ${mp && !co ? '<p class="hint" style="text-align:left;margin:6px 0 0">El correo de la cuenta que pagó puede ser de otra persona: confírmalo con el cliente.</p>' : ''}
+  ${repHTML(p)}<div class="vwd">${fila('Nombre', esc(nomCot(c)))}${fila('WhatsApp', tel ? esc(waBonito(tel)) : '')}${fila('Correo de contacto', co ? linkCorreo(co) + (deMp ? ' <span class="chip cMP">De Mercado Pago</span>' : '') : '', co)}${mp && norm(mp) !== norm(co) ? fila('Correo de la cuenta que pagó', linkCorreo(mp), 1) : ''}${rutDe(c) ? fila('RUT', esc(rutDe(c))) : ''}${fila('Entrega', esc(V && V.entrega ? verTipo((conEnvio(c) ? V.direccion : V.entrega)) : verTipo(despTxt(d))), 1)}</div>
+  ${deMp ? `<p class="hint" style="text-align:left;margin:6px 0 0">${NOTA_MP.replace('Viene', 'El correo viene').replace('cámbialo', 'cámbialo en "Anotar datos"')}</p>` : ''}
   ${faltaHTML(f)}${tel ? `<button class="btn gr" onclick="escribir(${c.num})">${f.length ? 'Pedir los datos por WhatsApp' : 'Escribir por WhatsApp'}</button>` : '<p class="hint" style="text-align:left">Sin WhatsApp: el cliente no lo dejó en la tienda.</p>'}
   <button class="btn sl" onclick="anotaDatos(${c.num})">Anotar datos del cliente</button></div>`;
 }
@@ -100,12 +108,12 @@ const antesDe = (h, marca, x) => { const i = h.indexOf(marca); return i < 0 ? h 
 // ---------- Anotar lo que respondió el cliente ----------
 function anotaDatos(n) {
   abrirNum(n); if (!Q) return toast('No encontré la cotización');
-  prepDC(Q); const k = Q.contacto, pg = pagoCot(Q), mp = pg ? correoEn(pg.pagador) : '', d = Q.despacho, N = nomCot(Q).split(' ');
+  prepDC(Q); const d = Q.despacho, N = nomCot(Q).split(' ');
   let m = $('etqm'); if (!m) { m = document.createElement('div'); m.id = 'etqm'; document.body.appendChild(m) }
   const f = (id, t, v, x = '') => `<div class="f"><small>${t}</small><input id="${id}" autocomplete="off" value="${esc(v)}" ${x}></div>`;
   m.innerHTML = `<div class="etqb"><p class="lab" style="margin-top:0">Datos del cliente · ${esVenta(Q) ? 'Orden ' + esc(Q.venta.orden) : 'Cotización ' + Q.num}</p>
    ${f('vwN', 'Nombre', N[0] || '')}${f('vwA', 'Apellido', N.slice(1).join(' '))}${f('vwR', 'RUT (opcional)', rutDe(Q))}${f('vwC', 'Correo', correoDe(Q), 'inputmode="email"')}
-   ${mp && !correoDe(Q) ? `<p class="hint" style="text-align:left;margin:0 0 8px"><a data-c="${esc(mp)}" onclick="$('vwC').value=this.dataset.c" style="color:var(--rojo);font-weight:700">Usar ${esc(mp)}</a> (la cuenta que pagó)</p>` : ''}
+   ${!correoPropio(Q) && correoDe(Q) ? `<p class="hint" style="text-align:left;margin:0 0 8px">${NOTA_MP}</p>` : ''}
    ${Q.venta && Q.venta.entrega === 'Retiro' ? '' : f('vwD', /punto/i.test(d.tipo) ? 'Punto Blue Express o dirección' : 'Dirección (calle, número, depto)', calleDe(Q)) + (d.comuna ? `<p class="hint" style="text-align:left;margin:0 0 8px">Comuna: <b>${esc(d.comuna)}</b>. Para cambiarla, usa Editar.</p>` : '')}
    <button class="btn red" onclick="guardaDatos(${n})">Guardar</button><button class="btn sl" onclick="$('etqm').remove()">Cancelar</button></div>`;
 }
@@ -113,7 +121,7 @@ function guardaDatos(n) {
   const v = id => $(id) ? limpio($(id).value) : null, nom = v('vwN'), ape = v('vwA'), rut = v('vwR'), cor = v('vwC'), dir = v('vwD');
   if (cor && !correoEn(cor)) return toast('Revisa el correo: parece incompleto');
   abrirNum(n); prepDC(Q); const V = Q.venta, d = Q.despacho, todo = limpio(nom + ' ' + ape), nomAntes = nomCot(Q), dirAntes = V && V.direccion;
-  Object.assign(Q.contacto, { nombre: nom, apellido: ape, correo: cor, rut }); Q.cliente = todo;
+  Object.assign(Q.contacto, { nombre: nom, apellido: ape, correo: cor, rut }); Q.cliente = todo; delete Q.contacto.correoMp; if (V) delete V.correoMp; // guardado por Charlie: ya es el correo del cliente
   if (dir != null && dir !== calleDe(Q)) { d.calle = dir; d.direccion = dirTxt(d); if (V) V.direccion = despTxt(d) }
   if (V) { V.nombre = todo; V.rut = rut; V.correo = cor;
     // La etiqueta ya hecha guarda su propia copia: se actualiza si seguía con los datos de antes.
@@ -122,6 +130,15 @@ function guardaDatos(n) {
 }
 // Al pasar a venta sigue el RUT ya anotado.
 { const _a = abrirVenta; abrirVenta = function () { _a(); const V = Q && Q.venta; if (V && !V.orden && !V.rut && Q.contacto && Q.contacto.rut) { V.rut = Q.contacto.rut; PINTA.venta() } } }
+
+// El correo de Mercado Pago se llena solo al pasar el pedido a cotización y a venta, únicamente si no hay otro.
+function llenaCorreoMp(o) { const m = correoMp(Q); if (m && !correoPropio(Q) && !limpio(o.correo)) { o.correo = m; o.correoMp = m; return true } return false }
+{ const _p = pedidoACot; pedidoACot = function (p, extra) { _p(p, extra); if (!(extra && extra.pedidoWeb)) return; prepDC(Q); if (!limpio(p.factura && p.factura.correo)) llenaCorreoMp(Q.contacto) } }
+{ const _a = abrirVenta; abrirVenta = function () { _a(); const V = Q && Q.venta; if (!V || V.orden) return;
+  if (esDeMp(Q.contacto) && V.correo === Q.contacto.correo) V.correoMp = Q.contacto.correoMp; else if (!llenaCorreoMp(V)) return; PINTA.venta() } }
+const notaMp = (sel, o) => { const i = esDeMp(o) && document.querySelector(sel); if (i) i.closest('.f').insertAdjacentHTML('beforeend', `<small class="nmp">${NOTA_MP}</small>`) };
+{ const _e = PINTA.editar; PINTA.editar = () => { const r = _e(); notaMp('#view input[oninput*="contacto.correo"]', Q && Q.contacto); return r } }
+{ const _v = PINTA.venta; PINTA.venta = () => { const r = _v(); notaMp('#view input[oninput*="venta.correo"]', Q && Q.venta); return r } }
 
 // Los pagos se bajan junto con los pedidos: antes solo se leían al abrir la app.
 { const _b = bajarTienda; bajarTienda = async function () { await _b(); if (!PIN) return; const antes = JSON.stringify(MPPAGOS); await bajarPagos(); if (JSON.stringify(MPPAGOS) !== antes && ['inicio', 'web', 'lista', 'ventas'].includes(VISTA)) PINTA[VISTA]() } }
