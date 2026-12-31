@@ -2,10 +2,11 @@
 // =====================================================================
 // Frenos Ringsheim · Cotizador · Sistema (archivo agregado)
 // - Etapas y tablero: todo lo que está en marcha, desde el pedido web hasta el cobro. No guarda nada propio. La pantalla Órdenes está en ordenes.js.
-// - Ficha: una página por cotización o venta, con su historial, notas y recordatorios. Solo para Charlie: no salen en la imagen, el PDF ni el WhatsApp.
+// - Panel: cada cotización o venta se abre al lado, con pestañas, historial con hora y montos, notas y recordatorios. Solo para Charlie: no salen en la imagen, el PDF ni el WhatsApp.
 //   Se guardan en cot.notas = [{id, f, h, t, r, ok}]. r: fecha para recordar; ok: fecha en que quedó lista.
 // - Buscar: una sola caja para clientes, cotizaciones, ventas, pedidos web y productos (Cmd/Ctrl + K en el computador).
 // =====================================================================
+TAB.tablero = 'tablero';
 const TAB_VER = 6;      // tarjetas a la vista por etapa
 const NOTA_MAX = 500;   // la cotización entera va en una celda de la planilla: las notas no pueden crecer sin límite
 let TABAB = {}, TCOL = '', FN = null, NREC = '';
@@ -16,7 +17,7 @@ const recPend = c => notasDe(c).filter(x => x.r && !x.ok).sort((a, b) => a.r < b
 const recTxt = r => { const d = Math.round((new Date(r) - new Date(hoyISO())) / 864e5); return d === 0 ? 'hoy' : d === 1 ? 'mañana' : d < 0 ? 'atrasado, era el ' + dmy(r).slice(0, 5) : 'el ' + dmy(r).slice(0, 5) };
 function notaPon(n, t, r) {
   t = limpio(t).slice(0, NOTA_MAX); if (!t) return toast('Escribe la nota');
-  const c = buscar(n), d = new Date(), x = { id: Date.now().toString(36), f: hoyISO(), h: String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0'), t };
+  const c = buscar(n), x = { id: Date.now().toString(36), f: hoyISO(), h: horaAhora(), t };
   if (r) x.r = r;
   c.notas = [...notasDe(c), x]; guardar('cot/' + n, c); toast(r ? 'Listo: te lo recuerdo ' + recTxt(r) + ' en Inicio' : 'Nota guardada'); return true;
 }
@@ -62,59 +63,122 @@ function tableroHTML(E) {
     return `<section class="tbc t-${e.k}${e.k === TCOL ? ' on' : ''}"><div class="tbh"><b>${e.t}</b><i>${e.L.length}</i><small>${e.total ? (e.desde ? 'desde ' : '') + fmt(e.total) : ''}</small></div>${L.map(tarjTab).join('') || '<p class="tbv">Nada aquí</p>'}${q > 0 || TABAB[e.k] ? `<button class="pdm" onclick="TABAB['${e.k}']=${!TABAB[e.k]};PINTA.tablero()">${q > 0 ? `Ver ${q} más` : 'Ver menos'}</button>` : ''}</section>` }).join('')}</div>`;
 }
 
-// ---------- Ficha con historial ----------
-function verFicha(n) { NREC = ''; FN = n; if (VISTA === 'ficha') PINTA.ficha(); else ir('ficha') }
-// Sale de las fechas que la app ya guarda; las notas se mezclan en su día.
+// ---------- Registro de cambios ----------
+// cot.hist = [{f, h, k, a, b, t}]: k es el paso (cot, venta, pagado, comprada...) o "total" con el monto anterior y el nuevo. Se anota solo al guardar.
+const HIST_MAX = 40;
+const totSis = c => (esVenta(c) ? totVenta(c) : totales(c)).total || 0;
+function cambiosDe(a, b) {
+  if (!a) return [{ k: 'cot' }];
+  const va = esVenta(a), vb = esVenta(b), L = [];
+  if (!va && vb) L.push({ k: 'venta' }); else if (va && !vb) L.push({ t: 'Venta anulada' }); else if (totSis(a) !== totSis(b)) L.push({ k: 'total', a: totSis(a), b: totSis(b) });
+  if (!vb && a.estado !== b.estado && a.estado !== 'Vendida') L.push({ t: b.estado === 'Perdida' ? 'Marcada como perdida' : 'Vuelta a abrir' });
+  if (!vb) return L;
+  if (!va ? pagado(b) : pagado(a) !== pagado(b)) L.push(pagado(b) ? { k: 'pagado' } : { t: 'Se quitó el pagado' });
+  const p = va ? pasoDe(a) : 'comprar', q = pasoDe(b), ks = Object.keys(PASOS);
+  if (p !== q) L.push(ks.indexOf(q) > ks.indexOf(p) ? { k: q } : { t: 'Volvió a ' + PASOS[q].toLowerCase() });
+  if (va && segDe(b.venta) && segDe(a.venta) !== segDe(b.venta) && !L.some(x => x.k === 'enviada')) L.push({ t: 'N° de seguimiento: ' + segDe(b.venta) });
+  return L;
+}
+const horaAhora = () => { const d = new Date(); return String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0') };
+{ const _g = guardar; guardar = function (k, v) {
+  if (k.startsWith('cot/') && !v.borrado) try { junta(); const a = DB.r[k], L = cambiosDe(a, v).map(x => Object.assign({ f: hoyISO(), h: horaAhora() }, x)), H = [...(a && a.hist || []), ...L]; if (H.length) v.hist = H.slice(-HIST_MAX) } catch (e) { console.warn('Historial:', e) } // el registro nunca puede impedir que se guarde
+  _g(k, v); setTimeout(repintaSis) } }
+{ const _d = duplicar; duplicar = function (q) { q = copia(q); delete q.hist; _d(q) } }
+// Junta las fechas que la app ya guardaba (también en lo antiguo), el registro de cambios y las notas.
 function historial(c) {
-  const V = c.venta, H = [], p = (f, t, o) => { if (f) H.push(Object.assign({ f: String(f).slice(0, 10), h: '', i: H.length, t }, o)) };
-  p(c.fecha, 'Cotización N° ' + c.num + (c.pedidoWeb ? ', desde el pedido web ' + c.pedidoWeb : c.carroWeb ? ', desde un carro de la tienda' : ''));
-  p(c.seguidoF, 'Le recordaste la cotización');
+  const V = c.venta, R = c.hist || [], H = [], p = (k, f, t, o) => { if (!f) return; f = String(f).slice(0, 10); const r = R.filter(x => x.k === k && x.f === f).pop(); H.push(Object.assign({ f, h: r ? r.h : '', i: H.length, k, t }, o)) };
+  p('cot', c.fecha, 'Cotización N° ' + c.num + (c.pedidoWeb ? ', desde el pedido web ' + c.pedidoWeb : c.carroWeb ? ', desde un carro de la tienda' : ''));
+  p('rec', c.seguidoF, 'Le recordaste la cotización');
   if (esVenta(c)) {
     const A = V.avanceF || {};
-    p(V.fecha, 'Pasó a venta, orden ' + V.orden);
-    if (pagado(c)) p(pagoFe(c), 'Pagado' + (V.pago && V.pago !== 'Pendiente' ? ' · ' + V.pago : '')); else p(V.cobroF, 'Le cobraste');
-    p(V.compEnv, 'Comprobante enviado'); p(A.comprada, 'Comprada al proveedor');
-    p(A.enviada, 'Enviada' + (llevaNum(c) && segDe(V) ? ' · N° ' + segDe(V) : '')); p(A.entregada, 'Entregada');
-    casosDe(c).forEach(k => { p(k.fecha, 'Garantía: ' + k.motivo); p(k.cierre, 'Garantía resuelta') });
+    p('venta', V.fecha, 'Pasó a venta, orden ' + V.orden);
+    if (pagado(c)) p('pagado', pagoFe(c), 'Pagado' + (V.pago && V.pago !== 'Pendiente' ? ' · ' + V.pago : '')); else p('cobro', V.cobroF, 'Le cobraste');
+    p('comp', V.compEnv, 'Comprobante enviado'); p('comprada', A.comprada, 'Comprada al proveedor');
+    p('enviada', A.enviada, 'Enviada' + (llevaNum(c) && segDe(V) ? ' · N° ' + segDe(V) : '')); p('entregada', A.entregada, 'Entregada');
+    casosDe(c).forEach(k => { p('caso', k.fecha, 'Garantía: ' + k.motivo); p('caso', k.cierre, 'Garantía resuelta') });
   }
-  notasDe(c).forEach(x => p(x.f, x.t, { h: x.h || '', nota: x }));
-  return H.sort((a, b) => a.f < b.f ? 1 : a.f > b.f ? -1 : (a.h && b.h ? (a.h < b.h ? 1 : -1) : b.i - a.i));
+  R.forEach(x => { if (x.k === 'total' || x.t) H.push({ f: x.f, h: x.h, i: H.length, k: x.k || 'txt', t: x.t || 'Total modificado', de: x.a, a: x.b }) });
+  notasDe(c).forEach(x => H.push({ f: x.f, h: x.h || '', i: H.length, k: 'nota', t: x.t, nota: x }));
+  return H.sort((a, b) => { const x = a.f + (a.h || '00:00'), y = b.f + (b.h || '00:00'); return x < y ? 1 : x > y ? -1 : b.i - a.i });
 }
+
+// ---------- Panel de la orden: se abre al lado, sin salir de la lista ----------
+const PTABS = { info: 'Información', prod: 'Productos', pago: 'Pagos', arch: 'Archivos' };
+let PTAB = 'info', PHIS = '';
+function verFicha(n) {
+  if (!DB.r['cot/' + n]) return toast('No encontré esta orden');
+  if (FN !== n || !$('pan')) { PTAB = 'info'; PHIS = ''; NREC = '' } FN = n;
+  if (!$('pan')) { const d = document.createElement('div'); d.id = 'pan'; d.onclick = e => { if (e.target === d) cierraPan() }; document.body.appendChild(d); document.body.classList.add('conpan') }
+  pintaPan(true);
+}
+function cierraPan() { const t = $('fnT'); if (t && limpio(t.value) && !confirm('Tienes una nota sin guardar. ¿Cerrar igual?')) return false; quitaPan(); return true }
+function quitaPan() { const e = $('pan'); if (e) e.remove(); document.body.classList.remove('conpan') }
+{ const _i = ir; ir = function (...a) { quitaPan(); return _i(...a) } }
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && $('pan') && !$('etqm') && !$('gbus')) cierraPan() });
 function notaHTML(n, x) {
-  const b = (t, fn, k = '') => `<a class="${k}" onclick="${fn}(${n},'${esc(x.id)}')">${t}</a>`;
+  const b = (t, fn) => `<a onclick="${fn}(${n},'${esc(x.id)}')">${t}</a>`;
   return `${x.r ? `<small class="tbr${!x.ok && x.r <= hoyISO() ? ' ya' : ''}">${x.ok ? '✓ Listo el ' + dmy(x.ok).slice(0, 5) : '⏰ Recordar ' + recTxt(x.r)}</small>` : ''}<span class="fna">${x.r ? b(x.ok ? 'Volver a pendiente' : 'Marcar listo', 'notaLista') : ''}${b('Borrar', 'notaBorra')}</span>`;
 }
-PINTA.ficha = () => {
-  const c = FN && DB.r['cot/' + FN];
-  if (!c || c.borrado) { titulo('FICHA', ''); $('view').innerHTML = '<div class="bd"><p class="empty">No encontré esta cotización</p></div>'; return }
-  const n = c.num, v = esVenta(c), V = c.venta, tel = telCot(c), T = v ? totVenta(c) : totales(c), e = estadoDe(c), g = v && sigPaso(c), escrito = $('fnT') && $('fnT').dataset.n == n ? $('fnT').value : '';
-  const b = (t, fn, k = '') => `<button class="${k}" onclick="${fn}">${t}</button>`, dato = (t, x) => x ? `<p class="cdat"><small>${t}</small>${x}</p>` : '';
-  titulo(nomSis(c).toUpperCase(), v ? `Orden ${V.orden} · Cotización N° ${n}` : 'Cotización N° ' + n);
-  const prods = v ? T.L.map(l => `<div class="vdp"><div>${esc(tituloCorto(l.titulo))} · ${esc(l.nombre)}<br><b>${esc(codVer(l.codigo) || 'Sin código')}</b></div><span>${fmt(l.precio)}</span></div>`).join('')
-    : c.grupos.map(x => { const P = x.opciones.filter(o => o.precio); return `<div class="vdp"><div>${esc(tituloCorto(x.titulo))}<br><b>${P.length} ${P.length === 1 ? 'opción' : 'opciones'}</b></div><span>${P.length ? (P.length > 1 ? 'desde ' : '') + fmt(Math.min(...P.map(o => conDto(o.precio, dtoQ(c, x))))) : ''}</span></div>` }).join('');
-  const H = historial(c), rap = [['', 'Sin aviso'], [masDias(hoyISO(), 1), 'Mañana'], [masDias(hoyISO(), 3), 'En 3 días'], [masDias(hoyISO(), 7), 'En 1 semana']];
-  $('view').innerHTML = `<div class="bd vancha fch"><div class="fc1"><div class="card fcd"><div class="fce">${v ? `<span class="chip ${pagado(c) ? 'cV' : 'cX'}">${pagado(c) ? 'Pagado' : 'Por cobrar'}</span><span class="chip cP">${PASOS[pasoDe(c)]}</span>` : `<span class="chip ${CHIP[e]}">${e}</span>`}<b>${T.total ? (!v && !T.unico ? 'desde ' : '') + fmt(T.total) : ''}</b></div>
-    <div class="vwd">${dato('Auto', esc([autoTxt(c), limpio(c.vehiculo.patente)].filter(Boolean).join(' · ')))}${dato('Teléfono', esc(tel))}${v ? dato('Entrega', esc(entTxt(c))) : dato('Vence', c.valida ? dmy(c.valida) : '')}${v ? dato('Seguimiento', esc(llevaNum(c) ? segDe(V) : '')) : ''}</div>
-    <div class="fcp">${prods}</div>
-    <div class="acts">${g ? b(g[0], g[1], 'pgo') : ''}${!v && e !== 'Perdida' ? b('Pasar a venta', `abrirNum(${n});abrirVenta()`, 'pgo') : ''}${tel ? b('WhatsApp', `escribir(${n})`, 'cwwa') : ''}${v ? b('Comprobante', `abrirNum(${n});ir('comprobante')`) + b('Editar venta', `abrirNum(${n});ir('venta')`) : ''}${b('Ver cotización', `abrir(${n})`)}</div></div></div>
-  <div class="fc2"><div class="card fcn"><p class="lab">Anotar algo · solo para ti</p><textarea id="fnT" data-n="${n}" class="ta" maxlength="${NOTA_MAX}" placeholder="Ej: quedó de confirmar el viernes, prefiere las cerámicas">${esc(escrito)}</textarea>
-    <p class="fcr"><span>Recordármelo</span>${rap.map(([k, t]) => `<button class="${NREC === k ? 'on' : ''}" onclick="NREC='${k}';PINTA.ficha()">${t}</button>`).join('')}<input type="date" aria-label="Otra fecha" min="${hoyISO()}" value="${NREC}" onchange="NREC=this.value;PINTA.ficha()"></p>
-    <button class="btn red" onclick="const t=$('fnT').value,r=NREC;if(limpio(t)){$('fnT').value='';NREC=''}notaPon(${n},t,r)">GUARDAR</button></div>
-  <div class="card fch2"><p class="lab">Historial</p>${H.map(x => `<div class="fhl${x.nota ? ' nt' : ''}${x.nota && x.nota.ok ? ' ok' : ''}"><small>${dmy(x.f).slice(0, 5)}${x.h ? '<br>' + x.h : ''}</small><div>${esc(x.t)}${x.nota ? notaHTML(n, x.nota) : ''}</div></div>`).join('')}</div></div></div>`;
+const pBt = (t, fn, k = '') => `<button class="${k}" onclick="${fn}">${t}</button>`, pDato = (t, x) => x ? `<p class="cdat"><small>${t}</small>${x}</p>` : '';
+const PCUERPO = {
+  info(c, v) {
+    const V = c.venta || {}, d = c.despacho || {}, tel = telCot(c), k = c.contacto || {}, n = c.num;
+    return `<div class="vwd">${pDato('Cliente', esc(nomSis(c)))}${pDato('Teléfono', esc(tel))}${pDato('Correo', esc(V.correo || k.correo || ''))}${pDato('RUT', esc(V.rut || k.rut || ''))}${pDato('Auto', esc(autoTxt(c)))}${pDato('Patente', esc(limpio(c.vehiculo.patente)))}
+     ${pDato('Entrega', esc(v ? (conEnvio(c) && NOM_ENV[d.tipo] || entTxt(c)) : NOM_ENV[d.tipo] || ''))}${pDato('Dirección', esc(v ? (conEnvio(c) ? dirSola(V.direccion) : '') : dirTxt(d) || ''))}${v ? pDato('N° de seguimiento', esc(llevaNum(c) ? segDe(V) : '')) + (typeof blueLinea === 'function' ? blueLinea(c) : '') : pDato('Vence', c.valida ? dmy(c.valida) : '')}${pDato('Nota del comprobante', esc(V.nota))}</div>
+     ${v ? pasoHTML(c) : ''}
+     <div class="acts">${tel ? pBt('Escribir por WhatsApp', `escribir(${n})`, 'cwwa') : ''}${pBt('Ficha del cliente', `cliDeCot(${n})`)}${v ? pBt('Editar datos', `abrirNum(${n});ir('venta')`) + pBt('Garantía o cambio', `casoNuevo(${n})`) : pBt('Editar datos', `abrirNum(${n});ir('editar')`)}</div>`;
+  },
+  prod(c, v, T) {
+    const f = (t, s, p, u, i) => `<div class="ppl"><div>${t}<small>${s}</small></div><span>${p}</span><span>${u}</span><b>${i}</b></div>`, cab = '<div class="ppl pph"><span>Producto</span><span>Precio</span><span>Cant.</span><span>Importe</span></div>';
+    const lin = l => { const tp = tipoDe(l), u = unidadesDe(tp, l.nombre, l.cant) || 1; return f(`${esc(tituloCorto(l.titulo))} · ${esc(l.nombre)}`, esc([codVer(l.codigo), l.sku].filter(Boolean).join(' · ') || 'Sin código'), fmt(l.precio / u), u + (PAR(tp) ? (u > 1 ? ' pares' : ' par') : ''), fmt(l.precio)) };
+    const filas = v ? T.L.map(lin).join('') : c.grupos.map(g => `${g.opciones.length > 1 ? `<p class="ppg">${esc(tituloCorto(g.titulo))} · el cliente elige una</p>` : ''}${g.opciones.map(o => lin(Object.assign({}, o, { titulo: g.titulo, tipo: g.tipo, cant: g.cant, precio: conDto(o.precio, dtoQ(c, g)) }))).join('')}`).join('');
+    const env = v ? T.env : T.desp;
+    return `<div class="ppt">${cab}${filas}${env ? f('Envío', esc(NOM_ENV[(c.despacho || {}).tipo] || ''), fmt(env), '1', fmt(env)) : ''}</div><div class="acts">${v ? pBt('Cambiar productos o costos', `abrirNum(${c.num});ir('venta')`) : pBt('Editar o agregar productos', `abrirNum(${c.num});ir('editar')`)}${v ? (pasoDe(c) === 'comprar' ? pBt('Pedir al proveedor', `abrirNum(${c.num});pedirProv()`) : '') : ''}</div>`;
+  },
+  pago(c, v, T) {
+    const V = c.venta, n = c.num, pg = v && pagado(c), dato = (t, x, k = '') => x ? `<p class="${k}"><span>${t}</span><b>${x}</b></p>` : '';
+    if (!v) return `<p class="hint" style="text-align:left">Todavía es una cotización. El pago se anota al pasarla a venta.</p><div class="acts">${pBt('Pasar a venta', `abrirNum(${n});abrirVenta()`, 'pgo')}${pBt('Ver cotización y link de pago', `abrir(${n})`)}</div>`;
+    return `<div class="vd2">${dato('Estado', pg ? 'Pagado' : 'Por cobrar', pg ? 'gn' : '')}${dato('Forma de pago', esc(V.pago))}${pg ? dato('Fecha del pago', dmy(pagoFe(c))) : dato('Último cobro', V.cobroF ? dmy(V.cobroF) : '')}${dato('Recibido por el link', T.rec ? fmt(T.rec) : '')}${dato('Pide factura', V.factura ? 'Sí' : '')}</div>
+     <div class="acts">${pBt(pg ? 'Quitar pagado' : 'Marcar pagado', `marcarPagado(${n})`, pg ? '' : 'pgo')}${!pg && telCot(c) ? pBt('Cobrar por WhatsApp', `cobrarWA(${n})`, 'cwwa') : ''}${compBtn(c)}</div>
+     <p class="lab">Cómo sale la ganancia · solo para ti</p><div class="vd2">${cuentaGan(c, T, pg, dato)}</div>`;
+  },
+  arch(c, v) {
+    const n = c.num;
+    return `<div class="acts pdo">${v ? pBt('Comprobante de venta', `abrirNum(${n});ir('comprobante')`) + (conEnvio(c) ? pBt('Etiqueta de despacho', `etiqueta(${n})`) : '') : ''}${pBt('Cotización en imagen y PDF', `abrir(${n})`)}</div>${v && conEnvio(c) ? `<p class="lab">Respaldo del envío</p>${cajaResp(c)}` : `<p class="hint" style="text-align:left">${v ? 'Esta venta es con retiro: no lleva fotos ni orden de Blue.' : 'Las fotos y la orden de Blue se guardan cuando es una venta.'}</p>`}`;
+  }
 };
-TAB.tablero = TAB.ficha = 'tablero';
+function cliDeCot(n) { CLIS = clientes(); const x = CLIS.find(x => x.cots.some(c => c.num === n)); if (x) verCli(x.id); else toast('Agrega su nombre o teléfono para tener su ficha') }
+const PICO = { total: '$', nota: '✎', pagado: '✓', entregada: '✓', caso: '!' };
+function pintaPan(nuevo) {
+  const el = $('pan'), c = DB.r['cot/' + FN]; if (!el) return; if (!c || c.borrado) return quitaPan();
+  const n = c.num, v = esVenta(c), T = v ? totVenta(c) : totales(c), x = filasOrd().F.find(y => y.n === n), ta = $('fnT'), foco = ta && document.activeElement === ta && [ta.selectionStart, ta.selectionEnd], txt = ta && !nuevo ? ta.value : '', sc = nuevo ? [0, 0] : ['.pcu', '.phl'].map(s => (el.querySelector(s) || {}).scrollTop || 0), cs = !nuevo && (el.firstChild || {}).scrollTop || 0;
+  const H = historial(c).filter(y => !PHIS || y.nota), rap = [['', 'Sin aviso'], [masDias(hoyISO(), 1), 'Mañana'], [masDias(hoyISO(), 3), '3 días'], [masDias(hoyISO(), 7), '1 semana']]; let dia = '';
+  el.innerHTML = `<div class="pcj" role="dialog" aria-label="Orden"><div class="pma"><div class="pca"><div><b>${v ? 'Orden ' + esc(c.venta.orden) : 'Cotización ' + n}</b><small>${esc(nomSis(c))}${autoTxt(c) ? ' · ' + esc(autoTxt(c)) : ''}</small></div><button class="pcx" aria-label="Cerrar" onclick="cierraPan()">✕</button></div>
+   <div class="pes">${estSel(x)}${v ? `<span class="chip ${x.pg ? 'cV' : 'cX'}">${x.pg ? 'Pagado' : 'Por cobrar'}</span>` : ''}${x.pl ? `<span class="ppz${x.tarde ? ' tarde' : ''}">Plazo: ${plTxt(x).toLowerCase()}</span>` : ''}</div>
+   <div class="ptb" role="tablist">${Object.entries(PTABS).map(([k, t]) => `<button role="tab" aria-selected="${PTAB === k}" class="${PTAB === k ? 'on' : ''}" onclick="PTAB='${k}';pintaPan()">${t}</button>`).join('')}</div>
+   <div class="pcu">${PCUERPO[PTAB](c, v, T)}</div>
+   <div class="ppi"><span>Total<b>${T.total ? (!v && !T.unico ? '<i>desde</i> ' : '') + fmt(T.total) : '$0'}</b></span>${v ? (g => g ? pBt(g[0], g[1], 'btn red') : '')(sigPaso(c)) : pBt('Pasar a venta', `abrirNum(${n});abrirVenta()`, 'btn red')}</div></div>
+  <div class="phi"><div class="ovs"><button class="${PHIS ? '' : 'on'}" onclick="PHIS='';pintaPan()">Historial</button><button class="${PHIS ? 'on' : ''}" onclick="PHIS='n';pintaPan()">Notas${notasDe(c).length ? ' ' + notasDe(c).length : ''}</button></div>
+   <div class="phl">${H.map(y => { const d = y.f !== dia ? `<p class="phd">${new Date(y.f + 'T12:00:00').toLocaleDateString('es-CL', { day: 'numeric', month: 'long' })}</p>` : ''; dia = y.f;
+     return d + `<div class="phe h-${y.k}${y.nota && y.nota.ok ? ' ok' : ''}"><i>${PICO[y.k] || ''}</i><div><b>${esc(y.t)}</b>${y.de != null ? `<span>${fmt(y.de)} → ${fmt(y.a)}</span>` : ''}${y.nota ? notaHTML(n, y.nota) : ''}</div><small>${y.h}</small></div>` }).join('') || '<p class="hint">Sin notas todavía</p>'}</div>
+   <div class="pno"><textarea id="fnT" data-n="${n}" maxlength="${NOTA_MAX}" placeholder="Escribe una nota, solo para ti">${esc(txt)}</textarea>
+    <p class="fcr"><span>Recordármelo</span>${rap.map(([k, t]) => `<button class="${NREC === k ? 'on' : ''}" onclick="NREC='${k}';pintaPan()">${t}</button>`).join('')}<input type="date" aria-label="Otra fecha" min="${hoyISO()}" value="${NREC}" onchange="NREC=this.value;pintaPan()"></p>
+    <button class="btn red" onclick="guardaNota(${n})">Guardar nota</button></div></div></div>`;
+  ['.pcu', '.phl'].forEach((s, i) => { el.querySelector(s).scrollTop = sc[i] }); el.firstChild.scrollTop = cs;
+  if (foco) { const t = $('fnT'); t.focus(); t.setSelectionRange(...foco) }
+}
+function guardaNota(n) { const t = $('fnT').value, r = NREC; if (limpio(t)) { $('fnT').value = ''; NREC = '' } notaPon(n, t, r) }
 { const _v = PINTA.vista; PINTA.vista = async () => { const n = Q && Q.num, r = _v(); fichaBtn(n); return r } }
 { const _c = PINTA.comprobante; PINTA.comprobante = async () => { const n = Q && Q.num, r = _c(); fichaBtn(n); return r } }
 function fichaBtn(n) { const s = document.querySelector('#view .side'); if (s && n) s.insertAdjacentHTML('afterbegin', `<button class="btn sl fcb" onclick="verFicha(${n})">Historial y notas${notasDe(DB.r['cot/' + n]).length ? ` (${notasDe(DB.r['cot/' + n]).length})` : ''}</button>`) }
 { const _d = detalleVenta; detalleVenta = function (c, ...r) { return _d(c, ...r).replace('<p class="lab">Venta</p><div class="acts">', x => x + `<button onclick="verFicha(${c.num})">Historial y notas</button>`) } }
-// Un cambio hecho desde el Tablero o la Ficha se ve al momento.
-const repintaSis = () => { if (VISTA !== 'tablero' && VISTA !== 'ficha') return; const y = scrollY; PINTA[VISTA](); scrollTo(0, y) };
-{ const _g = guardar; guardar = function (k, v) { _g(k, v); setTimeout(repintaSis) } }
+// Un cambio hecho desde Órdenes o desde el panel se ve al momento.
+function repintaSis() { if (VISTA === 'tablero') { const y = scrollY; PINTA.tablero(); scrollTo(0, y) } if ($('pan')) pintaPan() }
 
 // ---------- Recordatorios en Inicio ----------
 { const _p = pendientes; pendientes = function () {
   const L = COTS().flatMap(c => recPend(c).filter(x => x.r <= hoyISO()).map(x => ({ c, x }))).sort((a, b) => a.x.r < b.x.r ? -1 : 1), bt = (t, fn, k = '') => `<button class="${k}" onclick="${fn}">${t}</button>`;
-  return [...L.length ? [{ c: 'r', t: 'Recordatorios', ver: "ir('tablero')", x: '', L: L.map(({ c, x }) => ({ t: nomSis(c), s: x.t + (x.r < hoyISO() ? ' · era para el ' + dmy(x.r).slice(0, 5) : ''), b: bt('Listo', `notaLista(${c.num},'${esc(x.id)}')`, 'pgo') + bt('Mañana', `notaManana(${c.num},'${esc(x.id)}')`) + bt('Ver ficha', `verFicha(${c.num})`) })) }] : [], ..._p()] } }
+  return [...L.length ? [{ c: 'r', t: 'Recordatorios', ver: "ir('tablero')", x: '', L: L.map(({ c, x }) => ({ t: nomSis(c), s: x.t + (x.r < hoyISO() ? ' · era para el ' + dmy(x.r).slice(0, 5) : ''), b: bt('Listo', `notaLista(${c.num},'${esc(x.id)}')`, 'pgo') + bt('Mañana', `notaManana(${c.num},'${esc(x.id)}')`) + bt('Ver orden', `verFicha(${c.num})`) })) }] : [], ..._p()] } }
 
 // ---------- Buscar en todo ----------
 let GSEL = 0, GRES = [];
@@ -158,7 +222,7 @@ document.addEventListener('keydown', e => { if ((e.metaKey || e.ctrlKey) && !e.s
 IC.tab = '<rect x="3" y="4" width="5" height="16" rx="1.5"/><rect x="9.5" y="4" width="5" height="11" rx="1.5"/><rect x="16" y="4" width="5" height="7" rx="1.5"/>';
 IC.bus = '<circle cx="11" cy="11" r="7"/><path d="M16.5 16.5L21 21"/>';
 MENU.splice(1, 0, ['tablero', 'tab', 'Órdenes']);
-{ const _m = menus; menus = function () { _m();
+{ const _m = menus; menus = function () { _m(); if ($('pan')) setTimeout(() => pintaPan());
   const l = document.querySelector('#menu img'); if (l) l.insertAdjacentHTML('afterend', `<button class="mbus" onclick="abreBuscar()">${svg('bus', 18)}<span>Buscar</span><kbd>${/Mac|iPhone|iPad/.test(navigator.platform) ? '⌘' : 'Ctrl '}K</kbd></button>`);
   const t = document.querySelector('.top .tref'); if (t && !$('tbus')) t.insertAdjacentHTML('beforebegin', `<button id="tbus" class="sincat" aria-label="Buscar en todo" onclick="abreBuscar()">${svg('bus', 22)}</button>`) } }
 { const _i = PINTA.inicio; PINTA.inicio = () => { _i(); const a = document.querySelector('#view .atj'); if (a) { a.insertAdjacentHTML('beforebegin', `<button class="ibus" onclick="abreBuscar()">${svg('bus', 20)}Buscar cliente, patente, orden o código</button>`); a.insertAdjacentHTML('afterbegin', `<button class="anc" onclick="ir('tablero')">${svg('tab', 22)}<span>Órdenes</span></button>`) } } }

@@ -36,7 +36,7 @@ function abreResp(n) {
   ventanaPed(`<div class="etqb ped"><p class="lab" style="margin-top:0">Orden ${esc(V.orden)} · ${esc(nomLindo(limpio(V.nombre || c.cliente) || 'Cliente'))}</p>${cajaResp(c)}<button class="btn red" onclick="$('etqm').remove()">Listo</button></div>`);
 }
 function pintaResp(n) {
-  const e = $('rsp'); if (e && Number(e.dataset.n) === n) e.innerHTML = respHTML(buscar(n));
+  document.querySelectorAll('#rsp').forEach(e => { if (Number(e.dataset.n) === n) e.innerHTML = respHTML(buscar(n)) }); // puede estar en el panel de la orden y en "Ya la envié"
   if (VISTA === 'comprobante' ? Q && Q.num === n : VISTA === 'ventas') repintaPaso();
 }
 // Se cambia solo esta parte de la venta, sobre lo último guardado. Si la misma venta está abierta, queda igual en los dos lados.
