@@ -73,7 +73,7 @@ function reporteCotizado(m) {
 }
 
 // ---------- Pantalla ----------
-const verTabs = () => `<div class="opt rtab"><button class="${FVER === 'cuentas' ? 'on' : ''}" onclick="verFin('cuentas')">Cuentas</button><button class="${FVER === 'reporte' ? 'on' : ''}" onclick="verFin('reporte')">Reporte del mes</button></div>`;
+const verTabs = () => `<div class="opt rtab"><button class="${FVER === 'cuentas' ? 'on' : ''}" onclick="verFin('cuentas')">Cuentas</button><button class="${FVER === 'mov' ? 'on' : ''}" onclick="verFin('mov')">Movimientos</button><button class="${FVER === 'reporte' ? 'on' : ''}" onclick="verFin('reporte')">Reporte del mes</button></div>`;
 function verFin(v) { FVER = v; RTODO = false; PINTA.finanzas(); window.scrollTo(0, 0) }
 const barra = (v, mx, c) => `<div class="rbar"><i class="${c}" style="width:${Math.max(2, Math.round(Math.max(0, v) / (mx || 1) * 100))}%"></i></div>`;
 const codsRep = p => Object.entries(p.cods).sort((a, b) => b[1] - a[1]).map(([c, n]) => `<b>${esc(c)}</b>${n > 1 ? ' ×' + n : ''}`).join(' · ');
@@ -103,7 +103,7 @@ function pintaReporte() {
 }
 {
   const _f = PINTA.finanzas;
-  PINTA.finanzas = () => { if (FVER === 'reporte') return pintaReporte(); _f(); const n = document.querySelector('#view .mesn'); if (n) n.insertAdjacentHTML('afterend', verTabs()) };
+  PINTA.finanzas = () => { if (FVER === 'reporte') return pintaReporte(); if (FVER === 'mov') return pintaMov(); _f(); const n = document.querySelector('#view .mesn'); if (n) n.insertAdjacentHTML('afterend', verTabs()) };
   // Desde el menú o el Inicio se parte en Cuentas; con "Volver" se regresa a lo que estaba abierto.
   const _ir = ir; ir = function (v, atras) { if (v === 'finanzas' && !atras) { FVER = 'cuentas'; RTODO = false } _ir(v, atras) };
 }

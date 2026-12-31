@@ -65,7 +65,7 @@ async function bajarTienda() {
     TW = inv; PW = ped.map(fechaPed).map(liqWeb); LS.set('rs-tw', TW); LS.set('rs-pw', PW);
     // Si el puente todavía no tiene carros (versión anterior), se sigue igual.
     try { CW = (await apiT('carrosWeb', 30)).map(liqWeb); LS.set('rs-cw', CW) } catch (e) { console.warn('Carros:', e.message) }
-    menus(); if (['inicio', 'web', 'inventario'].includes(VISTA)) PINTA[VISTA](); refrescaCat();
+    menus(); if (['inicio', 'tablero', 'web', 'inventario'].includes(VISTA)) PINTA[VISTA](); refrescaCat();
   } catch (e) { console.warn('Tienda:', e.message) }
 }
 // Se descarga junto con tus datos de siempre.
