@@ -636,14 +636,14 @@ function pintaL(){
 }
 function tarjetaCot(c){const T=totales(c),e=estadoDe(c),dd=Math.floor((new Date(hoyISO())-new Date(String(c.fecha||hoyISO()).slice(0,10)))/864e5);return `<div class="res ${e==='Vendida'?'vend':''}"><b>N° ${c.num} · ${esc(vehTxt(c.vehiculo)||'Sin vehículo')}</b><span class="chip ${CHIP[e]}">${e}${c.venta&&c.venta.orden?' · orden '+c.venta.orden:''}</span>
   <small>${esc([c.vehiculo.patente,c.cliente,dmy(c.fecha),T.hay?(T.unico?'':'desde ')+fmt(T.total):''].filter(Boolean).join(' · '))}</small>${origenDe(c)?`<small class="orig">↳ ${esc(origenDe(c))}</small>`:''}
-  ${e==='Abierta'&&sinResp(c)?`<span class="seg">⏱ Sin respuesta ${dd} día${dd===1?'':'s'}${c.telefono?` <a onclick="recordar(${c.num})">Enviar seguimiento</a>`:''}</span>`:''}
+  ${e==='Abierta'&&sinResp(c)?`<span class="seg">⏱ Sin respuesta ${dd} día${dd===1?'':'s'}${c.telefono?` <a onclick="recordar(${c.num})">Enviar seguimiento</a>`:''} <a onclick="waMano(${c.num})">Ya le escribí</a></span>`:e==='Abierta'&&waTxt(c)?`<small class="wae${waHoy(c)?' hoy':''}">${waTxt(c)}</small>`:''}
   <div class="acts"><button class="rd" onclick="abrir(${c.num})">Abrir</button><button onclick="dupNum(${c.num})">Duplicar</button>
   ${e==='Vendida'?`<button class="rd" onclick="abrirNum(${c.num});abrirVenta()">Orden de venta</button>`:`<button class="rd" onclick="abrirNum(${c.num});abrirVenta()">Pasar a venta</button>`}
   ${e==='Perdida'?`<button onclick="marcar(${c.num},'Abierta')">Reabrir</button>`:e!=='Vendida'?`<button onclick="marcar(${c.num},'Perdida')">Perdida</button>`:''}
   ${c.telefono&&e==='Abierta'&&sinResp(c)?'':telCot(c)?`<button class="cwwa" onclick="escribir(${c.num})">Escribir por WhatsApp</button>`:''}
   <button class="del" onclick="eliminarCot(${c.num})" aria-label="Eliminar">Eliminar</button></div></div>`}
 const DIAS_SEG=2; // días sin respuesta para enviar seguimiento
-const sinResp=c=>c.estado==='Abierta'&&Math.floor((new Date(hoyISO())-new Date(String(c.fecha||hoyISO()).slice(0,10)))/864e5)>=DIAS_SEG;
+const sinResp=c=>c.estado==='Abierta'&&Math.floor((new Date(hoyISO())-new Date([c.fecha||hoyISO(),c.seguidoF||''].map(f=>String(f).slice(0,10)).sort().pop()))/864e5)>=DIAS_SEG; // cuenta desde la última vez que se le escribió
 const buscar=n=>copia(DB.r['cot/'+n]);
 function abrirNum(n){Q=buscar(n)}
 function abrir(n){Q=buscar(n);ir('vista')}

@@ -97,13 +97,13 @@ async function enviarTodo() {
     toast('Espera a que aparezca la imagen de la cotización en el chat y envía.' + (PEND['cot/' + Q.num] ? ' Ojo: el link funciona cuando arriba diga "Guardado en tu planilla".' : ''), 7000); return;
   }
   if (!listoArch()) return;
-  const t = textoPie(Q), f = ARCH.png, tel = Q.telefono;
+  const t = textoPie(Q), f = ARCH.png, tel = Q.telefono, q0 = Q.num;
   const falta = linkDe(Q) && PEND['cot/' + Q.num] ? ' Ojo: el link funciona cuando arriba diga "Guardado en tu planilla".' : '';
   if (esMovil() && navigator.canShare && navigator.canShare({ files: [f], text: t })) {
     // Copiar y compartir en el mismo toque, sin esperar: el iPhone rechaza el menú si pasa tiempo entre medio.
     let copiado = Promise.resolve(false); try { copiado = navigator.clipboard.writeText(t).then(() => true, () => false) } catch (e) {}
     let fallo = false;
-    try { const c = navigator.share({ files: [f], text: t }); copiado.then(ok => fallo || toast((ok ? 'Si el mensaje no aparece bajo la imagen, pégalo ahí: ya está copiado.' : 'Revisa que el mensaje aparezca bajo la imagen.') + falta, 9000)); await c }
+    try { const c = navigator.share({ files: [f], text: t }); copiado.then(ok => fallo || toast((ok ? 'Si el mensaje no aparece bajo la imagen, pégalo ahí: ya está copiado.' : 'Revisa que el mensaje aparezca bajo la imagen.') + falta, 9000)); await c; waAnota(q0, 'Le enviaste la cotización') }
     catch (e) { fallo = true; if (e && e.name === 'AbortError') $('toast').classList.remove('on'); else toast('No se pudo abrir Compartir. Usa los botones de abajo: imagen y texto por separado.', 7000) }
     return;
   }
