@@ -15,7 +15,7 @@ const pasoF = c => (c.venta.avanceF && c.venta.avanceF[pasoDe(c)]) || c.venta.fe
 const contraEnt = c => !!c.despacho && c.despacho.tipo === 'Contra entrega' && conEnvio(c);
 // Contra entrega se cobra al entregar: antes de eso no es una deuda.
 const porCobrarHoy = c => !pagado(c) && !(contraEnt(c) && pasoDe(c) !== 'entregada') && c.venta.cobroF !== hoyISO();
-const sinMarcar = c => pasoDe(c) === 'enviada' && diasA(pasoF(c)) >= (llevaNum(c) ? DIAS_LLEGA : DIAS_LLEGA_RM);
+const sinMarcar = c => pasoDe(c) === 'enviada' && !(llevaNum(c) && segDe(c.venta)) && /* con N° de Blue van en envios.js */ diasA(pasoF(c)) >= (llevaNum(c) ? DIAS_LLEGA : DIAS_LLEGA_RM);
 const venceYa = c => !!c.valida && c.valida <= masDias(hoyISO(), 1);
 const porSeguir = c => estadoDe(c) === 'Abierta' && (sinResp(c) || venceYa(c)) && !(c.seguidoF && diasA(c.seguidoF) < DIAS_SEG);
 
