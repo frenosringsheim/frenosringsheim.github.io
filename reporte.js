@@ -73,7 +73,7 @@ function reporteCotizado(m) {
 }
 
 // ---------- Pantalla ----------
-const verTabs = () => `<div class="opt rtab"><button class="${FVER === 'cuentas' ? 'on' : ''}" onclick="verFin('cuentas')">Cuentas</button><button class="${FVER === 'reporte' ? 'on' : ''}" onclick="verFin('reporte')">Reporte del mes</button></div>`;
+const verTabs = () => `<div class="opt rtab t3"><button class="${FVER === 'cuentas' ? 'on' : ''}" onclick="verFin('cuentas')">Cuentas</button><button class="${FVER === 'reporte' ? 'on' : ''}" onclick="verFin('reporte')">Reporte</button><button class="${FVER === 'cta' ? 'on' : ''}" onclick="verFin('cta')">Blue e IVA</button></div>`;
 function verFin(v) { FVER = v; RTODO = false; PINTA.finanzas(); window.scrollTo(0, 0) }
 const barra = (v, mx, c) => `<div class="rbar"><i class="${c}" style="width:${Math.max(2, Math.round(Math.max(0, v) / (mx || 1) * 100))}%"></i></div>`;
 const codsRep = p => Object.entries(p.cods).sort((a, b) => b[1] - a[1]).map(([c, n]) => `<b>${esc(c)}</b>${n > 1 ? ' ×' + n : ''}`).join(' · ');
