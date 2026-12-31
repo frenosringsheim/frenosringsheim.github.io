@@ -357,3 +357,6 @@ body.inicio .top{display:none}
 @media(max-width:899px){.pdh+.pdr>.pdp:first-child{margin-top:8px}}
 @media(min-width:900px){.pdl .pdn{grid-area:3/1/4/4}.pdl .pdt b+b small{grid-area:auto}}
 .chip.cMP{background:#e6f1fb;color:#0b5a94;margin-left:4px}.f .nmp{display:block;margin:4px 0 0;font-size:12px;line-height:1.35;color:#0b5a94;text-transform:none;letter-spacing:0;font-weight:500}
+
+/* IVA de la venta con factura (solo en la app) */
+.ivaf{margin-top:10px;padding:8px 12px 10px;border:1px solid #d5d8dc;border-radius:10px;background:rgba(255,255,255,.92);font-size:14.5px}.ivaf .lab{margin:0 0 2px}.ivaf p small{display:block;font-weight:500;font-size:12.5px;color:#55595f}.ivaf p b{white-space:nowrap}.ivaf .vdf b{white-space:normal}.ivaf .ivap b{color:#b30d29;font-size:18px}.ivan{margin-top:6px;font-size:12.5px;line-height:1.45;color:#55595f}
