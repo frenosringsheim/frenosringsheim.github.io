@@ -1,7 +1,7 @@
 'use strict';
 // =====================================================================
 // Frenos Ringsheim · Cotizador · Sistema (archivo agregado)
-// - Tablero: todo lo que está en marcha en una pantalla, por etapa, desde el pedido web hasta el cobro. No guarda nada propio.
+// - Etapas y tablero: todo lo que está en marcha, desde el pedido web hasta el cobro. No guarda nada propio. La pantalla Órdenes está en ordenes.js.
 // - Ficha: una página por cotización o venta, con su historial, notas y recordatorios. Solo para Charlie: no salen en la imagen, el PDF ni el WhatsApp.
 //   Se guardan en cot.notas = [{id, f, h, t, r, ok}]. r: fecha para recordar; ok: fecha en que quedó lista.
 // - Buscar: una sola caja para clientes, cotizaciones, ventas, pedidos web y productos (Cmd/Ctrl + K en el computador).
@@ -33,17 +33,19 @@ const haceD = d => d === 0 ? 'hoy' : d === 1 ? '1 día' : d + ' días';
 function etapas() {
   const C = COTS(), V = C.filter(esVenta), bt = (t, fn, k = '') => `<button class="${k}" onclick="event.stopPropagation();${fn}">${t}</button>`;
   const venta = (c, dias, tope) => { const T = totVenta(c), g = sigPaso(c), pg = pagado(c), d = diasA(dias);
-    return { n: c.num, t: nomSis(c), a: autoTxt(c), s: 'Orden ' + c.venta.orden + ' · ' + T.L.map(l => tituloCorto(l.titulo) + ' ' + (codVer(l.codigo) || l.sku || '')).join(', '), m: T.total, k: pg ? '<i class="chip cV">Pagado</i>' : '<i class="chip cX">Por cobrar</i>', d, tarde: d >= tope, b: g ? bt(g[0], g[1], 'pgo') : '', c } };
+    return { n: c.num, t: nomSis(c), a: autoTxt(c), s: 'Orden ' + c.venta.orden + ' · ' + T.L.map(l => tituloCorto(l.titulo) + ' ' + (codVer(l.codigo) || l.sku || '')).join(', '), m: T.total, k: pg ? '<i class="chip cV">Pagado</i>' : '<i class="chip cX">Por cobrar</i>', d, pl: masDias(String(dias || hoyISO()).slice(0, 10), tope), tarde: d >= tope, b: g ? bt(g[0], g[1], 'pgo') : '', c } };
   const viejo = (a, b) => b.d - a.d, paso = (p, tope) => V.filter(c => pasoDe(c) === p).map(c => venta(c, pasoF(c), tope(c))).sort(viejo);
   return [
-    ['web', 'Pedidos web', pedOrden().map(p => { const g = pedPago(p), d = diasA(p.fecha); return { ver: "ir('web')", t: p.nombre || p.id, a: p.vehiculo || '', s: p.id, m: num(g.m), k: g.k, d, tarde: g.pg || d >= 1, b: bt('Pasar a cotización', `pwACot('${esc(p.id)}')`, 'pgo') } })],
-    ['cot', 'Cotizadas', C.filter(c => estadoDe(c) === 'Abierta').map(c => { const T = totales(c), d = diasA(c.fecha); return { n: c.num, t: nomSis(c), a: autoTxt(c), s: 'N° ' + c.num + (venceYa(c) ? c.valida === hoyISO() ? ' · vence hoy' : ' · vence mañana' : c.seguidoF ? ' · le recordaste ' + haceDias(diasA(c.seguidoF)) : ''), m: T.hay ? T.total : 0, desde: T.hay && !T.unico, k: '', d, tarde: porSeguir(c), b: c.telefono ? bt('Recordar', `recordar(${c.num})`, 'cwwa') : bt('Abrir', `abrir(${c.num})`), c } }).sort((a, b) => b.tarde - a.tarde || a.d - b.d)],
+    ['web', 'Pedidos web', pedOrden().map(p => { const g = pedPago(p), d = diasA(p.fecha); return { ver: "ir('web')", t: p.nombre || p.id, a: p.vehiculo || '', s: p.id, m: num(g.m), k: g.k, d, p, pl: g.pg ? p.fecha : masDias(p.fecha, 1), tarde: g.pg || d >= 1, b: bt('Pasar a cotización', `pwACot('${esc(p.id)}')`, 'pgo') } })],
+    ['cot', 'Cotizadas', C.filter(c => estadoDe(c) === 'Abierta').map(c => { const T = totales(c), d = diasA(c.fecha); return { n: c.num, t: nomSis(c), a: autoTxt(c), s: 'N° ' + c.num + (venceYa(c) ? c.valida === hoyISO() ? ' · vence hoy' : ' · vence mañana' : c.seguidoF ? ' · le recordaste ' + haceDias(diasA(c.seguidoF)) : ''), m: T.hay ? T.total : 0, desde: T.hay && !T.unico, k: '', d, pl: [c.valida, masDias(String(c.seguidoF || c.fecha).slice(0, 10), DIAS_SEG)].filter(Boolean).sort()[0], tarde: porSeguir(c), b: c.telefono ? bt('Recordar', `recordar(${c.num})`, 'cwwa') : bt('Abrir', `abrir(${c.num})`), c } }).sort((a, b) => b.tarde - a.tarde || a.d - b.d)],
     ['comprar', 'Por comprar', paso('comprar', () => 1)],
     ['comprada', 'Compradas', paso('comprada', () => 1)],
     ['enviada', 'Enviadas', paso('enviada', c => llevaNum(c) ? DIAS_LLEGA : DIAS_LLEGA_RM)],
     ['cobrar', 'Por cobrar', V.filter(c => pasoDe(c) === 'entregada' && !pagado(c)).map(c => venta(c, pasoF(c), 1)).sort(viejo)]
-  ].map(([k, t, L]) => ({ k, t, L, total: L.reduce((s, x) => s + x.m, 0), desde: L.some(x => x.desde), tarde: L.filter(x => x.tarde).length }));
+  ].map(([k, t, L]) => sumaEt({ k, t, L }));
 }
+
+const sumaEt = e => Object.assign(e, { total: e.L.reduce((s, x) => s + x.m, 0), desde: e.L.some(x => x.desde), tarde: e.L.filter(x => x.tarde).length });
 
 // ---------- Tablero ----------
 function tarjTab(x) {
@@ -52,14 +54,13 @@ function tarjTab(x) {
   ${x.a ? `<p>${esc(x.a)}</p>` : ''}<small>${esc(x.s)}</small>${r ? `<small class="tbr${r.r <= hoyISO() ? ' ya' : ''}">⏰ ${esc(r.t)} · ${recTxt(r.r)}</small>` : nn ? `<small class="tbr">📝 ${nn} nota${nn > 1 ? 's' : ''}</small>` : ''}
   <div class="tb2"><b>${x.m ? (x.desde ? 'desde ' : '') + fmt(x.m) : ''}</b>${x.k}</div>${x.b ? `<div class="acts">${x.b}</div>` : ''}</div>`;
 }
-PINTA.tablero = () => {
-  const E = etapas(), n = E.reduce((s, e) => s + e.L.length, 0), tarde = E.reduce((s, e) => s + e.tarde, 0);
+// E: las etapas que se muestran, ya filtradas (ordenes.js).
+function tableroHTML(E) {
   if (!E.some(e => e.k === TCOL)) TCOL = (E.find(e => e.L.length) || E[0]).k;
-  titulo('TABLERO', n ? `${n} en marcha${tarde ? ` · ${tarde} esperan algo de ti` : ''}` : 'Nada en marcha');
-  $('view').innerHTML = `<div class="bd tbd"><div class="tbp">${E.map(e => `<button class="t-${e.k}${e.k === TCOL ? ' on' : ''}" onclick="TCOL='${e.k}';PINTA.tablero()"><b>${e.L.length}</b>${e.t}</button>`).join('')}</div>
+  return `<div class="tbp">${E.map(e => `<button class="t-${e.k}${e.k === TCOL ? ' on' : ''}" onclick="TCOL='${e.k}';PINTA.tablero()"><b>${e.L.length}</b>${e.t}</button>`).join('')}</div>
   <div class="tbg">${E.map(e => { const L = TABAB[e.k] ? e.L : e.L.slice(0, TAB_VER), q = e.L.length - L.length;
-    return `<section class="tbc t-${e.k}${e.k === TCOL ? ' on' : ''}"><div class="tbh"><b>${e.t}</b><i>${e.L.length}</i><small>${e.total ? (e.desde ? 'desde ' : '') + fmt(e.total) : ''}</small></div>${L.map(tarjTab).join('') || '<p class="tbv">Nada aquí</p>'}${q > 0 || TABAB[e.k] ? `<button class="pdm" onclick="TABAB['${e.k}']=${!TABAB[e.k]};PINTA.tablero()">${q > 0 ? `Ver ${q} más` : 'Ver menos'}</button>` : ''}</section>` }).join('')}</div></div>`;
-};
+    return `<section class="tbc t-${e.k}${e.k === TCOL ? ' on' : ''}"><div class="tbh"><b>${e.t}</b><i>${e.L.length}</i><small>${e.total ? (e.desde ? 'desde ' : '') + fmt(e.total) : ''}</small></div>${L.map(tarjTab).join('') || '<p class="tbv">Nada aquí</p>'}${q > 0 || TABAB[e.k] ? `<button class="pdm" onclick="TABAB['${e.k}']=${!TABAB[e.k]};PINTA.tablero()">${q > 0 ? `Ver ${q} más` : 'Ver menos'}</button>` : ''}</section>` }).join('')}</div>`;
+}
 
 // ---------- Ficha con historial ----------
 function verFicha(n) { NREC = ''; FN = n; if (VISTA === 'ficha') PINTA.ficha(); else ir('ficha') }
@@ -156,9 +157,9 @@ document.addEventListener('keydown', e => { if ((e.metaKey || e.ctrlKey) && !e.s
 // ---------- Menú ----------
 IC.tab = '<rect x="3" y="4" width="5" height="16" rx="1.5"/><rect x="9.5" y="4" width="5" height="11" rx="1.5"/><rect x="16" y="4" width="5" height="7" rx="1.5"/>';
 IC.bus = '<circle cx="11" cy="11" r="7"/><path d="M16.5 16.5L21 21"/>';
-MENU.splice(1, 0, ['tablero', 'tab', 'Tablero']);
+MENU.splice(1, 0, ['tablero', 'tab', 'Órdenes']);
 { const _m = menus; menus = function () { _m();
   const l = document.querySelector('#menu img'); if (l) l.insertAdjacentHTML('afterend', `<button class="mbus" onclick="abreBuscar()">${svg('bus', 18)}<span>Buscar</span><kbd>${/Mac|iPhone|iPad/.test(navigator.platform) ? '⌘' : 'Ctrl '}K</kbd></button>`);
   const t = document.querySelector('.top .tref'); if (t && !$('tbus')) t.insertAdjacentHTML('beforebegin', `<button id="tbus" class="sincat" aria-label="Buscar en todo" onclick="abreBuscar()">${svg('bus', 22)}</button>`) } }
-{ const _i = PINTA.inicio; PINTA.inicio = () => { _i(); const a = document.querySelector('#view .atj'); if (a) { a.insertAdjacentHTML('beforebegin', `<button class="ibus" onclick="abreBuscar()">${svg('bus', 20)}Buscar cliente, patente, orden o código</button>`); a.insertAdjacentHTML('afterbegin', `<button class="anc" onclick="ir('tablero')">${svg('tab', 22)}<span>Tablero de pedidos</span></button>`) } } }
+{ const _i = PINTA.inicio; PINTA.inicio = () => { _i(); const a = document.querySelector('#view .atj'); if (a) { a.insertAdjacentHTML('beforebegin', `<button class="ibus" onclick="abreBuscar()">${svg('bus', 20)}Buscar cliente, patente, orden o código</button>`); a.insertAdjacentHTML('afterbegin', `<button class="anc" onclick="ir('tablero')">${svg('tab', 22)}<span>Órdenes</span></button>`) } } }
 menus(); if (VISTA === 'inicio') PINTA.inicio();
