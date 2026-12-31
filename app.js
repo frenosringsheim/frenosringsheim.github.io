@@ -110,7 +110,7 @@ async function bajaTodo(){
   const nums=new Set(lista.map(s=>'cot/'+s.num));
   for(const k of Object.keys(DB.r))if(k.startsWith('cot/')&&!nums.has(k)&&!PEND[k]&&DB.r[k].srvAct){delete DB.r[k];cambio=true}
   junta();LS.set('rs-datos',DB.r);LS.set('rs-ult',Date.now());BAJANDO=false;
-  menus();if(cambio&&['inicio','lista','web','ventas','casos','clientes','cliente','finanzas','cuentas','inventario','ajustes'].includes(VISTA))PINTA[VISTA]();
+  menus();if(cambio&&['inicio','lista','web','ventas','casos','clientes','cliente','finanzas','cuentas','facturas','ordenes','inventario','ajustes'].includes(VISTA))PINTA[VISTA]();
   if(cambio&&VISTA==='cotizar')titulo('NUEVA COTIZACIÓN','N° '+sigCot()+' · '+dmy(hoyISO()));
   await subir(true);if(!Object.keys(PEND).length)estadoSync('Guardado en tu planilla');
  }catch(e){BAJANDO=false;if(e.message!=='PIN')estadoSync(e.message==='RED'?'Sin conexión con la planilla ('+ULTERR+') · reintento en 20 s':'Planilla: '+e.message.replace('SERV:',''),true);setTimeout(bajar,20000)}
