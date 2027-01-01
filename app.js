@@ -654,12 +654,20 @@ function eliminarCot(n){const c=buscar(n);if(!c)return;
  if(!confirm('¿Eliminar la cotización N° '+n+(vehTxt(c.vehiculo)?' · '+vehTxt(c.vehiculo):'')+'?\n\nYa no aparecerá en la app. El número no se vuelve a usar.'))return;
  c.borrado=true;c.estado='Borrada';guardar('cot/'+n,c);PINTA[VISTA]();toast('N° '+n+' eliminada')}
 function marcar(n,e){const c=buscar(n);c.estado=e;guardar('cot/'+n,c);PINTA[VISTA]();toast('N° '+n+' marcada como '+e)}
+// El auto como lo diría una persona: "NEW CX5 2.0" es "Mazda CX5", "GRAND VITARA 2.4" es "Grand Vitara".
+// NEW y ALL NEW no son parte del nombre. Estos modelos necesitan dos palabras; el resto se nombra con la primera.
+const AUTO2=/^(?:(?:GRAND|GRAN|SANTA|LAND|FJ|SUPER|FUN|MAXI|RANGE|SERIE|CLASE|MODEL) [^\s/]+|(?:URBAN CRUISER|CROSS FOX|TRAIL BLAZER|MONTERO SPORT|(?:COROLLA|YARIS|ECLIPSE|T) CROSS|4 RUNNER|X TRAIL|D MAX|[CHBW]R V|(?:BT|F|L|H|CX|CS) \d+)(?![^\s/]))/;
+function autoCorto(v){const lim=x=>String(x||'').replace(/\s+/g,' ').trim().toUpperCase();const marca=lim(v&&v.marca);let m=lim(v&&v.modelo);
+ if(marca&&m.startsWith(marca+' '))m=m.slice(marca.length+1);
+ m=m.replace(/^(?:(?:THE|ALL)[ -])?(?:NEW|NUEV[OA])(?: |$)/,'');if(!m)return'';
+ const auto=(AUTO2.exec(m)||[m.split(' ')[0]])[0];
+ const cap=t=>t.split(/([ -])/).map(w=>/\d/.test(w)||w.length<3&&w!=='FE'&&w!=='FÉ'?w:w.charAt(0)+w.slice(1).toLowerCase()).join('');
+ // Modelos que son solo un número o una sigla corta (Mazda 2, Peugeot 208, BMW X3) van con la marca.
+ return(auto.length<=4&&/\d/.test(auto)&&marca?(/^(?:BMW|JAC|BYD|GAC|GMC)$/.test(marca)?marca:cap(marca.split(' ')[0]))+' ':'')+cap(auto)}
 // Qué cotizó y para qué auto, en palabras: "pastillas y discos" + " para tu Swift".
 function queCot(c){const tipos=[...new Set(c.grupos.map(g=>({pastillas:'pastillas',discos:'discos',tambores:'tambores',zapatas:'zapatas',liquido:'líquido de frenos'}[g.tipo]||g.titulo.toLowerCase())))];
  const que=tipos.length>1?tipos.slice(0,-1).join(', ')+' y '+tipos.slice(-1):tipos[0]||'repuestos';
- const cap=w=>/\d/.test(w)?w:w.charAt(0)+w.slice(1).toLowerCase();const auto=String(c.vehiculo.modelo||'').split(' ')[0];const marca=String(c.vehiculo.marca||'').split(' ')[0];
- // Modelos que son solo un número o una sigla corta (Mazda 2, Peugeot 208, BMW X3) van con la marca.
- const autoT=auto?' para tu '+(auto.length<=4&&/\d/.test(auto)&&marca?cap(marca)+' ':'')+cap(auto):'';return{que,autoT}}
+ const a=autoCorto(c.vehiculo);return{que,autoT:a?' para tu '+a:''}}
 const telCot=c=>c.telefono||(c.venta&&c.venta.tel)||'';
 // Escribir por WhatsApp desde cualquier cotización: abre el chat del cliente con un saludo según cómo está la cotización.
 function escribir(n){const c=buscar(n);const tel=telCot(c);if(!tel)return;const nom=(c.cliente||'').trim().split(' ')[0];const{que,autoT}=queCot(c);const e=estadoDe(c);
