@@ -8,7 +8,7 @@
 // - lib/tess/: Tesseract.js y el idioma (unos 7 MB, se bajan la primera vez que se usa). No manda la imagen a ningún servicio.
 // =====================================================================
 document.head.insertAdjacentHTML('beforeend', `<style>
-.vz{border:2px dashed #c9ccd1;border-radius:12px;padding:14px 10px;text-align:center;background:#fafbfc;cursor:pointer;display:block;font-weight:700;font-size:15px;margin-top:8px}.vz small{display:block;font-weight:500;font-size:12.5px;color:#7a7e84;margin-top:2px}.vz input{display:none}
+.vz{border:2px dashed #c9ccd1;border-radius:12px;padding:14px 10px;text-align:center;background:#fafbfc;display:block;font-weight:700;font-size:15px;margin-top:8px;caret-color:transparent;outline:0}.vz:focus{border-color:var(--rojo);background:#fff}.vz .vb{max-width:320px;margin:0 auto;display:block}.vz label{display:inline-block}.vz small{display:block;font-weight:500;font-size:12.5px;color:#7a7e84;margin-top:2px}.vz input{display:none}
 .vi{display:flex;gap:10px;border-top:1px solid #eceef0;padding:11px 10px;text-align:left}.vi>img{width:88px;height:66px;object-fit:contain;border:1px solid #e3e5e8;border-radius:8px;background:#fff;flex:none}.vi>div{flex:1;min-width:0;font-size:13.5px}
 .vi h4{margin:0;font:800 18px 'Barlow Condensed';color:var(--graf)}.vi h4 em{font:600 13px Barlow,sans-serif;color:#55595f;font-style:normal;margin-left:5px}
 .vm{display:grid;grid-template-columns:auto 1fr;gap:1px 8px;margin:4px 0;font-size:13px}.vm span{color:#7a7e84}.vm b{font-weight:600}
@@ -132,17 +132,31 @@ $('view').addEventListener('change', e => { const s = $('vsel'); if (s && !e.tar
 function vPinta() { const el = $('vbox'); if (!el) return; const an = vAntes(), f = vListas().length;
   el.innerHTML = `${VF.vin ? `<div class="bqv">N° de chasis: <b>${esc(VF.vin)}</b></div>` : VF.items.length ? '<div class="bqn">Falta el N° de chasis: sin él, el sello no sale en la cotización.</div>' : ''}
    ${an ? `<div class="ban ok" style="text-align:left">Ya verificaste este auto en la cotización ${esc(an.num)}: <b>${esc(an.verif.items.map(x => x.cod).join(', '))}</b></div>` : ''}
-   <label class="vz">Agregar imágenes con medidas<small>Pégalas, arrástralas o elígelas. Puedes poner varias.</small><input type="file" accept="image/*" multiple onchange="vSube(this.files)"></label>
+   
    ${VF.lee ? `<p class="hint">Leyendo ${VF.lee} imagen${VF.lee > 1 ? 'es' : ''}…</p>` : ''}
    ${VF.items.length ? `<div style="margin:10px -10px 0">${VF.items.map(vFila).join('')}</div>` : ''}${f > 1 ? `<button class="btn sl" onclick="vTodas()">Confirmar las ${f}</button>` : ''}<div id="vsel">${vAviso()}</div>` }
-const vCaja = () => `<div class="card" id="vcard" style="padding:0 0 10px"><div class="ch"><span style="font:800 15px 'Barlow Condensed';color:var(--rojo);letter-spacing:.04em;flex:1">VERIFICAR CON IMÁGENES</span></div><div style="padding:8px 10px 0">${VF.q === 'e' ? `<textarea class="ta" id="vFic" style="min-height:74px" placeholder="Pega aquí los datos de la patente" onchange="vFicha(this.value)">${esc(VF.ficha)}</textarea>` : ''}<div id="vbox"></div></div></div>`;
+// El cuadro es "editable" solo para recibir Ctrl+V o ⌘V (Safari no avisa del pegado si no hay un campo tocado). Queda fuera de vbox para no perder el foco al redibujar.
+const V_ZONA = `<div contenteditable="false"><button class="vb" onclick="vPega()">Pegar captura</button><small>También con ${/Mac|iP/.test(navigator.platform) ? '⌘V' : 'Ctrl+V'}, una tras otra. No hace falta guardarla.</small><label class="vq">Elegir archivos<input type="file" accept="image/*" multiple onchange="vSube(this.files);this.value=''"></label></div>`;
+const vZona = () => { const z = $('vpeg'); if (z) z.innerHTML = V_ZONA }; // si se escribe algo encima, vuelve a quedar igual
+async function vPega() {
+  const tecla = () => { const z = $('vpeg'); if (z) z.focus(); toast(matchMedia('(pointer:fine)').matches ? 'Ahora presiona ' + (/Mac/.test(navigator.platform) ? '⌘V' : 'Ctrl+V') : 'Tu navegador no dejó pegar. Usa Elegir archivos.', 5000) };
+  if (!navigator.clipboard || !navigator.clipboard.read) return tecla();
+  let L; try { L = await navigator.clipboard.read() } catch (e) { return tecla() }
+  const fs = []; for (const x of L) { const t = x.types.find(t => /^image\/(png|jpe?g|webp)/.test(t)); if (t) fs.push(await x.getType(t)) }
+  if (!fs.length) return toast('No hay una imagen copiada. Haz la captura y cópiala primero.', 5000);
+  vSube(fs) }
+const vCaja = () => `<div class="card" id="vcard" style="padding:0 0 10px"><div class="ch"><span style="font:800 15px 'Barlow Condensed';color:var(--rojo);letter-spacing:.04em;flex:1">VERIFICAR CON IMÁGENES</span></div><div style="padding:8px 10px 0">${VF.q === 'e' ? `<textarea class="ta" id="vFic" style="min-height:74px" placeholder="Pega aquí los datos de la patente" onchange="vFicha(this.value)">${esc(VF.ficha)}</textarea>` : ''}<div class="vz" id="vpeg" contenteditable="true" inputmode="none" spellcheck="false" role="group" aria-label="Pegar captura" oninput="vZona()">${V_ZONA}</div><div id="vbox"></div></div></div>`;
 { const _e = PINTA.editar; PINTA.editar = () => { if (VF.q !== 'e' || VF.de !== Q) { const s = Q.verif || {}; VF = { q: 'e', de: Q, lee: 0, ficha: '', vin: s.vin || '', auto: s.auto || '', items: [] }; (s.items || []).forEach(x => { const it = { ...x, cand: [], ok: true, sel: x.cod }; VF.items.push(it); vBusca(it) }) }
   _e(); const d = document.querySelector('#view .dsc'); if (d) { d.insertAdjacentHTML('beforebegin', vCaja()); vPinta() } } }
 { const _c = PINTA.cotizar; PINTA.cotizar = () => { _c(); VF = { q: 'c', lee: 0, ficha: '', vin: '', items: [] }; const b = $('bq_c'); if (b) { b.insertAdjacentHTML('beforebegin', vCaja()); vPinta() } } }
 let VT = null;
 { const _b = bqCambio; bqCambio = function (ya) { _b(ya); if (VF.q !== 'c' || !$('vbox')) return; clearTimeout(VT); const run = () => { const t = $('pTxt'); if (t && VF.q === 'c' && t.value !== VF.ficha) vFicha(t.value) }; if (ya) run(); else VT = setTimeout(run, 300) } }
 { const _a = armar; armar = function () { const V = VF; _a(); if (VISTA === 'editar' && V.q === 'c' && V.items.some(i => i.ok)) { VF = { ...V, q: 'e', de: Q }; vGuarda(); PINTA.editar() } } }
-addEventListener('paste', e => { if ($('vbox') && e.clipboardData && e.clipboardData.files.length && !e.clipboardData.getData('text/plain')) { e.preventDefault(); vSube(e.clipboardData.files) } });
+addEventListener('paste', e => { const d = e.clipboardData; if (!$('vbox') || !d) return;
+  const fs = [...d.files].filter(f => /^image\//.test(f.type)), F = fs.length ? fs : [...(d.items || [])].filter(x => x.kind === 'file' && /^image\//.test(x.type)).map(x => x.getAsFile()).filter(Boolean), zona = e.target.closest && e.target.closest('#vpeg');
+  // Si copiaste texto que también trae imagen (una planilla) y estás en un campo, se pega el texto.
+  if (F.length && (zona || !d.getData('text/plain') || !/^(INPUT|TEXTAREA)$/.test(e.target.tagName))) { e.preventDefault(); vSube(F) }
+  else if (zona) { e.preventDefault(); toast('No hay una imagen copiada. Haz la captura y cópiala primero.', 5000) } });
 addEventListener('dragover', e => { if ($('vbox')) e.preventDefault() });
 addEventListener('drop', e => { if ($('vbox') && e.dataTransfer.files.length) { e.preventDefault(); vSube(e.dataTransfer.files) } });
 
