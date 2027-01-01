@@ -22,6 +22,10 @@ function cuentasDe(m, V) {
 // "IVA a apartar" de Finanzas, Ventas e Inicio es este mismo número: nunca dos distintos.
 { const _r = resumen; resumen = function (m) { const r = _r(m); r.cta = cuentasDe(m, r.V); r.iva = Math.max(0, r.cta.iva); return r } }
 
+// Ventas separadas por cómo pagó el cliente (venta.pago). Juntas suman la fila Ventas: el IVA a pagar cuenta todas.
+const MEDIOS = [['Transferencia', 'Transferencia'], ['Link de pago', 'Mercado Pago'], ['Efectivo', 'Efectivo'], ['', 'Sin forma de pago']];
+const porMedio = P => MEDIOS.map(([k, t], i) => { const X = P.filter(x => (MEDIOS.some(m => m[0] && m[0] === x.c.venta.pago) ? x.c.venta.pago : '') === k); return { k: 'm' + i, t, X, total: X.reduce((a, x) => a + x.T.total, 0), iva: X.reduce((a, x) => a + x.T.ivaM, 0) } }).filter((g, i) => g.X.length || i < 2);
+
 let CTAB = '';
 const ctaFila = (c, dia, sub, monto, falta) => `<div class="ctf"><div><b>${esc(nomLindo(limpio(c.venta.nombre || c.cliente) || 'Cliente'))}</b><small>${dmy(dia).slice(0, 5)}${sub ? ' · ' + esc(sub) : ''}</small></div>${falta ? `<button class="cpb" onclick="anotaCosto(${c.num})">Anotar costo</button>` : `<b>${fmt(monto)}</b>`}</div>`;
 PINTA.cuentas = () => {
@@ -29,10 +33,11 @@ PINTA.cuentas = () => {
   titulo('GASTOS E IVA', 'Solo para ti');
   const falta = n => n ? `<em>${n} sin costo anotado</em>` : '';
   const otras = C.L.filter(f => f.mio && f.de === 'otro');
-  const fila = (k, i, t, s, v, iva, det) => `<div class="ctr"><button class="ctb" aria-expanded="${CTAB === k}" onclick="CTAB=CTAB==='${k}'?'':'${k}';PINTA.cuentas()">${svg(i, 24)}<span>${t}<small>${s}</small></span><b>${fmt(v)}</b><b class="iv">${fmt(iva)}</b></button>${CTAB === k ? `<div class="ctd">${det || '<p class="empty">Nada este mes</p>'}</div>` : ''}</div>`;
+  const nv = n => n + (n === 1 ? ' venta' : ' ventas'), lisV = P => P.map(({ c, T }) => ctaFila(c, c.venta.fecha, 'Orden ' + c.venta.orden, T.total)).join('');
+  const fila = (k, i, t, s, v, iva, det, sub = '') => `<div class="ctr${sub}"><button class="ctb" aria-expanded="${CTAB === k}" onclick="CTAB=CTAB==='${k}'?'':'${k}';PINTA.cuentas()">${svg(i, 24)}<span>${t}<small>${s}</small></span><b>${fmt(v)}</b><b class="iv">${fmt(iva)}</b></button>${CTAB === k ? `<div class="ctd">${det || '<p class="empty">Nada este mes</p>'}</div>` : ''}</div>`;
   $('view').innerHTML = `<div class="bd ctav">${mesHTML('cuentas')}
   <div class="card cta"><div class="cth"><span></span><b>Monto</b><b>IVA</b></div>
-  ${fila('ven', 'cash', 'Ventas', C.P.length + (C.P.length === 1 ? ' venta' : ' ventas'), C.ventas, C.iv, C.P.map(({ c, T }) => ctaFila(c, c.venta.fecha, 'Orden ' + c.venta.orden, T.total)).join(''))}
+  ${fila('ven', 'cash', 'Ventas', nv(C.P.length), C.ventas, C.iv, lisV(C.P))}${porMedio(C.P).map(g => fila(g.k, 'cash', g.t, nv(g.X.length), g.total, g.iva, lisV(g.X), ' sub')).join('')}
   ${fila('prov', 'box', 'Proveedor', 'gastado' + falta(C.sinP), C.prov, C.ip, C.P.map(({ c, T }) => ctaFila(c, c.venta.fecha, 'Orden ' + c.venta.orden, T.costo + Math.round(T.costo * IVA() / 100), T.L.some(l => !l.costo))).join(''))}
   ${fila('blue', 'camion', 'Blue Express', 'gastado, ' + C.B.length + (C.B.length === 1 ? ' envío' : ' envíos') + falta(C.sinB), C.blue, C.ib, C.B.map(c => ctaFila(c, blueDia(c), segDe(c.venta), num(c.venta.envioCosto), sinEnvio(c.venta))).join(''))}
   ${otras.length ? fila('otro', 'doc', 'Otras compras', otras.length + (otras.length === 1 ? ' factura' : ' facturas'), otras.reduce((t, f) => t + num(f.total), 0), C.io, otras.map(f => `<div class="ctf"><div><b>Factura ${esc(f.num || 'sin N°')}</b><small>${dmy(f.f).slice(0, 5)}</small></div><b>${fmt(num(f.total))}</b></div>`).join('')) : ''}
