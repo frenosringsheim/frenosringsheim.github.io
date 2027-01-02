@@ -253,7 +253,7 @@ PINTA.inicio=()=>{
   <div class="kp" style="margin-top:12px">
    <div class="k r" style="cursor:pointer" onclick="FILTRO='Todas';ir('lista')"><small>Cotizaciones del mes</small><b>${delMes.length}</b><i>${delMes.length?Math.round(vend*100/delMes.length):0}% vendidas</i></div>
    <div class="k" style="cursor:pointer" onclick="FILTRO='Pendientes';ir('lista')"><small>Abiertas</small><b>${ab.length}</b><i style="color:#55595f">esperando respuesta</i></div>
-   <div class="k" style="cursor:pointer" onclick="FILTRO='Pendientes';ir('lista')"><small>Sin respuesta</small><b>${sr.length}</b><i style="color:#b30d29">${DIAS_SEG} días o más</i></div>
+   <div class="k" style="cursor:pointer" onclick="FILTRO='Pendientes';ir('lista')"><small>Sin respuesta</small><b>${sr.length}</b><i style="color:#b30d29">${DIAS_SEG} días o más${sr.length?sr.some(porSeguir)?` · ${sr.filter(porSeguir).length} por escribir`:' · ya les escribiste':''}</i></div>
    <div class="k" style="cursor:pointer" onclick="ir('ventas')"><small>Vendido del mes</small><b>${fmt(r.total)}</b><i>${r.n} venta${r.n===1?'':'s'}</i></div>
   </div>
   ${cajaBox(r,true)}
