@@ -56,12 +56,21 @@ function pendientes() {
   ];
   return G.map(([c, t, ver, L, x]) => ({ c, t, ver, L, x: x || '' })).filter(g => g.L.length);
 }
+// Cotizaciones abiertas a las que ya se les escribió hace poco: no suman, pero la línea de escribir no desaparece.
+const yaEscritas = () => COTS().filter(c => estadoDe(c) === 'Abierta' && !porSeguir(c) && c.seguidoF && diasA(c.seguidoF) < DIAS_SEG).sort((a, b) => a.valida < b.valida ? -1 : 1);
+function gruposInicio() {
+  const G = pendientes(), W = yaEscritas(); if (!W.length) return G;
+  let g = G.find(x => x.t === T_ESCRIBIR); if (!g) G.push(g = { c: 'n', t: T_ESCRIBIR, ver: "FILTRO='Pendientes';ir('lista')", L: [], x: '' });
+  g.W = W; return G;
+}
+const filasYa = W => `<p class="pdy">Ya les escribiste: si no responden, vuelven a los ${DIAS_SEG} días, salvo que venzan antes</p>` + W.map(c => filaPend({ t: c.cliente || 'N° ' + c.num, s: [c.cliente ? 'N° ' + c.num : '', vehTxt(c.vehiculo), waTxt(c).toLowerCase(), c.valida === hoyISO() ? 'vence hoy' : 'vence el ' + dmy(c.valida).slice(0, 5)].filter(Boolean).join(' · '),
+  b: `<button onclick="abrir(${c.num})">Abrir</button><button onclick="marcar(${c.num},'Perdida')">Perdida</button>` })).join('');
 // Dos bloques: "Hacer hoy" (rojo, verde y naranjo) y "Para seguir" (amarillo). Cada tema es una línea que se abre y se cierra al tocarla.
 // Lo que queda abierto se recuerda en este equipo.
 let SEGAB = LS.get('rs-inicio', {});
 const guardaSeg = () => { LS.set('rs-inicio', SEGAB); repintaInicio() };
 function abreSeg(t) { SEGAB[t] = !SEGAB[t]; guardaSeg() }
-function abreTodo(si) { SEGAB = {}; if (si) pendientes().forEach(g => { if (!g.h) SEGAB[g.t] = true }); guardaSeg() }
+function abreTodo(si) { SEGAB = {}; if (si) gruposInicio().forEach(g => { if (!g.h) SEGAB[g.t] = true }); guardaSeg() }
 const filaPend = x => `<div class="pdl${x.pg ? ' pdp' : ''}"><div class="pdt"><b>${esc(x.t)}${x.k || ''}</b>${x.m ? `<b>${x.m}${x.mt ? `<small>${x.mt}</small>` : ''}</b>` : ''}</div><small>${esc(x.s)}</small>${x.n ? `<div class="vwrep pdn">${x.n}</div>` : ''}<div class="acts">${x.b}</div></div>`;
 function filasPend(g) {
   const ab = PABRE[g.t], L = ab ? g.L : g.L.slice(0, PEND_VER), r = g.L.length - L.length;
@@ -69,17 +78,19 @@ function filasPend(g) {
 }
 const cabSeg = (t, n, res, ab, fn, ver = 'Ver') => `<button class="sgh${ver === 'Ver' ? ' sgf' : ''}"${ver === 'Ver' ? ` aria-expanded="${!!ab}"` : ''} onclick="${fn}"><b>${t}${n ? ` <i>${n}</i>` : ''}</b><span>${res}</span><u>${ab ? 'Cerrar' : ver}</u></button>`;
 function resumenSeg(g) {
+  if (!g.L.length) return `Al día: ya les escribiste a ${g.W.length === 1 ? 'la única abierta' : 'las ' + g.W.length}`;
   const N = g.L.map(x => esc(x.t)), v = g.L.filter(x => /vence (hoy|mañana)/.test(x.s)).length, pg = g.c === 'r' ? g.L.filter(x => x.pg).length : 0;
   return (pg ? `<em>${pg} pagado${pg > 1 ? 's' : ''}</em> · ` : '') + (v ? `<em>${v} vence${v > 1 ? 'n' : ''} hoy o mañana</em> · ` : '') + N.slice(0, 2).join(', ') + (N.length > 2 ? ` y ${N.length - 2} más` : '');
 }
 function pendHTML() {
-  const G = pendientes(), U = G.filter(g => g.c !== 'a').sort((a, b) => (a.t === T_ESCRIBIR) - (b.t === T_ESCRIBIR)), /* escribir va al final de lo de hoy */ S = G.filter(g => g.c === 'a'), suma = L => L.reduce((s, g) => s + (g.h ? 0 : g.L.length), 0), nu = suma(U), ns = suma(S); // g.h: reseñas, con su propio dibujo; no suma
+  const G = gruposInicio(), U = G.filter(g => g.c !== 'a').sort((a, b) => (a.t === T_ESCRIBIR) - (b.t === T_ESCRIBIR)), /* escribir va al final de lo de hoy */ S = G.filter(g => g.c === 'a'), suma = L => L.reduce((s, g) => s + (g.h ? 0 : g.L.length), 0), nu = suma(U), ns = suma(S); // g.h: reseñas, con su propio dibujo; no suma
   const cab = (t, n, x = '') => `<div class="pdc"><b>${t}</b>${n ? `<span class="nb">${n}</span>` : ''}${x}</div>`;
-  const tema = g => g.h || `<section class="pd pd-${g.c}">${cabSeg(g.t, g.L.length, resumenSeg(g), SEGAB[g.t], `abreSeg('${g.t}')`)}${SEGAB[g.t] ? `<div class="pdr">${filasPend(g)}<div class="pdx">${g.x}<a onclick="${g.ver}">Ir a la lista completa</a></div></div>` : ''}</section>`;
+  const tema = g => g.h || `<section class="pd pd-${g.c}">${cabSeg(g.t, g.L.length, resumenSeg(g), SEGAB[g.t], `abreSeg('${g.t}')`)}${SEGAB[g.t] ? `<div class="pdr">${filasPend(g)}${g.W ? filasYa(g.W) : ''}<div class="pdx">${g.x}<a onclick="${g.ver}">Ir a la lista completa</a></div></div>` : ''}</section>`;
   const T = G.filter(g => !g.h), todo = T.length && T.every(g => SEGAB[g.t]), bot = T.length > 1 ? `<button class="pda" onclick="abreTodo(${!todo})">${todo ? 'Cerrar todo' : 'Abrir todo'}</button>` : '';
   const hoy = nu ? cab('Hacer hoy', nu, bot) + `<div class="pdj">${U.map(tema).join('')}</div>`
     : `<div class="pdok"><b>${ns ? 'Nada urgente ✅' : 'Estás al día ✅'}</b><small>${ns ? 'No hay ventas por cobrar, comprar ni entregar.' : 'No tienes nada pendiente por ahora.'}</small></div>`;
-  return hoy + (S.length ? cab('Para seguir', ns, nu ? '' : bot) + `<div class="pdj">${S.map(tema).join('')}</div>` : '');
+  const solo = !nu && U.length ? `<div class="pdj" style="margin-top:12px">${U.map(tema).join('')}</div>` : '';
+  return hoy + solo + (S.length ? cab('Para seguir', ns, nu ? '' : bot) + `<div class="pdj">${S.map(tema).join('')}</div>` : '');
 }
 function repintaInicio() { if (VISTA !== 'inicio') return; const y = scrollY; PINTA.inicio(); scrollTo(0, y) }
 function verPaso(p) { FPASO = p; VBUS = ''; ir('ventas') }
