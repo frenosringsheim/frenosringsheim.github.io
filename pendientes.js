@@ -6,8 +6,9 @@
 // - Al cobrar o recordar por WhatsApp se anota la fecha (venta.cobroF, cot.seguidoF) y la línea vuelve si no hay respuesta.
 // - La misma cuenta la hace pendientes_() en Tienda.gs para el aviso de la mañana: si cambia una regla aquí, cambia allá.
 // =====================================================================
-const PEND_VER = 3; // líneas a la vista por grupo
+const PEND_VER = 5; // líneas a la vista por grupo
 const DIAS_LLEGA = 4, DIAS_LLEGA_RM = 1; // enviada sin marcar "Entregada": Blue Express, y express o contra entrega
+const T_ESCRIBIR = 'Escribir a cotizaciones sin respuesta';
 let PABRE = {};
 
 const diasA = f => Math.max(0, Math.round((new Date(hoyISO()) - new Date(String(f || hoyISO()).slice(0, 10))) / 864e5));
@@ -47,32 +48,38 @@ function pendientes() {
       b: conEnvio(c) ? bt(llevaNum(c) ? 'Ya la envié' : 'Va en camino', `pideEnvio(${c.num})`, 'pgo') + bt('Etiqueta', `etiqueta(${c.num})`) : bt('Ya la retiró', `ponPaso(${c.num},'entregada')`, 'pgo') }))],
     ['a', 'Enviadas sin confirmar que llegaron', "verPaso('enviada')", V.filter(sinMarcar).map(c => ({ t: nom(c), s: sub('Orden ' + c.venta.orden, 'enviada ' + haceDias(diasA(pasoF(c))), llevaNum(c) && segDe(c.venta) ? 'N° ' + segDe(c.venta) : ''),
       b: bt('Ya la recibió', `ponPaso(${c.num},'entregada')`, 'pgo') + (telCot(c) ? bt('Preguntar por WhatsApp', `preguntaLlego(${c.num})`, 'cwwa') : '') }))],
-    ['a', 'Cotizaciones por seguir', "FILTRO='Pendientes';ir('lista')", C.filter(porSeguir).sort((a, b) => a.valida < b.valida ? -1 : 1).map(c => { const T = totales(c); return { t: c.cliente || 'N° ' + c.num, m: T.hay ? (T.unico ? '' : 'desde ') + fmt(T.total) : '', s: sub(c.cliente ? 'N° ' + c.num : '', vehTxt(c.vehiculo), c.valida === hoyISO() ? 'vence hoy' : venceYa(c) ? 'vence mañana' : 'enviada ' + haceDias(diasA(c.fecha))),
-      b: (c.telefono ? bt('Recordar', `recordar(${c.num})`, 'cwwa') : '') + bt('Ya le escribí', `waMano(${c.num})`) + bt('Abrir', `abrir(${c.num})`) + bt('Perdida', `marcar(${c.num},'Perdida')`) } })],
+    ['n', T_ESCRIBIR, "FILTRO='Pendientes';ir('lista')", C.filter(porSeguir).sort((a, b) => a.valida < b.valida ? -1 : 1).map(c => { const T = totales(c); return { t: c.cliente || 'N° ' + c.num, m: T.hay ? (T.unico ? '' : 'desde ') + fmt(T.total) : '', s: sub(c.cliente ? 'N° ' + c.num : '', vehTxt(c.vehiculo), c.valida === hoyISO() ? 'vence hoy' : venceYa(c) ? 'vence mañana' : 'enviada ' + haceDias(diasA(c.fecha)), c.telefono ? '' : 'sin teléfono'),
+      b: (c.telefono ? bt('Escribir', `recordar(${c.num})`, 'cwwa') : '') + bt('Ya le escribí', `waMano(${c.num})`) + bt('Abrir', `abrir(${c.num})`) + bt('Perdida', `marcar(${c.num},'Perdida')`) } })],
     ['a', 'Garantías abiertas', "GFIL=GBUS='';ir('casos')", todosCasos().filter(x => x.k.est !== 'listo').sort((x, y) => x.k.fecha < y.k.fecha ? -1 : 1).map(({ c, k }) => ({ t: nom(c), s: sub('Orden ' + c.venta.orden, k.motivo, CASOS[k.est].toLowerCase(), 'abierta ' + haceDias(diasCaso(k))),
       b: k.est === 'revisar' ? bt('Lo vi con el proveedor', `casoProv(${c.num},'${esc(k.id)}')`, 'pgo') : bt('Ya quedó resuelto', `casoCierra(${c.num},'${esc(k.id)}')`, 'pgo') }))],
     ['a', 'Carros abandonados', "ir('web')", CWNUEVOS().map(c => ({ t: c.nombre || waBonito(c.wa), m: fmt(c.total), s: sub(c.vehiculo, verTipo(c.comuna)), b: bt('Escribir por WhatsApp', `cwEscribir('${esc(c.wa)}')`, 'cwwa') + bt('Descartar', `cwMarcar('${esc(c.wa)}','Descartado')`) }))]
   ];
   return G.map(([c, t, ver, L, x]) => ({ c, t, ver, L, x: x || '' })).filter(g => g.L.length);
 }
-// Dos bloques: "Hacer hoy" (rojo y naranjo) siempre a la vista, y "Para seguir" (amarillo) en una línea por tema que se abre al tocarla.
-let SEGAB = {}; // temas abiertos de "Para seguir"
+// Dos bloques: "Hacer hoy" (rojo, verde y naranjo) y "Para seguir" (amarillo). Cada tema es una línea que se abre y se cierra al tocarla.
+// Lo que queda abierto se recuerda en este equipo.
+let SEGAB = LS.get('rs-inicio', {});
+const guardaSeg = () => { LS.set('rs-inicio', SEGAB); repintaInicio() };
+function abreSeg(t) { SEGAB[t] = !SEGAB[t]; guardaSeg() }
+function abreTodo(si) { SEGAB = {}; if (si) pendientes().forEach(g => { if (!g.h) SEGAB[g.t] = true }); guardaSeg() }
 const filaPend = x => `<div class="pdl${x.pg ? ' pdp' : ''}"><div class="pdt"><b>${esc(x.t)}${x.k || ''}</b>${x.m ? `<b>${x.m}${x.mt ? `<small>${x.mt}</small>` : ''}</b>` : ''}</div><small>${esc(x.s)}</small>${x.n ? `<div class="vwrep pdn">${x.n}</div>` : ''}<div class="acts">${x.b}</div></div>`;
 function filasPend(g) {
   const ab = PABRE[g.t], L = ab ? g.L : g.L.slice(0, PEND_VER), r = g.L.length - L.length;
   return L.map(filaPend).join('') + (r > 0 || ab ? `<button class="pdm" onclick="PABRE['${g.t}']=${!ab};repintaInicio()">${ab ? 'Ver menos' : `Ver ${r} más`}</button>` : '');
 }
-const cabSeg = (t, n, res, ab, fn, ver = 'Ver') => `<button class="sgh" aria-expanded="${!!ab}" onclick="${fn}"><b>${t}${n ? ` <i>${n}</i>` : ''}</b><span>${res}</span><u>${ab ? 'Cerrar' : ver}</u></button>`;
+const cabSeg = (t, n, res, ab, fn, ver = 'Ver') => `<button class="sgh${ver === 'Ver' ? ' sgf' : ''}"${ver === 'Ver' ? ` aria-expanded="${!!ab}"` : ''} onclick="${fn}"><b>${t}${n ? ` <i>${n}</i>` : ''}</b><span>${res}</span><u>${ab ? 'Cerrar' : ver}</u></button>`;
 function resumenSeg(g) {
-  const N = g.L.map(x => esc(x.t)), v = g.L.filter(x => /vence (hoy|mañana)/.test(x.s)).length;
-  return (v ? `<em>${v} vence${v > 1 ? 'n' : ''} hoy o mañana</em> · ` : '') + N.slice(0, 2).join(', ') + (N.length > 2 ? ` y ${N.length - 2} más` : '');
+  const N = g.L.map(x => esc(x.t)), v = g.L.filter(x => /vence (hoy|mañana)/.test(x.s)).length, pg = g.c === 'r' ? g.L.filter(x => x.pg).length : 0;
+  return (pg ? `<em>${pg} pagado${pg > 1 ? 's' : ''}</em> · ` : '') + (v ? `<em>${v} vence${v > 1 ? 'n' : ''} hoy o mañana</em> · ` : '') + N.slice(0, 2).join(', ') + (N.length > 2 ? ` y ${N.length - 2} más` : '');
 }
 function pendHTML() {
-  const G = pendientes(), U = G.filter(g => g.c !== 'a'), S = G.filter(g => g.c === 'a'), suma = L => L.reduce((s, g) => s + (g.h ? 0 : g.L.length), 0), nu = suma(U), ns = suma(S); // g.h: reseñas, con su propio dibujo; no suma
-  const cab = (t, n) => `<div class="pdc"><b>${t}</b>${n ? `<span class="nb">${n}</span>` : ''}</div>`;
-  const hoy = nu ? cab('Hacer hoy', nu) + `<div class="pdj">${U.map(g => `<section class="pd pd-${g.c}"><div class="pdh"><a onclick="${g.ver}">${g.t}</a><i>${g.L.length}</i>${g.x}</div><div class="pdr">${filasPend(g)}</div></section>`).join('')}</div>`
+  const G = pendientes(), U = G.filter(g => g.c !== 'a').sort((a, b) => (a.t === T_ESCRIBIR) - (b.t === T_ESCRIBIR)), /* escribir va al final de lo de hoy */ S = G.filter(g => g.c === 'a'), suma = L => L.reduce((s, g) => s + (g.h ? 0 : g.L.length), 0), nu = suma(U), ns = suma(S); // g.h: reseñas, con su propio dibujo; no suma
+  const cab = (t, n, x = '') => `<div class="pdc"><b>${t}</b>${n ? `<span class="nb">${n}</span>` : ''}${x}</div>`;
+  const tema = g => g.h || `<section class="pd pd-${g.c}">${cabSeg(g.t, g.L.length, resumenSeg(g), SEGAB[g.t], `abreSeg('${g.t}')`)}${SEGAB[g.t] ? `<div class="pdr">${filasPend(g)}<div class="pdx">${g.x}<a onclick="${g.ver}">Ir a la lista completa</a></div></div>` : ''}</section>`;
+  const T = G.filter(g => !g.h), todo = T.length && T.every(g => SEGAB[g.t]), bot = T.length > 1 ? `<button class="pda" onclick="abreTodo(${!todo})">${todo ? 'Cerrar todo' : 'Abrir todo'}</button>` : '';
+  const hoy = nu ? cab('Hacer hoy', nu, bot) + `<div class="pdj">${U.map(tema).join('')}</div>`
     : `<div class="pdok"><b>${ns ? 'Nada urgente ✅' : 'Estás al día ✅'}</b><small>${ns ? 'No hay ventas por cobrar, comprar ni entregar.' : 'No tienes nada pendiente por ahora.'}</small></div>`;
-  return hoy + (S.length ? cab('Para seguir', ns) + `<div class="pdj sg">${S.map(g => g.h || `<section class="pd pd-a">${cabSeg(g.t, g.L.length, resumenSeg(g), SEGAB[g.t], `SEGAB['${g.t}']=!SEGAB['${g.t}'];repintaInicio()`)}${SEGAB[g.t] ? `<div class="pdr">${filasPend(g)}</div>` : ''}</section>`).join('')}</div>` : '');
+  return hoy + (S.length ? cab('Para seguir', ns, nu ? '' : bot) + `<div class="pdj">${S.map(tema).join('')}</div>` : '');
 }
 function repintaInicio() { if (VISTA !== 'inicio') return; const y = scrollY; PINTA.inicio(); scrollTo(0, y) }
 function verPaso(p) { FPASO = p; VBUS = ''; ir('ventas') }
