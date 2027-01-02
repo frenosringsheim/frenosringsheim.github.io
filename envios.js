@@ -89,7 +89,8 @@ function avisaRetiro(n) {
 { const _p = pendientes; pendientes = function () {
   const G = _p(), V = COTS().filter(c => esVenta(c) && blueGrupo(c)).sort((a, b) => a.venta.orden - b.venta.orden), de = g => V.filter(c => blueGrupo(c) === g);
   const bt = (t, fn, k = '') => `<button class="${k}" onclick="${fn}">${t}</button>`, fila = (c, s, b) => ({ t: nomLindo(limpio(c.venta.nombre || c.cliente) || 'Cliente'), s: ['Orden ' + c.venta.orden, ...s, 'N° ' + segDe(c.venta)].filter(Boolean).join(' · '), b });
-  const rev = c => bt('Revisar en Blue', `revisaBlue(${c.num})`, 'pgo');
+  // "Ya lo recibió" anota lo mismo que "El cliente me dijo que lo recibió", sin abrir la ventana.
+  const rev = c => bt('Revisar en Blue', `revisaBlue(${c.num})`, 'pgo') + bt('Ya lo recibió', `ponBlue(${c.num},'cliente')`);
   const D = de('detenido').map(c => fila(c, [blueTxt(c), habiles(blueDe(c).m, blueDe(c).f) + ' días hábiles'], rev(c) + bt('Ya reclamé', `blueReclamo(${c.num})`)));
   const R = de('revisar').map(c => fila(c, [pasoDe(c) === 'entregada' ? 'marcada entregada sin confirmar' : 'enviada ' + haceDias(diasA(pasoF(c))), blueTxt(c)], rev(c)));
   const E = de('espera').map(c => fila(c, [blueTxt(c)], rev(c) + (blueDe(c).e === 'retiro' && telCot(c) ? bt('Avisar que lo retire', `avisaRetiro(${c.num})`, 'cwwa') : '')));
