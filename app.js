@@ -25,7 +25,7 @@ const LS={get(k,d){try{const v=localStorage.getItem(k);return v==null?d:JSON.par
 
 // ---------- Datos ----------
 // DB.r = { 'cot/1001': {...}, 'gas/abc': {...}, 'aj': {...} }
-const AJ_BASE={iva:19,redondeo:100,validez:10,instagram:'@soluciones_ringsheim',primeraCot:1001,primeraOrden:2001};
+const AJ_BASE={iva:19,redondeo:100,validez:10,instagram:'@frenos_ringsheim',primeraCot:1001,primeraOrden:2001};
 const DB={r:LS.get('rs-datos',{})};
 let PEND=LS.get('rs-pend',{});
 const AJ=()=>{const a=Object.assign({},AJ_BASE,DB.r.aj||{});a.iva=Number(a.iva)||19;a.validez=Number(a.validez)||10;return a};
